@@ -95,6 +95,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 @media(max-width:1000px){.reg{grid-template-columns:1fr}.ticket{position:static;max-height:none;order:2}}
 @media(max-width:700px){.actions{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}.ins h3{margin:0 0 4px;font-size:17px}
 @media print{body *{visibility:hidden}.receipt,.receipt *,.eod,.eod *{visibility:visible}.receipt,.eod{position:absolute;left:0;top:0;width:100%}body:has(.eod) .receipt:not(.eod),body:has(.eod) .receipt:not(.eod) *{visibility:hidden}}
+.bars{display:flex;align-items:flex-end;gap:8px;height:160px;margin:6px 0}.bars>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}.bars i{display:block;width:100%;background:var(--acc);border-radius:6px 6px 0 0;min-height:2px}.bars span{font-size:11px;color:var(--mute);white-space:nowrap}.bars .on i{background:var(--ink)}.up{color:#15803d}.stat span.mute{display:block;font-size:12px;margin-top:2px}
 </style>
 </head>
 <body>
@@ -219,9 +220,9 @@ function chg(id,n){
 function setView(v){view=v;render()}
 
 function render(){
-  const IC={sell:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',inventory:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',insights:'<path d="M12 3a6 6 0 00-3 11.2V17h6v-2.8A6 6 0 0012 3zM9.5 21h5"/>',orders:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',daily:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>'};
+  const IC={sell:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',inventory:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',insights:'<path d="M12 3a6 6 0 00-3 11.2V17h6v-2.8A6 6 0 0012 3zM9.5 21h5"/>',orders:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',daily:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',dashboard:'<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>'};
   $('#nav').innerHTML=Object.keys(IC).map(v=>`<button class="${view===v?'on':''}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}</button>`).join('');
-  $('#app').innerHTML=locBar()+(view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():repV());
+  $('#app').innerHTML=(view==='dashboard'?'':locBar())+(view==='dashboard'?dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():repV());
   const s=$('#search');if(s&&document.activeElement===document.body&&q){s.focus();s.setSelectionRange(q.length,q.length)}
 }
 function sellV(){
@@ -549,6 +550,33 @@ function dailyV(){
   <button class='pri' onclick='dclose()'>${cl.closed?'Reopen day':'Close day'}</button><span class='mute'>Expected cash is opening float plus cash sales minus cash refunds.</span></div>`:`${balPanel()}`}</div>
   <div class='panel scroll' style='margin-top:14px'><h3 style='margin:0 0 6px'>Day by day</h3><table><thead><tr><th>Date</th><th class='num'>Orders</th><th class='num'>Net sales</th><th class='num'>Tax</th><th class='num'>Cash</th><th class='num'>Card</th><th class='num'>Refunds</th><th>Status</th><th></th></tr></thead><tbody>
   ${rows.map(([d,s])=>{const c=DY()[d]||{};return`<tr><td>${d}</td><td class='num'>${s.orders}</td><td class='num'>${money(s.sub-s.disc-s.refNet)}</td><td class='num'>${money(s.tax-s.refTax)}</td><td class='num'>${money(s.cash-s.cashRef)}</td><td class='num'>${money(s.card-s.cardRef)}</td><td class='num'>${money(s.refT)}</td><td>${c.closed?'Closed':'<span class=mute>Open</span>'}</td><td><button onclick='rFrom=rTo="${d}";render()'>View</button></td></tr>`}).join('')}</tbody></table></div>`}
+let dashW=0;
+const withLoc=(id,f)=>{const c=CUR;CUR=id;try{return f()}finally{CUR=c}};
+function wkDays(off){const x=new Date(),m=new Date(x.getFullYear(),x.getMonth(),x.getDate()-((x.getDay()+6)%7)+off*7);return [0,1,2,3,4,5,6].map(i=>dkey(new Date(m.getFullYear(),m.getMonth(),m.getDate()+i)))}
+function dashV(){
+  const days=wkDays(dashW),prev=wkDays(dashW-1),today=dkey(Date.now());
+  const net=s=>s.sub-s.disc-s.refNet,take=s=>s.total-s.refT;
+  const tot=a=>{const o={orders:0,sub:0,disc:0,tax:0,total:0,refN:0,refT:0,refNet:0,refTax:0,cash:0,card:0,cashRef:0,cardRef:0,cogs:0,exp:0};a.forEach(s=>{for(const f in o)o[f]+=s[f]||0});return o};
+  const G=S.locs.map(l=>withLoc(l.id,()=>{
+    const d=days.map(k=>dayStats(k)),p=prev.map(k=>dayStats(k)),t=dayStats(today),sh=[],miss=[];
+    days.forEach(k=>{if(k>today)return;tillRows(k).forEach(r=>{if(r.diff!=null)sh.push({k,loc:l.name,...r});else if(r.sales||r.ref)miss.push({k,loc:l.name,...r})})});
+    return{l,d,p,t,W:tot(d),P:tot(p),sh,miss}}));
+  const all=tot(G.map(g=>g.W)),allP=tot(G.map(g=>g.P)),tdy=tot(G.map(g=>g.t));
+  const sh=G.flatMap(g=>g.sh).sort((a,b)=>a.k<b.k?1:a.k>b.k?-1:0),miss=G.flatMap(g=>g.miss),od=sh.reduce((a,r)=>a+r.diff,0),shortN=sh.filter(r=>r.diff<-.005).length;
+  const per=days.map((k,i)=>G.reduce((a,g)=>a+net(g.d[i]),0)),mx=Math.max(1,...per);
+  const pct=(a,b)=>b?Math.round((a-b)/Math.abs(b)*100):null;
+  const chg=(a,b)=>{const x=pct(a,b);return x==null?'<span class="mute">-</span>':`<span class="${x<0?'low':'up'}">${x>0?'+':''}${x}%</span>`};
+  const fd=k=>new Date(k+'T12:00').toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+  const wl=dashW===0?'This week':dashW===-1?'Last week':fd(days[0])+' to '+fd(days[6]);
+  const stat=(a,b,c)=>`<div class="panel stat"><span class="mute">${a}</span><b>${b}</b>${c?`<span class="mute">${c}</span>`:''}</div>`;
+  const dash='<span class="mute">-</span>';
+  return `<div class="top"><div><div class="mute">Back office · all stores</div><h2>Dashboard</h2></div><span style="display:flex;gap:6px;align-items:center"><button onclick="dashW--;render()" aria-label="Previous week">‹</button><b>${wl}</b><button onclick="dashW++;render()" aria-label="Next week" ${dashW>=0?'disabled':''}>›</button><button onclick="window.print()">Print</button></span></div>
+  <div class="stats">${stat("Today's sales",money(net(tdy)),tdy.orders+' orders · '+money(take(tdy))+' taken')}${stat('Week sales',money(net(all)),chg(net(all),net(allP))+' vs week before')}${stat('Week orders',all.orders,'avg '+money(all.orders?net(all)/all.orders:0))}${stat('Cash over / short',`<span class="${dcls(sh.length?od:null)}">${sh.length?dtxt(od):'No counts'}</span>`,shortN+' short shift'+(shortN===1?'':'s')+(miss.length?' · '+miss.length+' not counted':''))}</div>
+  <div class="ins"><div class="panel"><h3>Daily sales, all stores</h3><div class="bars">${days.map((k,i)=>`<div class="${k===today?'on':''}" title="${fd(k)}: ${money(per[i])}"><span>${per[i]?money(per[i]):''}</span><i style="height:${per[i]/mx*75}%"></i><span>${new Date(k+'T12:00').toLocaleDateString([],{weekday:'short'})}</span></div>`).join('')}</div><span class="mute">Net sales after discounts and refunds, before tax.</span></div>
+  <div class="panel scroll"><h3>Daily sales by store</h3><table><thead><tr><th>Day</th>${G.map(g=>`<th class="num">${esc(g.l.name)}</th>`).join('')}${G.length>1?'<th class="num">Total</th>':''}</tr></thead><tbody>${days.map((k,i)=>`<tr${k===today?' style="font-weight:700"':''}><td>${fd(k)}</td>${G.map(g=>`<td class="num">${k>today?dash:money(net(g.d[i]))}</td>`).join('')}${G.length>1?`<td class="num">${k>today?dash:money(per[i])}</td>`:''}</tr>`).join('')}<tr style="font-weight:700"><td>Week</td>${G.map(g=>`<td class="num">${money(net(g.W))}</td>`).join('')}${G.length>1?`<td class="num">${money(net(all))}</td>`:''}</tr></tbody></table></div></div>
+  <div class="panel scroll" style="margin-top:14px"><h3>Weekly sales by store</h3><table><thead><tr><th>Store</th><th class="num">Orders</th><th class="num">Net sales</th><th class="num">vs week before</th><th class="num">Avg order</th><th class="num">Cash</th><th class="num">Card</th><th class="num">Refunds</th><th class="num">Tax</th><th class="num">Over / short</th></tr></thead><tbody>${G.map(g=>{const W=g.W,o=g.sh.reduce((a,r)=>a+r.diff,0);return `<tr><td>${esc(g.l.name)}</td><td class="num">${W.orders}</td><td class="num">${money(net(W))}</td><td class="num">${chg(net(W),net(g.P))}</td><td class="num">${money(W.orders?net(W)/W.orders:0)}</td><td class="num">${money(W.cash-W.cashRef)}</td><td class="num">${money(W.card-W.cardRef)}</td><td class="num">${money(W.refT)}</td><td class="num">${money(W.tax-W.refTax)}</td><td class="num ${dcls(g.sh.length?o:null)}">${g.sh.length?dtxt(o):'-'}</td></tr>`}).join('')}${G.length>1?`<tr style="font-weight:700"><td>All stores</td><td class="num">${all.orders}</td><td class="num">${money(net(all))}</td><td class="num">${chg(net(all),net(allP))}</td><td class="num">${money(all.orders?net(all)/all.orders:0)}</td><td class="num">${money(all.cash-all.cashRef)}</td><td class="num">${money(all.card-all.cardRef)}</td><td class="num">${money(all.refT)}</td><td class="num">${money(all.tax-all.refTax)}</td><td class="num ${dcls(sh.length?od:null)}">${sh.length?dtxt(od):'-'}</td></tr>`:''}</tbody></table></div>
+  <div class="panel scroll" style="margin-top:14px"><div class="row"><h3 style="margin:0">Shift over / short</h3><button onclick="setView('daily')">Count drawers</button></div>${sh.length||miss.length?`<table><thead><tr><th>Day</th><th>Store</th><th>Cashier</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Difference</th></tr></thead><tbody>${sh.map(r=>`<tr><td>${fd(r.k)}</td><td>${esc(r.loc)}</td><td>${esc(r.n)}</td><td class="num">${money(r.exp)}</td><td class="num">${money(r.counted)}</td><td class="num ${dcls(r.diff)}">${dtxt(r.diff)}</td></tr>`).join('')}${miss.map(r=>`<tr><td>${fd(r.k)}</td><td>${esc(r.loc)}</td><td>${esc(r.n)}</td><td class="num">${money(r.exp)}</td><td class="num mute">-</td><td class="num low">Not counted</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No cash drawer counts this week. At close, enter each cashier\'s counted cash on the Daily page.</div>'}<span class="mute">Expected cash is the cashier's float plus cash sales minus cash refunds for that day.</span></div>`;
+}
 const LS=()=>S.sales.filter(s=>(s.loc||S.locs[0].id)===CUR);
 const DY=()=>{S.dl=S.dl||{};return S.dl[CUR]=S.dl[CUR]||{}};
 const POL=()=>S.pos.filter(o=>(o.loc||S.locs[0].id)===CUR);
