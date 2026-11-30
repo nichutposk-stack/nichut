@@ -209,7 +209,7 @@ function toast(m){const t=document.createElement('div');t.className='toast';t.te
 function calc(){
   const sub=cart.reduce((a,l)=>a+l.price*l.qty,0);
   let d=disc.type==='%'?sub*Math.min(disc.val,100)/100:Math.min(disc.val,sub);
-  const tax=(sub-d)*S.taxRate/100;
+  const tax=(sub-d)*TR()/100;
   return{sub,d,tax,total:sub-d+tax};
 }
 function add(id){
@@ -254,7 +254,7 @@ function sellV(){
       <input type="number" min="0" step="any" placeholder="Discount" value="${disc.val||''}" onchange="disc.val=+this.value||0;render()"></div>
     <div><div class="row mute"><span>Subtotal</span><span>${money(c.sub)}</span></div>
     ${c.d?`<div class="row mute"><span>Discount</span><span>−${money(c.d)}</span></div>`:''}
-    <div class="row mute"><span>Tax (${S.taxRate}%)</span><span>${money(c.tax)}</span></div>
+    <div class="row mute"><span>Tax (${TR()}%)</span><span>${money(c.tax)}</span></div>
     <div class="row tot"><span>Total</span><span>${money(c.total)}</span></div></div>
     <div class="two"><button onclick="hold()" ${cart.length?'':'disabled'}>Hold</button><button onclick="cart=[];disc={type:'%',val:0};cust='';render()" ${cart.length?'':'disabled'}>Clear</button></div>
     <button class="pri big" onclick="payModal()" ${cart.length?'':'disabled'}>Charge ${money(c.total)}</button>
@@ -392,7 +392,13 @@ function saveProd(id){
   save();closeM();render();
 }
 function delProd(id){S.products=S.products.filter(p=>p.id!==id);cart=cart.filter(l=>l.id!==id);save();closeM();render()}
-function taxModal(){modal(`<b>Sales tax rate (%)</b><input id="tx" type="number" step="0.1" min="0" value="${S.taxRate}"><button class="pri big" onclick="S.taxRate=+$('#tx').value||0;save();closeM();render()">Save rate</button>`)}
+const TR=id=>{const l=S.locs.find(x=>x.id===(id||CUR));return l&&l.tax!=null?l.tax:S.taxRate};
+function taxModal(){modal(`<b>Sales tax rate (%)</b><span class="mute">Each location can have its own rate. Leave a location empty to use the default rate.</span>
+<label class="row" style="align-items:center"><span>Default rate</span><input id="tx" type="number" step="0.001" min="0" style="width:110px" value="${S.taxRate}"></label>
+${S.locs.map(l=>`<label class="row" style="align-items:center"><span>${esc(l.name)}</span><input class="ltx" type="number" step="0.001" min="0" style="width:110px" placeholder="${S.taxRate}" value="${l.tax??''}" aria-label="Tax rate at ${esc(l.name)}"></label>`).join('')}
+<button class="pri big" onclick="saveTax()">Save rates</button><button onclick="closeM()">Cancel</button>`)}
+function saveTax(){const d=parseFloat($('#tx').value);S.taxRate=isNaN(d)?0:d;document.querySelectorAll('.ltx').forEach((e,i)=>{const v=parseFloat(e.value),l=S.locs[i];if(l){if(isNaN(v))delete l.tax;else l.tax=v}});save();closeM();render();toast('Tax rates saved')}
+function locTax(i,v){const x=parseFloat(v),l=S.locs[i];if(!l)return;if(isNaN(x))delete l.tax;else l.tax=x;save();render()}
 
 /* Reports */
 function repV(){
@@ -430,7 +436,7 @@ function demo(){
   const now=Date.now(),P=S.products,pick=()=>P[Math.floor(Math.pow(Math.random(),2)*(P.length-2))];
   for(let d=34;d>=0;d--)for(let k=0,n=8+Math.floor(Math.random()*10);k<n;k++){
     const lines=[];for(let j=0,m=1+Math.floor(Math.random()*3);j<m;j++){const p=pick();if(!lines.find(l=>l.id===p.id))lines.push({id:p.id,name:p.name,price:p.price,qty:1+Math.floor(Math.random()*2)})}
-    const sub=lines.reduce((a,l)=>a+l.price*l.qty,0),dd=Math.random()<.06?sub*.3:0,tax=(sub-dd)*S.taxRate/100,total=sub-dd+tax;
+    const sub=lines.reduce((a,l)=>a+l.price*l.qty,0),dd=Math.random()<.06?sub*.3:0,tax=(sub-dd)*TR()/100,total=sub-dd+tax;
     const ph=Math.random()<.4?'555-01'+(10+Math.floor(Math.random()*8)):'';
     const sale={no:++S.receiptNo,id:Math.random().toString(36).slice(2,10),at:now-d*864e5-Math.random()*36e6,lines,sub,d:dd,tax,total,method:Math.random()<.6?'card':'cash',tendered:total,change:0,cashier:S.staff[Math.floor(Math.random()*3)],cust:ph,loc:CUR};
     if(Math.random()<.04){sale.refunded=true;sale.refBy=S.staff[2]}
@@ -493,7 +499,7 @@ function sellV2(){
     ${cust?`<div class="row mute"><span>${pts(cust)} reward points</span>${pts(cust)>=100&&!disc.r?`<a href="#" style="color:var(--acc)" onclick="disc={type:'$',val:5,r:1};render();return false">Redeem 100 pts = $5 off</a>`:''}</div>`:''}
     <div class="two"><select aria-label="Discount type" onchange="disc.type=this.value;render()"><option ${disc.type==='%'?'selected':''}>%</option><option ${disc.type==='$'?'selected':''}>$</option></select><input type="number" min="0" step="any" placeholder="Discount" value="${disc.val||''}" onchange="disc.val=+this.value||0;render()"></div>
     <div class="padk">${['7','8','9','4','5','6','1','2','3','<','0','C'].map(k=>`<button onclick="key('${k}')" aria-label="${k==='<'?'Backspace':k==='C'?'Reset quantity':'Digit '+k}">${k==='<'?'⌫':k}</button>`).join('')}</div>
-    <div class="sums"><div class="row mute"><span>Subtotal</span><span>${money(c.sub)}</span></div>${c.d?`<div class="row mute"><span>Discount</span><span>−${money(c.d)}</span></div>`:''}<div class="row mute"><span>Tax (${S.taxRate}%)</span><span>${money(c.tax)}</span></div>
+    <div class="sums"><div class="row mute"><span>Subtotal</span><span>${money(c.sub)}</span></div>${c.d?`<div class="row mute"><span>Discount</span><span>−${money(c.d)}</span></div>`:''}<div class="row mute"><span>Tax (${TR()}%)</span><span>${money(c.tax)}</span></div>
     <div class="grand"><span>Total</span><span>${money(c.total)}</span></div></div>
   </aside>
   <section>
@@ -659,7 +665,7 @@ function norm(){
     Object.defineProperty(p,'price',{configurable:true,enumerable:false,get(){const o=(this.L[CUR]||{}).price;return o==null?this.base:o},set(v){(this.L[CUR]=this.L[CUR]||{}).price=v}})})}
 function locBar(){return`<div class='locbar'><span class='mute'>Location</span><select aria-label='Location' onchange='setLoc(this.value)'>${S.locs.map(l=>`<option value='${l.id}' ${l.id===CUR?'selected':''}>${esc(l.name)}</option>`).join('')}</select><button onclick='locModal()'>Manage</button></div>`}
 function setLoc(id){if(id===CUR)return;if(cart.length)toast('Order cleared when switching location');cart=[];sel=null;disc={type:'%',val:0};cust='';CUR=id;try{localStorage.setItem('till-loc',id)}catch(e){}render()}
-function locModal(){modal(`<b>Locations</b>${S.locs.map((l,i)=>`<div class='row'><input value='${esc(l.name)}' aria-label='Location name' onchange='locRename(${i},this.value)'>${S.locs.length>1?`<button onclick='locDel(${i})' aria-label='Delete ${esc(l.name)}'>Delete</button>`:''}</div>`).join('')}<input id='ln' placeholder='New location name'><button class='pri big' onclick='locAdd()'>Add location</button><span class='mute'>New locations start with zero stock and use each item standard price until you set a different price there.</span><button onclick='closeM()'>Close</button>`)}
+function locModal(){modal(`<b>Locations</b>${S.locs.map((l,i)=>`<div class='row'><input value='${esc(l.name)}' aria-label='Location name' onchange='locRename(${i},this.value)'><input type='number' step='0.001' min='0' style='width:110px;flex:none' placeholder='Tax ${S.taxRate}%' title='Sales tax %' aria-label='Sales tax % at ${esc(l.name)}' value='${l.tax??''}' onchange='locTax(${i},this.value)'>${S.locs.length>1?`<button onclick='locDel(${i})' aria-label='Delete ${esc(l.name)}'>Delete</button>`:''}</div>`).join('')}<input id='ln' placeholder='New location name'><button class='pri big' onclick='locAdd()'>Add location</button><span class='mute'>New locations start with zero stock and use each item standard price until you set a different price there. The number box is that location's sales tax %; leave it empty to use the default rate (${S.taxRate}%).</span><button onclick='closeM()'>Close</button>`)}
 function locAdd(){const n=$('#ln').value.trim();if(!n){toast('Enter a location name');return}S.locs.push({id:'l'+Date.now().toString(36),name:n});norm();save();locModal();render()}
 function locRename(i,v){v=v.trim();if(!v)return;S.locs[i].name=v;save();render()}
 function locDel(i){const l=S.locs[i];if(!confirm('Delete '+l.name+'? Its stock counts and closings are removed.'))return;S.locs.splice(i,1);S.products.forEach(p=>delete p.L[l.id]);if(S.dl)delete S.dl[l.id];if(CUR===l.id){CUR=S.locs[0].id;cart=[]}try{localStorage.setItem('till-loc',CUR)}catch(e){}save();locModal();render()}
