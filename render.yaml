@@ -1,6 +1,6 @@
 databases:
   - name: till-db
-    plan: free
+    plan: 0.1c-256mb # paid $6/month plan; free databases are deleted after 30 days
     databaseName: till
     user: till
 
