@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Till – Point of Sale</title>
+<title>Bill Bex – Point of Sale</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FF5A1F'/%3E%3Cpath d='M16 11H34A10.5 10.5 0 0 1 34 32H16Z' fill='%23fff'/%3E%3Cpath d='M16 29H38A11.5 11.5 0 0 1 38 52H16Z' fill='%23fff'/%3E%3Cpath d='M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z' fill='%23FF5A1F'/%3E%3Cpath d='M24 36H37A4.5 4.5 0 0 1 37 45H24Z' fill='%23FF5A1F'/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f4eeea;--surf:#fff;--ink:#2a1d17;--mute:#7a6e66;--line:#e3d8d0;--acc:#bf4e00;--accink:#fff;--warn:#b91c1c;--soft:#fbeadd;
@@ -21,7 +22,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 input,select{background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%}
 .shell{display:grid;grid-template-columns:88px 1fr;min-height:100vh}
 .rail{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;align-items:center;gap:20px;padding:18px 0;background:var(--surf);border-right:1px solid var(--line)}
-.logo{width:44px;height:44px;border-radius:14px;background:var(--acc);color:var(--accink);display:grid;place-items:center;font-weight:800;font-size:22px}
+.logo{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;flex:none}.logo svg{display:block}
 nav{display:flex;flex-direction:column;gap:6px;flex:1}
 nav button{border:0;background:none;color:var(--mute);font-weight:600;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:4px;width:68px;padding:10px 0;border-radius:14px}
 nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -112,7 +113,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 </style>
 </head>
 <body>
-<div class="shell"><aside class="rail"><div class="logo">T</div><nav id="nav"></nav><div id="cloud" class="cl" aria-live="polite"></div><button id="theme" class="th" aria-label="Toggle theme">◐</button></aside><main id="app"></main></div>
+<div class="shell"><aside class="rail"><div class="logo"><svg viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg></div><nav id="nav"></nav><div id="cloud" class="cl" aria-live="polite"></div><button id="theme" class="th" aria-label="Toggle theme">◐</button></aside><main id="app"></main></div>
 <div id="layer"></div>
 <div id="lock" hidden></div>
 <script>
@@ -238,15 +239,15 @@ async function lockNow(){
 function poke(){clearTimeout(idleT);if(me)idleT=setTimeout(()=>{if(me){lockNow();toast('Locked after '+IDLE_MIN+' minutes without use')}},IDLE_MIN*60e3)}
 const signList=()=>srvOn()?(SRV.staff||[]):users().filter(u=>u.h);
 function lockV(){
-  if(srvState==='checking')return`<div class="card"><div class="logo">T</div><h2 style="margin:0">Connecting…</h2><span class="mute">Opening your POS. If it was asleep this can take up to a minute.</span></div>`;
+  if(srvState==='checking')return`<div class="card"><div class="logo"><svg viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg></div><h2 style="margin:0">Connecting…</h2><span class="mute">Opening your POS. If it was asleep this can take up to a minute.</span></div>`;
   const ready=signList();
-  if(srvOn()?!SRV.setup:!admins().length)return`<div class="card"><div class="logo">T</div><h2 style="margin:0">Set up the owner account</h2>
+  if(srvOn()?!SRV.setup:!admins().length)return`<div class="card"><div class="logo"><svg viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg></div><h2 style="margin:0">Set up the owner account</h2>
     <span class="mute">This is an admin account. Admins can use every page, change prices and stock, refund sales and manage staff. Employees you add later can only use the Register and count their own cash drawer.</span>
     <input id="sn0" placeholder="Your name" autocomplete="off" aria-label="Your name">
     <input id="sp0" type="password" inputmode="numeric" autocomplete="new-password" placeholder="PIN, 4 to 8 digits" aria-label="PIN">
     <input id="sp1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Repeat PIN" aria-label="Repeat PIN">
     <button class="pri big" onclick="setupAdmin()">Create admin account</button></div>`;
-  if(!lk.u)return`<div class="card"><div class="logo">T</div><h2 style="margin:0">Who is working?</h2><span class="mute">Tap your name to sign in.</span>
+  if(!lk.u)return`<div class="card"><div class="logo"><svg viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg></div><h2 style="margin:0">Who is working?</h2><span class="mute">Tap your name to sign in.</span>
     <div class="who">${ready.map((u,i)=>`<button onclick="lkPick(${i})"><b>${esc(u.n)}</b><span class="mute">${ROLES[u.role]||u.role}</span></button>`).join('')}</div></div>`;
   return`<div class="card"><button style="align-self:flex-start" onclick="lk={u:null,pin:'',msg:''};drawLock()">‹ Back</button>
     <h2 style="margin:0">Hi ${esc(lk.u.n)}</h2><span class="mute">Enter your PIN, then press Unlock.</span>
@@ -465,7 +466,7 @@ function finish(){
   receipt(sale,true);render();
 }
 function receipt(s,isNew){
-  modal(`<div class="receipt"><div style="text-align:center"><b>TILL VAPE</b><br>${esc(locName(s.loc||S.locs[0].id))}<br>Receipt #${s.no}<br>${new Date(s.at).toLocaleString()}</div><hr>
+  modal(`<div class="receipt"><div style="text-align:center"><b>BILL BEX</b><br>${esc(locName(s.loc||S.locs[0].id))}<br>Receipt #${s.no}<br>${new Date(s.at).toLocaleString()}</div><hr>
   ${s.lines.map(l=>`<div class="row"><span>${l.qty} × ${esc(l.name)}</span><span>${money(l.qty*l.price)}</span></div>`).join('')}<hr>
   <div class="row"><span>Subtotal</span><span>${money(s.sub)}</span></div>
   ${s.d?`<div class="row"><span>Discount</span><span>−${money(s.d)}</span></div>`:''}
@@ -771,7 +772,7 @@ function eod(k){
   const items={};LS().filter(s=>dkey(s.at)===k).forEach(s=>s.lines.forEach(l=>{const o=items[l.name]=items[l.name]||{q:0,r:0};o.q+=l.qty;o.r+=l.qty*l.price}));
   const top=Object.entries(items).sort((a,b)=>b[1].r-a[1].r).slice(0,5),refs=LS().filter(s=>s.refunded&&dkey(s.refAt||s.at)===k);
   const L=(a,b,c)=>`<div class='row'><span>${a}</span><b class='${c||''}'>${b}</b></div>`,H=x=>`<div style='margin:14px 0 4px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;font-size:12px'>${x}</div>`;
-  modal(`<div class='eod'><div style='text-align:center'><b style='font-size:18px'>TILL VAPE</b><br>${esc(locName())}<br>End of day statement<br>${new Date(k+'T12:00').toLocaleDateString([],{weekday:'long',year:'numeric',month:'long',day:'numeric'})}<br><span class='mute'>${cl.closed?'Day closed at '+new Date(cl.closedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'Day not closed yet'}</span></div>
+  modal(`<div class='eod'><div style='text-align:center'><b style='font-size:18px'>BILL BEX</b><br>${esc(locName())}<br>End of day statement<br>${new Date(k+'T12:00').toLocaleDateString([],{weekday:'long',year:'numeric',month:'long',day:'numeric'})}<br><span class='mute'>${cl.closed?'Day closed at '+new Date(cl.closedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'Day not closed yet'}</span></div>
   ${H('Sales')}${L('Orders',t.orders)}${L('Gross sales',money(t.sub))}${L('Discounts','−'+money(t.disc))}${L('Refunds ('+t.refN+')','−'+money(t.refNet))}${L('Net sales',money(netS))}${L('Sales tax collected',money(t.tax-t.refTax))}${L('Total takings',money(t.total-t.refT))}
   ${H('Payments')}${L('Cash',money(t.cash-t.cashRef))}${L('Card',money(t.card-t.cardRef))}
   ${H('Cash balance by cashier')}${rows.length?`<table><thead><tr><th>Cashier</th><th class='num'>Expected</th><th class='num'>Counted</th><th class='num'>Difference</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.n)}</td><td class='num'>${money(r.exp)}</td><td class='num'>${r.counted==null?'-':money(r.counted)}</td><td class='num ${dcls(r.diff)}'>${dtxt(r.diff)}</td></tr>`).join('')}</tbody></table>${cnt.length?L('Total over / short',dtxt(sumD),dcls(sumD)):''}`:'<div class=mute>No cash sales or counts for this day.</div>'}
