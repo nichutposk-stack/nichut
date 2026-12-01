@@ -24,6 +24,7 @@ const newSalt = () => crypto.randomBytes(6).toString('hex') + Date.now().toStrin
 async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_docs (id text PRIMARY KEY, data jsonb NOT NULL, seq bigint NOT NULL)`);
   await pool.query(`CREATE SEQUENCE IF NOT EXISTS pos_seq`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS pos_img (id integer PRIMARY KEY, mime text NOT NULL, data bytea NOT NULL, ver text NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sessions (token text PRIMARY KEY, name text NOT NULL, exp bigint NOT NULL)`);
   await pool.query(`DELETE FROM pos_sessions WHERE exp < $1`, [Date.now()]);
 }
@@ -86,6 +87,8 @@ function allowed(role, id, cur, op) {
 // Items ticked "Sell online" + "WooCommerce" are created/updated; unticked ones that were synced are set to draft.
 // An item is matched to a Woo product whose SKU is POS-<id> or one of the item's barcodes.
 const WOO = { url: (process.env.WOO_URL || '').replace(/\/+$/, ''), key: process.env.WOO_KEY || '', secret: process.env.WOO_SECRET || '' };
+// Public address of this app, so WooCommerce can download product images. Render sets RENDER_EXTERNAL_URL itself.
+const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
 const wooOn = () => !!(WOO.url && WOO.key && WOO.secret);
 let wooLast = null, wooBusy = false, wooTimer = null;
 async function woo(method, p, body) {
@@ -117,8 +120,11 @@ async function wooSync() {
       if (!want) { if (w && w.status !== 'draft' && w.sku === 'POS-' + p.id) update.push({ id: w.id, status: 'draft' }); continue; }
       const price = p.wp != null ? p.wp : ((L.price || {})[p.id] != null ? L.price[p.id] : p.base);
       const d = { name: p.name, regular_price: Number(price || 0).toFixed(2), status: 'publish', manage_stock: !p.nt };
-      if (!p.nt) d.stock_quantity = Math.max(0, Number((L.stock || {})[p.id]) || 0);
+      if (!p.nt) d.stock_quantity = Math.max(0, (Number((L.stock || {})[p.id]) || 0) + (Number((L.wh || {})[p.id]) || 0)); // shop floor + warehouse
       if (p.desc) d.description = p.desc;
+      const wImg = w && ((w.meta_data || []).find(m => m.key === 'pos_img') || {}).value;
+      if (p.img && PUBLIC_URL && wImg !== p.img) { d.images = [{ src: PUBLIC_URL + '/img/' + p.id + '.jpg?v=' + p.img, alt: p.name }]; d.meta_data = [{ key: 'pos_img', value: p.img }]; }
+      else if (!p.img && w && wImg) { d.images = []; d.meta_data = [{ key: 'pos_img', value: '' }]; }
       if (w) update.push({ id: w.id, ...d }); else create.push({ sku: 'POS-' + p.id, type: 'simple', ...d });
     }
     let errors = [];
@@ -282,6 +288,21 @@ const routes = {
     return { last: await wooSync() };
   },
 
+  // Admin: set or remove an item's picture. body: {id, data: 'data:image/jpeg;base64,...' | null}
+  'POST /api/img': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const id = parseInt(b.id);
+    if (!(id > 0)) return [400, { error: 'Bad item' }];
+    if (!b.data) { await pool.query('DELETE FROM pos_img WHERE id=$1', [id]); return { ver: null }; }
+    const m = /^data:(image\/(jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.data));
+    if (!m) return [400, { error: 'Use a JPG, PNG or WebP picture' }];
+    const buf = Buffer.from(m[3], 'base64');
+    if (buf.length > 3 * 1024 * 1024) return [413, { error: 'Picture is too large (max 3 MB)' }];
+    const ver = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 10);
+    await pool.query(`INSERT INTO pos_img (id,mime,data,ver) VALUES ($1,$2,$3,$4) ON CONFLICT (id) DO UPDATE SET mime=EXCLUDED.mime,data=EXCLUDED.data,ver=EXCLUDED.ver`, [id, m[1], buf, ver]);
+    return { ver };
+  },
+
   // Admin: download everything as one JSON file (keep it safe; free databases expire).
   'GET /api/export': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
@@ -298,6 +319,13 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, fs.readFileSync(INDEX, 'utf8'), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
     }
     if (req.method === 'GET' && url.pathname === '/healthz') return send(res, 200, 'ok');
+    const im = req.method === 'GET' && /^\/img\/(\d+)\.jpg$/.exec(url.pathname);
+    if (im) { // product pictures are public so online shops can show them
+      const r = await pool.query('SELECT mime,data FROM pos_img WHERE id=$1', [parseInt(im[1])]);
+      if (!r.rows[0]) return send(res, 404, 'Not found');
+      res.writeHead(200, { 'Content-Type': r.rows[0].mime, 'Cache-Control': 'public, max-age=31536000, immutable' });
+      return res.end(r.rows[0].data);
+    }
     const h = routes[req.method + ' ' + url.pathname];
     if (!h) return send(res, 404, 'Not found');
     const body = req.method === 'POST' ? await readBody(req) : {};
