@@ -80,6 +80,59 @@ function allowed(role, id, cur, op) {
   return null;
 }
 
+// ---------- WooCommerce sync ----------
+// Set WOO_URL (https://yourshop.com), WOO_KEY (ck_...), WOO_SECRET (cs_...) in Render > Environment.
+// Optional WOO_LOC: which till location's stock/price to publish (default: the first location).
+// Items ticked "Sell online" + "WooCommerce" are created/updated; unticked ones that were synced are set to draft.
+// An item is matched to a Woo product whose SKU is POS-<id> or one of the item's barcodes.
+const WOO = { url: (process.env.WOO_URL || '').replace(/\/+$/, ''), key: process.env.WOO_KEY || '', secret: process.env.WOO_SECRET || '' };
+const wooOn = () => !!(WOO.url && WOO.key && WOO.secret);
+let wooLast = null, wooBusy = false, wooTimer = null;
+async function woo(method, p, body) {
+  const r = await fetch(WOO.url + '/wp-json/wc/v3' + p, { method, headers: { Authorization: 'Basic ' + Buffer.from(WOO.key + ':' + WOO.secret).toString('base64'), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const t = await r.text(); let j; try { j = JSON.parse(t); } catch (e) { j = null; }
+  if (!r.ok) throw new Error('WooCommerce said ' + r.status + ': ' + ((j && j.message) || t.slice(0, 160)));
+  if (j === null) throw new Error('WooCommerce did not send JSON. Check WOO_URL is your shop address.');
+  return j;
+}
+async function wooSync() {
+  if (!wooOn()) throw new Error('WooCommerce is not set up');
+  if (wooBusy) return wooLast;
+  wooBusy = true;
+  try {
+    const q = (sql, a) => pool.query(sql, a), g = (await getDoc(q, 'pos_g')) || {}, locs = g.locs || [];
+    const loc = locs.find(l => l.id === process.env.WOO_LOC) || locs[0];
+    const L = loc ? ((await getDoc(q, 'pos_L_' + loc.id)) || {}) : {};
+    const bySku = new Map();
+    for (let page = 1; page < 50; page++) {
+      const list = await woo('GET', '/products?per_page=100&status=any&page=' + page);
+      list.forEach(w => { if (w.sku) bySku.set(w.sku, w); });
+      if (list.length < 100) break;
+    }
+    const create = [], update = [], seen = new Set();
+    for (const p of g.products || []) {
+      const want = !!(p.web && (p.ch || []).includes('woo'));
+      const w = bySku.get('POS-' + p.id) || (p.bc || []).map(b => bySku.get(b)).find(Boolean);
+      if (w) seen.add(w.id);
+      if (!want) { if (w && w.status !== 'draft' && w.sku === 'POS-' + p.id) update.push({ id: w.id, status: 'draft' }); continue; }
+      const price = p.wp != null ? p.wp : ((L.price || {})[p.id] != null ? L.price[p.id] : p.base);
+      const d = { name: p.name, regular_price: Number(price || 0).toFixed(2), status: 'publish', manage_stock: !p.nt };
+      if (!p.nt) d.stock_quantity = Math.max(0, Number((L.stock || {})[p.id]) || 0);
+      if (p.desc) d.description = p.desc;
+      if (w) update.push({ id: w.id, ...d }); else create.push({ sku: 'POS-' + p.id, type: 'simple', ...d });
+    }
+    let errors = [];
+    for (let i = 0; i < Math.max(create.length, update.length); i += 100) {
+      const r = await woo('POST', '/products/batch', { create: create.slice(i, i + 100), update: update.slice(i, i + 100) });
+      [...(r.create || []), ...(r.update || [])].forEach(x => { if (x.error) errors.push(x.error.message); });
+    }
+    wooLast = { at: Date.now(), ok: !errors.length, created: create.length, updated: update.length, location: loc ? loc.name : '', error: errors[0] || '' };
+  } catch (e) { wooLast = { at: Date.now(), ok: false, error: e.message }; }
+  finally { wooBusy = false; }
+  return wooLast;
+}
+const wooSoon = () => { if (!wooOn()) return; clearTimeout(wooTimer); wooTimer = setTimeout(() => wooSync().catch(e => console.error('woo', e)), 20000); };
+
 // ---------- sessions & sign-in ----------
 const tries = new Map(); // name -> {n, until}
 async function newSession(name) {
@@ -180,6 +233,7 @@ const routes = {
       }
       return maxSeq(q);
     });
+    wooSoon(); // keep WooCommerce prices and stock up to date after changes
     return { ok: true, seq };
   },
 
@@ -216,6 +270,16 @@ const routes = {
       return null;
     });
     return r ? [400, { error: r }] : { ok: true };
+  },
+
+  'GET /api/woo': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    return { on: wooOn(), url: WOO.url, busy: wooBusy, last: wooLast };
+  },
+  'POST /api/woo/sync': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    if (!wooOn()) return [400, { error: 'WooCommerce is not set up yet' }];
+    return { last: await wooSync() };
   },
 
   // Admin: download everything as one JSON file (keep it safe; free databases expire).
