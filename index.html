@@ -584,7 +584,7 @@ function repV(){
   const max=top[0]?top[0][1].r:1;
   return`<div class="top"><h2>Reports</h2></div><div class="row" style="margin-bottom:10px"><select style="width:auto" onchange="repDays=+this.value;render()">
     ${[[1,'Today'],[7,'Last 7 days'],[30,'Last 30 days'],[0,'All time']].map(o=>`<option value="${o[0]}" ${repDays===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>
-    <span><button onclick="csv()" ${ss.length?'':'disabled'}>Export CSV</button> <button onclick="if(isAdmin()&&confirm('Delete all sales history for this location?')){S.sales=S.sales.filter(s=>(s.loc||S.locs[0].id)!==CUR);save();render()}">Clear sales</button></span></div>
+    <span><button onclick="csv()" ${ss.length?'':'disabled'}>Export CSV</button> <button onclick="repModal('sales')">Sales PDF</button> <button onclick="repModal('tax')">Tax PDF</button> <button onclick="if(isAdmin()&&confirm('Delete all sales history for this location?')){S.sales=S.sales.filter(s=>(s.loc||S.locs[0].id)!==CUR);save();render()}">Clear sales</button></span></div>
   <div class="stats"><div class="panel stat"><span class="mute">Revenue</span><b>${money(rev)}</b></div><div class="panel stat"><span class="mute">Orders</span><b>${ss.length}</b></div>
   <div class="panel stat"><span class="mute">Average order</span><b>${money(ss.length?rev/ss.length:0)}</b></div><div class="panel stat"><span class="mute">Cash / card</span><b>${money(cash)} / ${money(rev-cash)}</b></div>
   <div class="panel stat"><span class="mute">Tax collected</span><b>${money(tax)}</b></div></div>
@@ -780,10 +780,109 @@ function eod(k){
   ${refs.length?H('Refunds')+refs.map(s=>L('#'+s.no+' by '+esc(s.refBy||s.cashier||'unknown'),money(s.total))).join(''):''}
   <div style='display:flex;gap:24px;margin-top:32px'><div style='flex:1;border-top:1px solid var(--ink);padding-top:4px'>Prepared by</div><div style='flex:1;border-top:1px solid var(--ink);padding-top:4px'>Checked by</div></div></div>
   <div class='two'><button onclick='window.print()'>Print</button><button class='pri' onclick='closeM()'>Done</button></div>${cl.closed?'':`<button onclick='closeM();dclose()'>Close day</button>`}`)}
+/* PDF reports: sales and tax, built in the browser with no outside library */
+const PDFW={r:[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],
+ b:[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584]};
+const pdfTxt=s=>String(s).replace(/[−–—]/g,'-').replace(/×/g,'x').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/·/g,'-').replace(/…/g,'...').replace(/[^\x20-\x7e\xa0-\xff]/g,'?');
+const pdfW=(s,sz,b)=>{let w=0;for(const ch of pdfTxt(s)){const c=ch.charCodeAt(0);w+=(c>=32&&c<=126?PDFW[b?'b':'r'][c-32]:556)}return w*sz/1000};
+function PDFDoc(){
+  const W=612,H=792,M=48,pages=[];let ops,y;
+  const col=h=>{const n=parseInt(h.slice(1),16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255].map(v=>v.toFixed(3)).join(' ')};
+  const d={W,H,M,get y(){return y},set y(v){y=v},onPage:null,
+    page(){ops=[];pages.push(ops);y=M;if(d.onPage)d.onPage()},
+    need(h){if(y+h>H-56)d.page()},
+    text(x,yy,s,o={}){const sz=o.size||10,t=pdfTxt(s),w=pdfW(t,sz,o.bold);if(o.align==='right')x-=w;else if(o.align==='center')x-=w/2;
+      ops.push(`BT /${o.bold?'F2':'F1'} ${sz} Tf ${col(o.color||'#111111')} rg ${x.toFixed(2)} ${(H-yy).toFixed(2)} Td (${t.replace(/[\\()]/g,m=>'\\'+m)}) Tj ET`)},
+    line(x1,y1,x2,y2,c,w){ops.push(`${col(c||'#cccccc')} RG ${w||.6} w ${x1} ${H-y1} m ${x2} ${H-y2} l S`)},
+    rect(x,yy,w,h,c){ops.push(`${col(c)} rg ${x} ${H-yy-h} ${w} ${h} re f`)},
+    fit(s,w,sz,b){s=pdfTxt(s);if(pdfW(s,sz,b)<=w)return s;while(s.length>1&&pdfW(s+'...',sz,b)>w)s=s.slice(0,-1);return s+'...'},
+    build(footer){
+      pages.forEach((p,i)=>{ops=p;footer&&footer(i+1,pages.length)});
+      const objs=['<< /Type /Catalog /Pages 2 0 R >>',null,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'],kids=[];
+      pages.forEach(p=>{const c=p.join('\n');objs.push(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${objs.length} 0 R >>`);kids.push(objs.length+' 0 R')});
+      objs[1]=`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages.length} >>`;
+      let out='%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';const off=[];
+      objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
+      const x=out.length;out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+      const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;return new Blob([u],{type:'application/pdf'})}};
+  return d}
+let rpK='sales',rpAll=false,rpA='',rpB='';
+function repModal(k){rpK=k;rpA=rFrom;rpB=rTo;rpDraw()}
+function rpDraw(){const multi=S.locs.length>1;
+  modal(`<b>${rpK==='tax'?'Tax report':'Sales report'} (PDF)</b><span class='mute'>${rpK==='tax'?'Taxable sales, tax collected, tax refunded and net tax due, day by day.':'Sales summary, payments, day-by-day totals and items sold.'}</span>
+  <div class='two'><label class='mute'>From<input type='date' value='${rpA}' onchange='rpA=this.value;if(rpA>rpB)rpB=rpA;rpDraw()'></label><label class='mute'>To<input type='date' value='${rpB}' onchange='rpB=this.value;if(rpB<rpA)rpA=rpB;rpDraw()'></label></div>
+  ${multi?`<label class='mute'>Stores<select onchange='rpAll=this.value==="all";rpDraw()'><option value='one' ${rpAll?'':'selected'}>${esc(locName())} only</option><option value='all' ${rpAll?'selected':''}>All stores</option></select></label>`:''}
+  <button class='pri big' onclick='rpGo("dl")'>Download PDF</button><div class='two'><button onclick='rpGo("print")'>Print</button><button onclick='rpGo("send")'>Send</button></div><button onclick='closeM()'>Close</button>`)}
+function rpData(a,b){
+  const ids=rpAll?S.locs.map(l=>l.id):[CUR],per=ids.map(id=>withLoc(id,()=>{const t=rangeStats(a,b),items={};
+    LS().filter(s=>!s.refunded&&dkey(s.at)>=a&&dkey(s.at)<=b).forEach(s=>s.lines.forEach(l=>{const o=items[l.name]=items[l.name]||{q:0,r:0};o.q+=l.qty;o.r+=l.qty*l.price}));
+    return{id,name:locName(id),rate:TR(id),t,items}}));
+  const T={},days={},items={};
+  per.forEach(p=>{for(const f in p.t)if(f!=='days')T[f]=(T[f]||0)+p.t[f];p.t.days.forEach(([k,s])=>{const o=days[k]=days[k]||{};for(const f in s)o[f]=(o[f]||0)+s[f]});
+    for(const n in p.items){const o=items[n]=items[n]||{q:0,r:0};o.q+=p.items[n].q;o.r+=p.items[n].r}});
+  return{per,T,days:Object.entries(days).filter(([k,s])=>s.orders||s.refN),items:Object.entries(items).sort((x,y)=>y[1].r-x[1].r)}}
+function rpBuild(){
+  const a=rpA,b=rpB,D=rpData(a,b),T=D.T,tax=rpK==='tax',p=PDFDoc(),R=p.W-p.M,L=p.M,acc='#FF5A1F';
+  const fd=k=>new Date(k+'T12:00').toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'});
+  const where=rpAll?'All stores ('+S.locs.length+')':locName(),period=a===b?fd(a):fd(a)+' to '+fd(b),title=tax?'Tax report':'Sales report';
+  p.onPage=()=>{p.rect(0,0,p.W,6,acc);p.text(L,40,'BILL BEX',{bold:1,size:11,color:acc});p.text(R,40,title+' - '+where+' - '+period,{size:8,align:'right',color:'#555555'});p.line(L,48,R,48,'#dddddd');p.y=68};
+  p.page();p.y=74;
+  p.text(L,p.y,title,{bold:1,size:22});p.y+=20;
+  p.text(L,p.y,where+'   |   '+period,{size:11,color:'#333333'});p.y+=14;
+  p.text(L,p.y,'Generated '+new Date().toLocaleString()+(me?' by '+me.n:''),{size:8.5,color:'#666666'});p.y+=22;
+  const head=t=>{p.need(40);p.text(L,p.y,t.toUpperCase(),{bold:1,size:9.5,color:acc});p.y+=6;p.line(L,p.y,R,p.y,acc,1);p.y+=14};
+  const kv=rows=>{const cw=(R-L-24)/2;rows.forEach((r,i)=>{const x=i%2?L+cw+24:L;if(i%2===0)p.need(16);
+    p.text(x,p.y,r[0],{size:10,color:'#333333',bold:r[2]});p.text(x+cw,p.y,r[1],{size:10,align:'right',bold:r[2]});p.line(x,p.y+5,x+cw,p.y+5,'#eeeeee');if(i%2||i===rows.length-1)p.y+=17});p.y+=8};
+  const table=(cols,rows,tot)=>{const xs=[];let x=L;cols.forEach(c=>{xs.push(x);x+=c[1]*(R-L)});
+    const hdr=()=>{p.rect(L,p.y-10,R-L,15,'#f3f3f3');cols.forEach((c,i)=>p.text(c[2]?xs[i]+c[1]*(R-L)-4:xs[i]+4,p.y,c[0],{bold:1,size:8.5,align:c[2]?'right':'left'}));p.y+=16};
+    p.need(40);hdr();
+    const row=(r,bold)=>{if(p.y+14>p.H-56){p.page();hdr()}cols.forEach((c,i)=>{const w=c[1]*(R-L)-8,s=p.fit(r[i],w,8.5,bold);p.text(c[2]?xs[i]+c[1]*(R-L)-4:xs[i]+4,p.y,s,{size:8.5,align:c[2]?'right':'left',bold})});p.line(L,p.y+5,R,p.y+5,'#eeeeee');p.y+=14};
+    if(!rows.length){p.text(L+4,p.y,'No activity in this period.',{size:9,color:'#666666'});p.y+=14}
+    rows.forEach(r=>row(r));if(tot&&rows.length){p.line(L,p.y-9,R,p.y-9,'#999999',.8);row(tot,1)}p.y+=12};
+  const net=s=>s.sub-s.disc-s.refNet,ntax=s=>s.tax-s.refTax,m=money;
+  if(tax){
+    const rates=[...new Set(D.per.map(x=>x.rate))];
+    head('Summary');
+    kv([['Tax rate',rates.map(r=>r+'%').join(', ')],['Orders',T.orders||0],['Gross sales',m(T.sub||0)],['Discounts','-'+m(T.disc||0)],['Taxable sales',m((T.sub||0)-(T.disc||0))],['Tax collected on sales',m(T.tax||0)],
+      ['Refunded sales ('+(T.refN||0)+')','-'+m(T.refNet||0)],['Tax refunded','-'+m(T.refTax||0)],['Net taxable sales',m(net(T)),1],['Net tax due',m(ntax(T)),1]]);
+    if(rpAll){head('By store');table([['Store',.36],['Rate',.12,1],['Net taxable sales',.26,1],['Net tax',.26,1]],D.per.map(x=>[x.name,x.rate+'%',m(net(x.t)),m(ntax(x.t))]),['Total','',m(net(T)),m(ntax(T))])}
+    head('Day by day');
+    table([['Date',.18],['Orders',.1,1],['Taxable sales',.18,1],['Tax collected',.16,1],['Refunds',.13,1],['Tax refunded',.12,1],['Net tax',.13,1]],
+      D.days.map(([k,s])=>[fd(k),s.orders,m(s.sub-s.disc),m(s.tax),m(s.refNet),m(s.refTax),m(ntax(s))]),['Total',T.orders||0,m((T.sub||0)-(T.disc||0)),m(T.tax||0),m(T.refNet||0),m(T.refTax||0),m(ntax(T))]);
+    p.need(30);p.text(L,p.y,'Net tax due = tax collected on sales minus tax on refunded sales. Refunds count on the day they were made.',{size:8,color:'#666666'});
+  }else{
+    const n=net(T),gp=n-(T.cogs||0);
+    head('Summary');
+    kv([['Orders',T.orders||0],['Average order',m(T.orders?n/T.orders:0)],['Gross sales',m(T.sub||0)],['Discounts','-'+m(T.disc||0)],['Refunds ('+(T.refN||0)+')','-'+m(T.refNet||0)],['Net sales',m(n),1],
+      ['Sales tax collected',m(ntax(T))],['Total takings',m((T.total||0)-(T.refT||0)),1],['Cost of goods',m(T.cogs||0)],['Gross profit',m(gp)+(n?' ('+Math.round(gp/n*100)+'%)':'')]]);
+    head('Payments');
+    table([['Method',.4],['Sales',.2,1],['Refunds',.2,1],['Net',.2,1]],[['Cash',m(T.cash||0),m(T.cashRef||0),m((T.cash||0)-(T.cashRef||0))],['Card',m(T.card||0),m(T.cardRef||0),m((T.card||0)-(T.cardRef||0))]],
+      ['Total',m((T.cash||0)+(T.card||0)),m((T.cashRef||0)+(T.cardRef||0)),m((T.total||0)-(T.refT||0))]);
+    if(rpAll){head('By store');table([['Store',.4],['Orders',.15,1],['Net sales',.225,1],['Total takings',.225,1]],D.per.map(x=>[x.name,x.t.orders,m(net(x.t)),m(x.t.total-x.t.refT)]),['Total',T.orders||0,m(n),m((T.total||0)-(T.refT||0))])}
+    head('Day by day');
+    table([['Date',.17],['Orders',.09,1],['Gross sales',.15,1],['Discounts',.13,1],['Refunds',.13,1],['Net sales',.15,1],['Tax',.18,1]],
+      D.days.map(([k,s])=>[fd(k),s.orders,m(s.sub),m(s.disc),m(s.refNet),m(net(s)),m(ntax(s))]),['Total',T.orders||0,m(T.sub||0),m(T.disc||0),m(T.refNet||0),m(n),m(ntax(T))]);
+    head('Items sold');
+    table([['Item',.6],['Qty',.15,1],['Revenue',.25,1]],D.items.map(([nm,o])=>[nm,o.q,m(o.r)]),['Total',D.items.reduce((s,x)=>s+x[1].q,0),m(D.items.reduce((s,x)=>s+x[1].r,0))]);
+  }
+  const blob=p.build((i,nP)=>{p.line(L,p.H-40,R,p.H-40,'#dddddd');p.text(L,p.H-28,'Bill Bex - billbex.com',{size:8,color:'#777777'});p.text(R,p.H-28,'Page '+i+' of '+nP,{size:8,color:'#777777',align:'right'})});
+  const name=(tax?'tax':'sales')+'-report-'+(rpAll?'all-stores':locName().toLowerCase().replace(/[^a-z0-9]+/g,'-'))+'-'+a+(a===b?'':'-to-'+b)+'.pdf';
+  return{blob,name,title:title+' - '+where+' - '+period}}
+async function rpGo(how){
+  let r;try{r=rpBuild()}catch(e){console.error(e);toast('Could not make the PDF');return}
+  const url=URL.createObjectURL(r.blob);setTimeout(()=>URL.revokeObjectURL(url),120000);
+  const dl=()=>{const a=document.createElement('a');a.href=url;a.download=r.name;document.body.appendChild(a);a.click();a.remove()};
+  if(how==='dl'){dl();toast('PDF downloaded');return}
+  if(how==='print'){const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';f.src=url;
+    f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){window.open(url,'_blank')}setTimeout(()=>f.remove(),60000)};document.body.appendChild(f);return}
+  const file=new File([r.blob],r.name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:r.title,text:r.title})}catch(e){}return}
+  dl();location.href='mailto:?subject='+encodeURIComponent(r.title)+'&body='+encodeURIComponent('Hi,\n\nPlease find the '+r.title+' attached.\n');
+  toast('PDF downloaded. Attach it to the email that opened.')}
 function dailyV(){
   dayK=rFrom;const single=rFrom===rTo,k=rFrom,t=rangeStats(rFrom,rTo),cl=DY()[k]||{},fl=cl.float||0,netS=t.sub-t.disc-t.refNet,netT=t.tax-t.refTax,take=t.total-t.refT,gp=netS-t.cogs,net=gp-t.exp,exCash=fl+t.cash-t.cashRef,ct=cl.counted,vr=ct==null?null:ct-exCash;
   const rows=t.days.filter(([d,s])=>s.orders||s.refN||(DY()[d]||{}).closed).reverse(),fmt=d=>new Date(d+'T12:00').toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'});
-  return`<div class='top'><div><div class='mute'>Back office</div><h2>Daily statement</h2></div><span style='display:flex;gap:6px;flex-wrap:wrap'><select aria-label='Quick range' style='width:auto' onchange='preset(this.value)'><option value=''>Quick range</option><option value='today'>Today</option><option value='yest'>Yesterday</option><option value='week'>Last 7 days</option><option value='tw'>This week</option><option value='month'>This month</option><option value='lm'>Last month</option><option value='year'>This year</option></select><input type='date' value='${rFrom}' style='width:auto' onchange='setRange(this.value,rTo,0)' aria-label='From date'><input type='date' value='${rTo}' style='width:auto' onchange='setRange(rFrom,this.value,1)' aria-label='To date'><button onclick='window.print()'>Print</button>${single?`<button class='pri' onclick='eod(rFrom)'>End of day statement</button>`:''}</span></div>
+  return`<div class='top'><div><div class='mute'>Back office</div><h2>Daily statement</h2></div><span style='display:flex;gap:6px;flex-wrap:wrap'><select aria-label='Quick range' style='width:auto' onchange='preset(this.value)'><option value=''>Quick range</option><option value='today'>Today</option><option value='yest'>Yesterday</option><option value='week'>Last 7 days</option><option value='tw'>This week</option><option value='month'>This month</option><option value='lm'>Last month</option><option value='year'>This year</option></select><input type='date' value='${rFrom}' style='width:auto' onchange='setRange(this.value,rTo,0)' aria-label='From date'><input type='date' value='${rTo}' style='width:auto' onchange='setRange(rFrom,this.value,1)' aria-label='To date'><button onclick='window.print()'>Print</button><button onclick='repModal("sales")'>Sales report PDF</button><button onclick='repModal("tax")'>Tax report PDF</button>${single?`<button class='pri' onclick='eod(rFrom)'>End of day statement</button>`:''}</span></div>
   <div class='ins'><div class='panel receipt'><b>${single?new Date(k+'T12:00').toLocaleDateString([],{weekday:'long',year:'numeric',month:'long',day:'numeric'}):fmt(rFrom)+' to '+fmt(rTo)}</b>${single&&cl.closed?`<div class='mute'>Day closed at ${new Date(cl.closedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</div>`:''}<hr>
   ${li('Orders',t.orders,'x')}${li('Gross sales',money(t.sub),'x')}${li('Discounts','−'+money(t.disc))}${li('Refunds ('+t.refN+')','−'+money(t.refNet))}${li('Net sales',money(netS),'x')}${li('Sales tax collected',money(netT))}<hr>
   ${li('Total takings',money(take),'x')}${li('Cash',money(t.cash-t.cashRef))}${li('Card',money(t.card-t.cardRef))}</div>
