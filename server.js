@@ -27,6 +27,15 @@ async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_img (id integer PRIMARY KEY, mime text NOT NULL, data bytea NOT NULL, ver text NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sessions (token text PRIMARY KEY, name text NOT NULL, exp bigint NOT NULL)`);
   await pool.query(`DELETE FROM pos_sessions WHERE exp < $1`, [Date.now()]);
+  // One-time clean-up: warehouse stock was removed, so add any warehouse numbers into the store's stock.
+  for (const r of (await pool.query(`SELECT id,data FROM pos_docs WHERE id LIKE 'pos_L_%'`)).rows) {
+    const wh = r.data && r.data.wh;
+    if (!wh || typeof wh !== 'object') continue;
+    const d = { ...r.data, stock: { ...(r.data.stock || {}) } };
+    for (const k in wh) d.stock[k] = (Number(d.stock[k]) || 0) + (Number(wh[k]) || 0);
+    delete d.wh;
+    await putDoc((s, a) => pool.query(s, a), r.id, d);
+  }
 }
 async function tx(fn) {
   const c = await pool.connect();
@@ -120,7 +129,7 @@ async function wooSync() {
       if (!want) { if (w && w.status !== 'draft' && w.sku === 'POS-' + p.id) update.push({ id: w.id, status: 'draft' }); continue; }
       const price = p.wp != null ? p.wp : ((L.price || {})[p.id] != null ? L.price[p.id] : p.base);
       const d = { name: p.name, regular_price: Number(price || 0).toFixed(2), status: 'publish', manage_stock: !p.nt };
-      if (!p.nt) d.stock_quantity = Math.max(0, (Number((L.stock || {})[p.id]) || 0) + (Number((L.wh || {})[p.id]) || 0)); // shop floor + warehouse
+      if (!p.nt) d.stock_quantity = Math.max(0, Number((L.stock || {})[p.id]) || 0);
       if (p.desc) d.description = p.desc;
       const wImg = w && ((w.meta_data || []).find(m => m.key === 'pos_img') || {}).value;
       if (p.img && PUBLIC_URL && wImg !== p.img) { d.images = [{ src: PUBLIC_URL + '/img/' + p.id + '.jpg?v=' + p.img, alt: p.name }]; d.meta_data = [{ key: 'pos_img', value: p.img }]; }
