@@ -13,6 +13,15 @@ const local = /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL) || 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: local ? false : { rejectUnauthorized: false }, max: 5 });
 
 const INDEX = path.join(__dirname, 'index.html');
+const PUBLIC_FILES = {
+  '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
+  '/sw.js': ['sw.js', 'text/javascript; charset=utf-8'],
+  '/icons/icon-192.png': ['icons/icon-192.png', 'image/png'],
+  '/icons/icon-512.png': ['icons/icon-512.png', 'image/png'],
+  '/icons/maskable-512.png': ['icons/maskable-512.png', 'image/png'],
+  '/icons/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
+  '/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
+};
 const DOC_ID = /^pos_(g|cust|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2})$/;
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -328,6 +337,12 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, fs.readFileSync(INDEX, 'utf8'), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
     }
     if (req.method === 'GET' && url.pathname === '/healthz') return send(res, 200, 'ok');
+    // Phone app (installable web app) files
+    const pub = PUBLIC_FILES[url.pathname];
+    if (req.method === 'GET' && pub) {
+      res.writeHead(200, { 'Content-Type': pub[1], 'Cache-Control': url.pathname === '/sw.js' ? 'no-cache' : 'public, max-age=86400' });
+      return res.end(fs.readFileSync(path.join(__dirname, 'public', pub[0])));
+    }
     const im = req.method === 'GET' && /^\/img\/(\d+)\.jpg$/.exec(url.pathname);
     if (im) { // product pictures are public so online shops can show them
       const r = await pool.query('SELECT mime,data FROM pos_img WHERE id=$1', [parseInt(im[1])]);
