@@ -13,13 +13,13 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 :root[data-theme="dark"]{--bg:#1a1411;--surf:#261d18;--ink:#f3e9e2;--mute:#b09f93;--line:#3d2f27;--acc:#ff8a3d;--accink:#1f0d00;--warn:#f87171;--soft:#3a2316}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Bricolage Grotesque",system-ui,sans-serif;min-height:100vh}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:1px solid var(--line);background:var(--surf);border-radius:10px;padding:9px 14px}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
 button.big{padding:14px;font-size:17px;width:100%}
 button:disabled{opacity:.45;cursor:not-allowed}
-input,select{background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%}
+input,select,textarea{background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%}
 .shell{display:grid;grid-template-columns:88px 1fr;min-height:100vh}
 .rail{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;align-items:center;gap:20px;padding:18px 0;background:var(--surf);border-right:1px solid var(--line)}
 .logo{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;flex:none}.logo svg{display:block}
@@ -146,7 +146,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[]})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[]};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[]})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[]};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
   X.locs.forEach(l=>{const stock={},price={};X.products.forEach(p=>{const o=p.L[l.id]||{};stock[p.id]=o.stock||0;if(o.price!=null)price[p.id]=o.price});
     P['pos_L_'+l.id]={stock,price,dl:(X.dl||{})[l.id]||{},pos:X.pos.filter(o=>(o.loc||L0)===l.id)}});
@@ -381,11 +381,12 @@ function calc(){
   const tax=(sub-d)*TR()/100;
   return{sub,d,tax,total:sub-d+tax};
 }
-function add(id){
-  const p=S.products.find(x=>x.id===id);const l=cart.find(x=>x.id===id);
+function add(id,n){
+  n=n||1;const p=S.products.find(x=>x.id===id);const l=cart.find(x=>x.id===id);
   const have=l?l.qty:0;
   if(have>=p.stock){toast('No more '+p.name+' in stock');return}
-  l?l.qty++:cart.push({id,name:p.name,price:p.price,qty:1});sel=id;buf='';
+  if(have+n>p.stock){toast('Only '+(p.stock-have)+' more '+p.name+' in stock, need '+n);return}
+  l?l.qty+=n:cart.push({id,name:p.name,price:p.price,qty:n});sel=id;buf='';if(n>1)toast('Added pack of '+n+' × '+p.name);
   render();
 }
 function chg(id,n){
@@ -483,14 +484,16 @@ const FB={q:'',cat:'',tag:'',sup:'',stock:'',min:'',max:''};let F={...FB},psel=n
 const PF=()=>S.pf=S.pf||[];
 const allTags=()=>[...new Set(S.products.flatMap(p=>p.tags||[]))].sort((a,b)=>a.localeCompare(b));
 const splitBC=s=>[...new Set(String(s||'').split(/[,\s]+/).map(x=>x.trim()).filter(Boolean))];
-const byBC=c=>{c=String(c||'').trim();return c?S.products.find(p=>(p.bc||[]).includes(c)):null};
-function scan(c){const p=byBC(c);if(!p){toast('No item has barcode '+c);return false}if(view!=='sell')setView('sell');add(p.id);return true}
+const byBC=c=>{c=String(c||'').trim();if(!c)return null;for(const p of S.products){if((p.bc||[]).includes(c))return{p,n:1};const k=(p.pk||[]).find(x=>x.c===c);if(k)return{p,n:k.n}}return null};
+const bcOwner=(c,id)=>{const r=byBC(c);return r&&r.p.id!==id?r.p:null};
+const parsePk=s=>{const o=[],bad=[];String(s||'').split(/\n|,/).map(x=>x.trim()).filter(Boolean).forEach(x=>{const m=x.match(/^(\S+)\s*[x×*]\s*(\d+)$/i);if(m&&+m[2]>1){if(!o.some(y=>y.c===m[1]))o.push({c:m[1],n:+m[2]})}else bad.push(x)});return{o,bad}};
+function scan(c){const r=byBC(c);if(!r){toast('No item has barcode '+c);return false}if(view!=='sell')setView('sell');add(r.p.id,r.n);return true}
 const splitTags=s=>{const o=[];String(s||'').split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!o.some(y=>y.toLowerCase()===x.toLowerCase()))o.push(x)});return o};
 const fActive=()=>Object.keys(FB).some(k=>F[k]);
 const sameF=f=>Object.keys(FB).every(k=>(f[k]||'')===(F[k]||''));
 const selP=()=>S.products.filter(p=>psel.has(p.id));
 function fList(){const lo=parseFloat(F.min),hi=parseFloat(F.max),qq=F.q.toLowerCase();
-return S.products.filter(p=>(!qq||p.name.toLowerCase().includes(qq)||(p.tags||[]).some(t=>t.toLowerCase().includes(qq))||(p.bc||[]).some(b=>b.toLowerCase().includes(qq)))&&(!F.cat||p.cat===F.cat)&&(!F.tag||(p.tags||[]).includes(F.tag))&&(!F.sup||(p.sup||'')===F.sup)
+return S.products.filter(p=>(!qq||p.name.toLowerCase().includes(qq)||(p.tags||[]).some(t=>t.toLowerCase().includes(qq))||(p.bc||[]).some(b=>b.toLowerCase().includes(qq))||(p.pk||[]).some(k=>k.c.toLowerCase().includes(qq)))&&(!F.cat||p.cat===F.cat)&&(!F.tag||(p.tags||[]).includes(F.tag))&&(!F.sup||(p.sup||'')===F.sup)
 &&(!F.stock||(F.stock==='low'?p.stock>0&&p.stock<=5:F.stock==='out'?p.stock<=0:p.stock>5))&&(isNaN(lo)||p.price>=lo)&&(isNaN(hi)||p.price<=hi))}
 function fset(k,v){F[k]=v;render()}
 function fclear(){F={...FB};render()}
@@ -550,7 +553,9 @@ function prodModal(id){
   const p=id?S.products.find(x=>x.id===id):{name:'',cat:'',cost:'',sup:'',L:{}};
   const row=(l,i)=>{const o=(p.L||{})[l.id]||{},pr=id?(o.price??p.base):'';return`<tr><td>${esc(l.name)}</td><td><input class='lp' type='number' step='0.01' min='0' style='width:92px' placeholder='Price' aria-label='Price at ${esc(l.name)}' value='${pr}'></td><td><input class='ls' type='number' min='0' style='width:80px' placeholder='0' aria-label='Stock at ${esc(l.name)}' value='${id?(o.stock||0):''}'></td></tr>`};
   modal(`<b>${id?'Edit item':'New item'}</b><input id="pn" placeholder="Name" value="${esc(p.name)}"><input id="pc" placeholder="Category" value="${esc(p.cat)}"><input id="ptg" placeholder="Tags, separated by commas (e.g. clearance, fruity)" aria-label="Tags" value="${esc((p.tags||[]).join(', '))}">
-  <input id="pbc" placeholder="Barcodes, separated by commas (scan each one here)" aria-label="Barcodes" value="${esc((p.bc||[]).join(', '))}" onkeydown="if(event.key==='Enter'){event.preventDefault();if(this.value&&!/,\s*$/.test(this.value))this.value+=', '}">
+  <label for="pbc" class="mute">Single barcodes (each scan adds 1)</label><input id="pbc" placeholder="Barcodes, separated by commas (scan each one here)" aria-label="Barcodes" value="${esc((p.bc||[]).join(', '))}" onkeydown="if(event.key==='Enter'){event.preventDefault();if(this.value&&!/,\s*$/.test(this.value))this.value+=', '}">
+  <label for="ppk" class="mute">Pack / bundle barcodes: one per line as <b>barcode x quantity</b>, e.g. 5012345678900 x 10. Scanning it adds that many.</label>
+  <textarea id="ppk" rows="3" style="min-height:80px;flex:none;resize:vertical" placeholder="5012345678900 x 10" aria-label="Pack barcodes">${esc((p.pk||[]).map(k=>k.c+' x '+k.n).join('\n'))}</textarea>
   <table><thead><tr><th>Location</th><th>Price</th><th>Stock</th></tr></thead><tbody>${S.locs.map(row).join('')}</tbody></table>
   ${S.locs.length>1?`<button onclick="samePrice()">Use the first price at every location</button>`:''}
   <div class="two"><input id="pcst" type="number" step="0.01" min="0" placeholder="Unit cost" aria-label="Unit cost" value="${p.cost??''}"><input id="psup" list="sl2" placeholder="Supplier" aria-label="Supplier" value="${esc(p.sup||'')}"><datalist id="sl2">${Object.keys(S.sup).map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div>
@@ -561,11 +566,14 @@ function samePrice(){const e=document.querySelectorAll('.lp'),v=e[0].value;e.for
 function saveProd(id){
   const n=$('#pn').value.trim(),c=$('#pc').value.trim()||'General',prs=[...document.querySelectorAll('.lp')].map(e=>parseFloat(e.value)),sts=[...document.querySelectorAll('.ls')].map(e=>parseInt(e.value)||0),base=prs.find(x=>!isNaN(x));
   if(!n||base===undefined){toast('Enter a name and at least one price');return}
-  const bc=splitBC($('#pbc').value),clash=bc.map(b=>[b,S.products.find(x=>x.id!==id&&(x.bc||[]).includes(b))]).find(x=>x[1]);
+  const bc=splitBC($('#pbc').value),pk=parsePk($('#ppk').value);
+  if(pk.bad.length){toast('Pack barcode lines need "barcode x quantity" (quantity 2 or more): '+pk.bad[0]);return}
+  const all=[...bc,...pk.o.map(k=>k.c)],dup=all.find((c,i)=>all.indexOf(c)!==i);if(dup){toast('Barcode '+dup+' is entered twice');return}
+  const clash=all.map(b=>[b,bcOwner(b,id)]).find(x=>x[1]);
   if(clash){toast('Barcode '+clash[0]+' is already on '+clash[1].name);return}
   const ex={cost:parseFloat($('#pcst').value)||Math.round(base*55)/100,sup:$('#psup').value.trim()};if(ex.sup&&!S.sup[ex.sup])S.sup[ex.sup]={};
   const p=id?S.products.find(x=>x.id===id):{id:Math.max(0,...S.products.map(q=>q.id))+1,L:{}};
-  Object.assign(p,{name:n,cat:c,...ex,tags:splitTags($('#ptg').value),bc});p.base=base;
+  Object.assign(p,{name:n,cat:c,...ex,tags:splitTags($('#ptg').value),bc,pk:pk.o});p.base=base;
   S.locs.forEach((l,i)=>{const o=p.L[l.id]=p.L[l.id]||{};o.stock=sts[i];if(isNaN(prs[i])||prs[i]===base)delete o.price;else o.price=prs[i]});
   if(!id){S.products.push(p);norm()}
   save();closeM();render();
@@ -666,7 +674,7 @@ function rm(id){cart=cart.filter(x=>x.id!==id);if(sel===id)sel=null;render()}
 function key(d){const l=cart.find(x=>x.id===sel);if(!l){toast('Tap a line on the receipt first');return}const p=S.products.find(x=>x.id===l.id);buf=d==='<'?buf.slice(0,-1):d==='C'?'':(buf+d).slice(0,3);let n=parseInt(buf)||1;if(n>p.stock){n=p.stock;buf=String(n);toast('Only '+p.stock+' in stock')}l.qty=n;render()}
 function sellV2(){
   const cats=['All',...new Set(S.products.map(p=>p.cat))];
-  const list=S.products.filter(p=>(cat==='All'||p.cat===cat)&&(p.name.toLowerCase().includes(q.toLowerCase())||(q.trim()&&(p.bc||[]).includes(q.trim()))));
+  const list=S.products.filter(p=>(cat==='All'||p.cat===cat)&&(p.name.toLowerCase().includes(q.toLowerCase())||(q.trim()&&((p.bc||[]).includes(q.trim())||(p.pk||[]).some(k=>k.c===q.trim())))));
   const c=calc();
   return`<div class="top"><div><div class="mute">${new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})} · ${esc(cashier)}</div><h2>Register</h2></div>
     <input class="search" id="search" placeholder="Search or scan a barcode" onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();if(byBC(this.value)){scan(this.value);q='';render()}else toast('No item has barcode '+this.value.trim())}" value="${esc(q)}" oninput="q=this.value;render();document.getElementById('search').focus()"></div>
