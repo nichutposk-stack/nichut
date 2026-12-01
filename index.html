@@ -103,11 +103,18 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 .pf button{border:0;background:none;border-radius:99px;padding:5px 12px}.pf button.on{background:var(--ink);color:var(--bg)}.pf .x{padding:5px 9px 5px 2px;color:var(--mute)}
 .bulkbar{position:sticky;top:8px;z-index:5;display:flex;gap:10px;align-items:center;padding:10px 14px;margin-bottom:12px;background:var(--ink);color:var(--bg);border-radius:14px}.bulkbar b{flex:1}.bulkbar button{background:transparent;color:var(--bg);border-color:var(--bg)}.bulkbar button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}
 .bm label{display:block;font-weight:600;font-size:13px;margin:4px 0 -4px}
+#lock{position:fixed;inset:0;z-index:40;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto}#lock[hidden]{display:none}
+#lock .card{width:min(400px,100%);background:var(--surf);border:1px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:10px}
+#lock input{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--surf)}
+.who{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.who button{display:flex;flex-direction:column;gap:2px;padding:14px 8px}
+.dots{font-size:30px;letter-spacing:8px;text-align:center;min-height:40px}
+.urow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:6px 0}.urow>span{flex:1;min-width:120px}
 </style>
 </head>
 <body>
 <div class="shell"><aside class="rail"><div class="logo">T</div><nav id="nav"></nav><div id="cloud" class="cl" aria-live="polite"></div><button id="theme" class="th" aria-label="Toggle theme">◐</button></aside><main id="app"></main></div>
 <div id="layer"></div>
+<div id="lock" hidden></div>
 <script>
 const $=s=>document.querySelector(s);
 const money=n=>'$'+(Math.round(n*100)/100).toFixed(2);
@@ -138,7 +145,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[]})),locs:X.locs,staff:X.staff,sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[]};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[]})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[]};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
   X.locs.forEach(l=>{const stock={},price={};X.products.forEach(p=>{const o=p.L[l.id]||{};stock[p.id]=o.stock||0;if(o.price!=null)price[p.id]=o.price});
     P['pos_L_'+l.id]={stock,price,dl:(X.dl||{})[l.id]||{},pos:X.pos.filter(o=>(o.loc||L0)===l.id)}});
@@ -146,7 +153,7 @@ function parts(X){
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price);
     X.products.forEach(p=>{p.L[l.id]={stock:st[p.id]||0};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id]});
@@ -159,7 +166,7 @@ function diff(o,c){const ch={};let any=false;
     if(b&&typeof b==='object'&&!Array.isArray(b)){const sub={};for(const k in b)if(JSON.stringify(a&&a[k])!==JSON.stringify(b[k]))sub[k]=b[k];if(a&&typeof a==='object')for(const k in a)if(!(k in b))sub[k]=null;if(Object.keys(sub).length){ch[f]=sub;any=true}}
     else if(JSON.stringify(a)!==JSON.stringify(b)){ch[f]=b;any=true}}
   return any?ch:null}
-function cloudSave(){if(!cdb)return;clearTimeout(ctimer);cset('Saving…');ctimer=setTimeout(()=>{ctimer=0;pushCloud()},1200)}
+function cloudSave(){if(srvOn()){if(stok)srvSave();return}if(!cdb)return;clearTimeout(ctimer);cset('Saving…');ctimer=setTimeout(()=>{ctimer=0;pushCloud()},1200)}
 async function pushCloud(){
   if(pushing){again=true;return true}pushing=true;let ok=true;
   try{
@@ -204,6 +211,167 @@ async function cloudInit(){
   }catch(e){cset('Offline: saved on this device only')}
 }
 let view='sell',cat='All',q='',cart=[],disc={type:'%',val:0},repDays=1,cust='',cashier=S.staff[0];
+/* ---- Staff access: admin / employee with PIN sign-in ---- */
+const ROLES={admin:'Admin',employee:'Employee'};
+const EMP_VIEWS=['sell','drawer'];
+const IDLE_MIN=10;
+let me=null;try{me=JSON.parse(sessionStorage.getItem('till-me'))}catch(e){}
+let lk={u:null,pin:'',msg:''},fails=0,waitTil=0,idleT=0;
+function users(){if(!Array.isArray(S.users))S.users=(S.staff||[]).map(n=>({n,role:'employee'}));return S.users}
+function syncStaff(){S.staff=users().map(u=>u.n)}
+const isAdmin=()=>!!me&&me.role==='admin';
+const canSee=v=>v==='drawer'?!!me&&!isAdmin():isAdmin()||EMP_VIEWS.includes(v);
+const okPin=p=>/^\d{4,8}$/.test(p);
+const admins=()=>users().filter(u=>u.role==='admin'&&u.h);
+async function hashPin(pin,salt){const t=salt+':'+pin;
+  try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+  catch(e){let h=5381;for(const c of t)h=((h*33)^c.charCodeAt(0))>>>0;return 'f'+h.toString(16)}}
+async function setPin(u,p){u.s=Math.random().toString(36).slice(2,10)+Date.now().toString(36);u.h=await hashPin(p,u.s)}
+function checkMe(){if(!me||(srvState!=='off'&&!Object.keys(SD).length))return;const u=users().find(x=>x.n===me.n&&x.h);
+  if(!u){me=null;try{sessionStorage.removeItem('till-me')}catch(e){}return}me.role=u.role;cashier=u.n}
+function signIn(u){me={n:u.n,role:u.role};try{sessionStorage.setItem('till-me',JSON.stringify(me))}catch(e){}
+  cashier=u.n;lk={u:null,pin:'',msg:''};fails=0;if(!canSee(view))view='sell';poke();render()}
+async function lockNow(){
+  if(srvOn()&&stok){await srvFlush();api('POST','/api/logout').catch(()=>{});stok='';clearInterval(spollT);try{sessionStorage.removeItem('till-tok')}catch(e){}}
+  me=null;try{sessionStorage.removeItem('till-me')}catch(e){}closeM();lk={u:null,pin:'',msg:''};render();
+  if(srvOn()&&await srvStatus())drawLock()}
+function poke(){clearTimeout(idleT);if(me)idleT=setTimeout(()=>{if(me){lockNow();toast('Locked after '+IDLE_MIN+' minutes without use')}},IDLE_MIN*60e3)}
+const signList=()=>srvOn()?(SRV.staff||[]):users().filter(u=>u.h);
+function lockV(){
+  if(srvState==='checking')return`<div class="card"><div class="logo">T</div><h2 style="margin:0">Connecting…</h2><span class="mute">Opening your POS. If it was asleep this can take up to a minute.</span></div>`;
+  const ready=signList();
+  if(srvOn()?!SRV.setup:!admins().length)return`<div class="card"><div class="logo">T</div><h2 style="margin:0">Set up the owner account</h2>
+    <span class="mute">This is an admin account. Admins can use every page, change prices and stock, refund sales and manage staff. Employees you add later can only use the Register and count their own cash drawer.</span>
+    <input id="sn0" placeholder="Your name" autocomplete="off" aria-label="Your name">
+    <input id="sp0" type="password" inputmode="numeric" autocomplete="new-password" placeholder="PIN, 4 to 8 digits" aria-label="PIN">
+    <input id="sp1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Repeat PIN" aria-label="Repeat PIN">
+    <button class="pri big" onclick="setupAdmin()">Create admin account</button></div>`;
+  if(!lk.u)return`<div class="card"><div class="logo">T</div><h2 style="margin:0">Who is working?</h2><span class="mute">Tap your name to sign in.</span>
+    <div class="who">${ready.map((u,i)=>`<button onclick="lkPick(${i})"><b>${esc(u.n)}</b><span class="mute">${ROLES[u.role]||u.role}</span></button>`).join('')}</div></div>`;
+  return`<div class="card"><button style="align-self:flex-start" onclick="lk={u:null,pin:'',msg:''};drawLock()">‹ Back</button>
+    <h2 style="margin:0">Hi ${esc(lk.u.n)}</h2><span class="mute">Enter your PIN, then press Unlock.</span>
+    <div class="dots" aria-live="polite" aria-label="${lk.pin.length} digits entered">${'•'.repeat(lk.pin.length)||'&nbsp;'}</div>
+    ${lk.msg?`<div class="low" role="alert">${esc(lk.msg)}</div>`:''}
+    <div class="padk">${['1','2','3','4','5','6','7','8','9','C','0','<'].map(k=>`<button onclick="lkKey('${k}')" aria-label="${k==='<'?'Backspace':k==='C'?'Clear':k}">${k==='<'?'⌫':k}</button>`).join('')}</div>
+    <button class="pri big" onclick="lkGo()">Unlock</button></div>`}
+function drawLock(){const L=$('#lock');if(me&&srvState!=='checking'){L.hidden=true;L.innerHTML='';return}L.hidden=false;L.innerHTML=lockV()}
+function lkPick(i){lk={u:signList()[i],pin:'',msg:''};drawLock()}
+function lkKey(k){if(k==='<')lk.pin=lk.pin.slice(0,-1);else if(k==='C')lk.pin='';else if(lk.pin.length<8)lk.pin+=k;lk.msg='';drawLock()}
+async function lkGo(){const u=lk.u;if(!u)return;
+  if(Date.now()<waitTil){lk.pin='';lk.msg='Too many wrong tries. Wait '+Math.ceil((waitTil-Date.now())/1000)+' seconds.';drawLock();return}
+  if(lk.pin.length<4){lk.msg='Enter your full PIN';drawLock();return}
+  if(srvOn()){const r=await api('POST','/api/login',{name:u.n,pin:lk.pin}).catch(()=>null);
+    if(!r){lk.msg='Cannot reach the server. Check the internet connection.';drawLock();return}
+    if(!r.ok){lk.pin='';lk.msg=r.j.error||'Sign in failed';drawLock();return}
+    await srvSignIn(r.j);return}
+  if(await hashPin(lk.pin,u.s)!==u.h){if(++fails>=5){fails=0;waitTil=Date.now()+30000}lk.pin='';lk.msg='Wrong PIN';drawLock();return}
+  signIn(u)}
+async function setupAdmin(){if(srvOn()?SRV.setup:admins().length)return;
+  const n=$('#sn0').value.trim(),p=$('#sp0').value.trim(),p2=$('#sp1').value.trim();
+  if(!n){toast('Enter your name');return}if(!okPin(p)){toast('PIN must be 4 to 8 digits');return}if(p!==p2){toast('The PINs do not match');return}
+  if(srvOn()){const r=await api('POST','/api/setup',{name:n,pin:p,docs:parts()}).catch(()=>null);
+    if(!r){toast('Cannot reach the server');return}if(!r.ok){toast(r.j.error||'Setup failed');await srvStatus();drawLock();return}
+    SRV.setup=true;await srvSignIn(r.j);toast('Admin account created. Your data now saves to Render.');return}
+  let u=users().find(x=>x.n.toLowerCase()===n.toLowerCase());if(!u){u={n,role:'admin'};users().unshift(u)}
+  u.role='admin';await setPin(u,p);syncStaff();save();signIn(u);toast('Admin account created. Add your staff under Staff.')}
+function staffModal(){const U=users();modal(`<b>Staff and access</b>
+  <span class='mute'><b>Admin</b>: every page, refunds, prices, stock, reports, settings and staff. <b>Employee</b>: Register (sell, hold, take payment) and counting their own cash drawer. Everyone signs in with their own PIN.</span>
+  ${U.map((u,i)=>{const self=me&&u.n===me.n;return`<div class='urow'><span><b>${esc(u.n)}</b>${self?' <span class=mute>(you)</span>':''}<br><span class='${u.h?'mute':'low'}' style='font-size:12px'>${u.h?'PIN set':'No PIN yet, cannot sign in'}</span></span>
+    <select aria-label='Role for ${esc(u.n)}' style='width:auto' onchange='uRole(${i},this.value)' ${self?'disabled':''}>${Object.entries(ROLES).map(([k,v])=>`<option value='${k}' ${u.role===k?'selected':''}>${v}</option>`).join('')}</select>
+    <button onclick='uPin(${i})'>${u.h?'Change PIN':'Set PIN'}</button>${self?'':`<button onclick='uDel(${i})' aria-label='Remove ${esc(u.n)}'>Remove</button>`}</div>`}).join('')}
+  <b style='margin-top:6px'>Add a person</b><input id='un' placeholder='Name' aria-label='Name'>
+  <div class='two'><select id='ur' aria-label='Role'><option value='employee'>Employee</option><option value='admin'>Admin</option></select><input id='up' type='password' inputmode='numeric' autocomplete='new-password' placeholder='PIN, 4 to 8 digits' aria-label='PIN'></div>
+  <button class='pri big' onclick='uAdd()'>Add person</button>${srvOn()?`<button onclick='srvExport()'>Download backup of all data</button>`:''}<button onclick='closeM()'>Close</button>`)}
+async function uAdd(){const n=$('#un').value.trim(),r=$('#ur').value,p=$('#up').value.trim();
+  if(!n){toast('Enter a name');return}if(users().some(u=>u.n.toLowerCase()===n.toLowerCase())){toast('That name is already used');return}
+  if(!okPin(p)){toast('PIN must be 4 to 8 digits');return}
+  if(srvOn()){if(await srvUsers({op:'add',n,role:r,pin:p})){staffModal();toast(n+' added as '+ROLES[r])}return}
+  const u={n,role:r};await setPin(u,p);users().push(u);syncStaff();save();staffModal();render();toast(n+' added as '+ROLES[r])}
+async function uRole(i,r){const u=users()[i];if(!u)return;
+  if(srvOn()){await srvUsers({op:'role',n:u.n,role:r});staffModal();return}
+  if(u.role==='admin'&&r!=='admin'&&u.h&&admins().length<2){toast('Keep at least one admin with a PIN');staffModal();return}
+  u.role=r;save();staffModal();render()}
+async function uDel(i){const u=users()[i];if(!u||(me&&u.n===me.n))return;
+  if(u.role==='admin'&&u.h&&admins().length<2){toast('Keep at least one admin with a PIN');return}
+  if(!confirm('Remove '+u.n+'? They will no longer be able to sign in. Their past sales stay in reports.'))return;
+  if(srvOn()){if(await srvUsers({op:'del',n:u.n}))staffModal();return}
+  users().splice(i,1);syncStaff();save();staffModal();render()}
+function uPin(i){const u=users()[i];if(!u)return;modal(`<b>${u.h?'Change':'Set'} PIN for ${esc(u.n)}</b><span class='mute'>4 to 8 digits. Share it only with ${esc(u.n)}.</span>
+  <input id='np0' type='password' inputmode='numeric' autocomplete='new-password' placeholder='New PIN' aria-label='New PIN'><input id='np1' type='password' inputmode='numeric' autocomplete='new-password' placeholder='Repeat PIN' aria-label='Repeat PIN'>
+  <button class='pri big' onclick='uPin2(${i})'>Save PIN</button><button onclick='staffModal()'>Back</button>`);$('#np0').focus()}
+async function uPin2(i){const u=users()[i],p=$('#np0').value.trim();if(!u)return;
+  if(!okPin(p)){toast('PIN must be 4 to 8 digits');return}if(p!==$('#np1').value.trim()){toast('The PINs do not match');return}
+  if(srvOn()){if(await srvUsers({op:'pin',n:u.n,pin:p})){staffModal();toast('PIN saved for '+u.n)}return}
+  await setPin(u,p);save();staffModal();toast('PIN saved for '+u.n)}
+function drawerV(){
+  const k=dkey(Date.now()),cl=DY()[k]||{},c=((cl.tills||{})[me.n])||{},lock=!!cl.closed,done=c.counted!=null;
+  return`<div class='top'><div><div class='mute'>${new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})} · ${esc(locName())}</div><h2>My cash drawer</h2></div></div>
+  <div class='panel' style='max-width:460px;display:flex;flex-direction:column;gap:10px'>
+    <b>${esc(me.n)}</b>
+    ${lock?`<div class='mute'>An admin has closed today. Your count can no longer be changed.</div>`:''}
+    <label class='mute' for='dfl'>Opening float (cash in the drawer at the start of your shift)</label>
+    <input id='dfl' type='number' step='0.01' min='0' inputmode='decimal' value='${c.float??''}' ${lock?'disabled':''} onchange='mySet("float",this.value)'>
+    <label class='mute' for='dct'>Counted cash at the end of your shift</label>
+    <input id='dct' type='number' step='0.01' min='0' inputmode='decimal' value='${c.counted??''}' ${lock?'disabled':''} onchange='mySet("counted",this.value)'>
+    <div class='${done?'':'mute'}'>${done?'✓ Count saved: '+money(c.counted)+(c.at?' at '+new Date(c.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''):'Not counted yet.'}</div>
+    <span class='mute'>Count every note and coin in your drawer, including the float. An admin checks your count against your sales on the Daily page.</span>
+  </div>`}
+function mySet(f,v){if(!me||isAdmin())return;const k=dkey(Date.now()),d=DY()[k]=DY()[k]||{};
+  if(d.closed){toast('Today is closed. Ask an admin to reopen it.');render();return}
+  const x=v===''?null:parseFloat(v);if(x!=null&&(isNaN(x)||x<0)){toast('Enter an amount of 0 or more');return}
+  d.tills=d.tills||{};const t=d.tills[me.n]=d.tills[me.n]||{};t[f]=x;if(f==='counted')t.at=x==null?null:Date.now();save();render();toast(f==='counted'?(x==null?'Count cleared':'Count saved'):'Float saved')}
+/* ---- Render server: shared data in Postgres ---- */
+let SRV=null,srvState=/^https?:$/.test(location.protocol)?'checking':'off',stok='',sseq=0,SD={},sdirty=false,spollT=0;
+try{stok=sessionStorage.getItem('till-tok')||''}catch(e){}
+const srvOn=()=>srvState==='on';
+const isO=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+function ddiff(a,b){if(isO(a)&&isO(b)){const o={};let any=false;for(const k in b){const d=ddiff(a[k],b[k]);if(d!==undefined){o[k]=d;any=true}}for(const k in a)if(!(k in b)){o[k]=null;any=true}return any?o:undefined}
+  return JSON.stringify(a)===JSON.stringify(b)?undefined:(b===undefined?null:b)}
+async function api(m,u,b){const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json',...(stok?{Authorization:'Bearer '+stok}:{})},body:b?JSON.stringify(b):undefined});
+  let j={};try{j=await r.json()}catch(e){}if(r.status===401&&stok&&u!=='/api/login')srvLost();return{ok:r.ok,status:r.status,j}}
+async function srvStatus(){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),70000);const r=await fetch('/api/status',{signal:c.signal,cache:'no-store'});clearTimeout(t);
+  if(!r.ok)throw 0;const j=await r.json();if(!j||!j.ok)throw 0;SRV=j;return true}catch(e){return false}}
+async function srvInit(){
+  if(srvState==='off'){cloudInit();return}
+  if(!(await srvStatus())){srvState='off';render();cloudInit();return}
+  cset('☁ Saved to Render');
+  if(me&&stok){if(!(await srvLoadAll()))return;srvState='on';startPoll()}else{srvState='on';{me=null;stok='';try{sessionStorage.removeItem('till-me');sessionStorage.removeItem('till-tok')}catch(e){}}}
+  render()}
+async function srvLoadAll(){const was=srvState;srvState='checking';render();
+  while(!(await srvLoad(true))){if(!stok){srvState='on';render();return false}cset('Offline, retrying…');await new Promise(r=>setTimeout(r,5000))}
+  srvState='on';return true}
+const wrapDocs=()=>Object.entries(SD).map(([id,v])=>({id,data:()=>v}));
+async function srvLoad(full){
+  try{const r=await api('GET','/api/docs?since='+(full?0:sseq));if(!r.ok)return false;
+    if(full)SD={};r.j.docs.forEach(d=>SD[d.id]=d.data);sseq=r.j.seq;
+    if(me&&r.j.me){me.role=r.j.me.role;try{sessionStorage.setItem('till-me',JSON.stringify(me))}catch(e){}}
+    if(!full&&!r.j.docs.length)return true;
+    const X=fromDocs(wrapDocs());if(!X)return true;
+    if(full||sj(parts(X))!==sj(parts(S))){cart=full?[]:cart;applyRemote(X);if(full||!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))render();if(!full)cset('☁ Updated from another till')}
+    return true}catch(e){cset('Offline, will retry');return false}}
+function startPoll(){clearInterval(spollT);spollT=setInterval(()=>{if(srvOn()&&stok&&me&&!sdirty&&!ctimer&&!pushing&&document.visibilityState!=='hidden')srvLoad(false)},5000)}
+function srvSave(){sdirty=true;clearTimeout(ctimer);cset('Saving…');ctimer=setTimeout(()=>{ctimer=0;srvPush()},800)}
+async function srvPush(){
+  if(pushing){again=true;return false}pushing=true;let ok=true;
+  try{const P=parts(),ops=[];
+    for(const id in P){const a=last[id]||{},b=P[id],op={id};
+      if(id.startsWith('pos_L_')){const sa=a.stock||{},sb=b.stock||{},inc={};new Set([...Object.keys(sa),...Object.keys(sb)]).forEach(k=>{const d=(sb[k]||0)-(sa[k]||0);if(d)inc[k]=d});
+        if(Object.keys(inc).length)op.inc={stock:inc};const m=ddiff({...a,stock:0},{...b,stock:0});if(m)op.merge=m}
+      else{const m=ddiff(a,b);if(m)op.merge=m}
+      if(op.merge||op.inc)ops.push(op)}
+    if(ops.length){const r=await api('POST','/api/push',{ops});if(!r.ok)throw new Error(r.status)}
+    last=P;sdirty=false;cset('☁ Saved to Render')
+  }catch(e){ok=false;if(stok){cset('Not saved yet, retrying…');clearTimeout(ctimer);ctimer=setTimeout(()=>{ctimer=0;srvPush()},10000)}}
+  pushing=false;if(again){again=false;return srvPush()}return ok}
+async function srvFlush(){clearTimeout(ctimer);ctimer=0;if(sdirty||pushing)await srvPush()}
+async function srvSignIn(j){stok=j.token;me=j.me;try{sessionStorage.setItem('till-tok',stok);sessionStorage.setItem('till-me',JSON.stringify(me))}catch(e){}
+  lk={u:null,pin:'',msg:''};fails=0;if(!(await srvLoadAll()))return;cashier=me.n;if(!canSee(view))view='sell';poke();startPoll();render()}
+function srvLost(){stok='';me=null;clearInterval(spollT);try{sessionStorage.removeItem('till-tok');sessionStorage.removeItem('till-me')}catch(e){}closeM();render();toast('Signed out. Please sign in again.')}
+async function srvUsers(b){await srvFlush();const r=await api('POST','/api/users',b).catch(()=>null);
+  if(!r){toast('Cannot reach the server');return false}if(!r.ok){toast(r.j.error||'Could not save');return false}await srvLoad(false);return true}
+async function srvExport(){try{const r=await fetch('/api/export',{headers:{Authorization:'Bearer '+stok}});if(!r.ok)throw 0;const b=await r.blob(),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='till-backup-'+dkey(Date.now())+'.json';document.body.appendChild(a);a.click();a.remove();toast('Backup downloaded')}catch(e){toast('Could not download the backup')}}
+/* ---- end staff access ---- */
 
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
 function calc(){
@@ -224,12 +392,16 @@ function chg(id,n){
   if(l.qty+n>p.stock){toast('Only '+p.stock+' in stock');return}
   l.qty+=n;if(l.qty<=0)cart=cart.filter(x=>x!==l);render();
 }
-function setView(v){view=v;render()}
+function setView(v){if(!canSee(v)){toast('Admin access needed');return}view=v;render()}
 
 function render(){
-  const IC={sell:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',inventory:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',insights:'<path d="M12 3a6 6 0 00-3 11.2V17h6v-2.8A6 6 0 0012 3zM9.5 21h5"/>',orders:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',daily:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',dashboard:'<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>'};
-  $('#nav').innerHTML=Object.keys(IC).map(v=>`<button class="${view===v?'on':''}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}</button>`).join('');
-  $('#app').innerHTML=(view==='dashboard'?'':locBar())+(view==='dashboard'?dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():repV());
+  const IC={sell:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',inventory:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',insights:'<path d="M12 3a6 6 0 00-3 11.2V17h6v-2.8A6 6 0 0012 3zM9.5 21h5"/>',orders:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',daily:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',dashboard:'<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>',drawer:'<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="2.5"/><path d="M6 10v6M18 10v6"/>'};
+  checkMe();drawLock();
+  if(!me||srvState==='checking'){$('#nav').innerHTML='';$('#app').innerHTML='';return}
+  if(!canSee(view))view='sell';
+  $('#nav').innerHTML=Object.keys(IC).filter(canSee).map(v=>`<button class="${view===v?'on':''}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}</button>`).join('')
+    +`<button onclick="lockNow()" title="Signed in as ${esc(me.n)} (${ROLES[me.role]}). Tap to lock."><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Lock</button>`;
+  $('#app').innerHTML=(view==='dashboard'?'':locBar())+(view==='dashboard'?dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():view==='drawer'?drawerV():repV());
   const s=$('#search');if(s&&document.activeElement===document.body&&q){s.focus();s.setSelectionRange(q.length,q.length)}
 }
 function sellV(){
@@ -301,7 +473,7 @@ function receipt(s,isNew){
   <div class="row"><b>Total</b><b>${money(s.total)}</b></div>
   <div class="row"><span>Paid by ${s.method}</span><span>${money(s.tendered)}</span></div>
   ${s.change?`<div class="row"><span>Change</span><span>${money(s.change)}</span></div>`:''}</div>
-  ${!isNew&&!s.refunded?`<button onclick="refund(${s.no})" style="color:var(--warn)">Refund this sale</button>`:''}${s.refunded?'<div class="low">Refunded</div>':''}<div class="two"><button onclick="window.print()">Print</button><button class="pri" onclick="closeM()">${isNew?'New order':'Close'}</button></div>`);
+  ${isAdmin()&&!isNew&&!s.refunded?`<button onclick="refund(${s.no})" style="color:var(--warn)">Refund this sale</button>`:''}${s.refunded?'<div class="low">Refunded</div>':''}<div class="two"><button onclick="window.print()">Print</button><button class="pri" onclick="closeM()">${isNew?'New order':'Close'}</button></div>`);
 }
 
 /* Inventory */
@@ -411,7 +583,7 @@ function repV(){
   const max=top[0]?top[0][1].r:1;
   return`<div class="top"><h2>Reports</h2></div><div class="row" style="margin-bottom:10px"><select style="width:auto" onchange="repDays=+this.value;render()">
     ${[[1,'Today'],[7,'Last 7 days'],[30,'Last 30 days'],[0,'All time']].map(o=>`<option value="${o[0]}" ${repDays===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>
-    <span><button onclick="csv()" ${ss.length?'':'disabled'}>Export CSV</button> <button onclick="if(confirm('Delete all sales history for this location?')){S.sales=S.sales.filter(s=>(s.loc||S.locs[0].id)!==CUR);save();render()}">Clear sales</button></span></div>
+    <span><button onclick="csv()" ${ss.length?'':'disabled'}>Export CSV</button> <button onclick="if(isAdmin()&&confirm('Delete all sales history for this location?')){S.sales=S.sales.filter(s=>(s.loc||S.locs[0].id)!==CUR);save();render()}">Clear sales</button></span></div>
   <div class="stats"><div class="panel stat"><span class="mute">Revenue</span><b>${money(rev)}</b></div><div class="panel stat"><span class="mute">Orders</span><b>${ss.length}</b></div>
   <div class="panel stat"><span class="mute">Average order</span><b>${money(ss.length?rev/ss.length:0)}</b></div><div class="panel stat"><span class="mute">Cash / card</span><b>${money(cash)} / ${money(rev-cash)}</b></div>
   <div class="panel stat"><span class="mute">Tax collected</span><b>${money(tax)}</b></div></div>
@@ -495,7 +667,7 @@ function sellV2(){
   <aside class="ticket panel">
     <div class="row"><b>Receipt #${S.receiptNo+1}</b>${S.held.length?`<a href="#" style="color:var(--acc)" onclick="heldModal();return false">${S.held.length} on hold</a>`:''}</div>
     <div class="lines">${cart.length?cart.map(l=>`<div class="tl ${l.id===sel?'sel':''}" onclick="sel=${l.id};buf='';render()"><div><b>${esc(l.name)}</b><div class="mute">${l.qty} × ${money(l.price)}</div></div><b>${money(l.price*l.qty)}</b><button class="x" aria-label="Remove" onclick="event.stopPropagation();rm(${l.id})">✕</button></div>`).join(''):'<div class="empty">Tap an item to add it to the receipt.</div>'}</div>
-    <div class="two"><select aria-label="Cashier" onchange="cashier=this.value;render()">${S.staff.map(n=>`<option ${n===cashier?'selected':''}>${n}</option>`).join('')}</select><input placeholder="Customer phone" value="${esc(cust)}" onchange="cust=this.value.trim();disc.r=0;render()"></div>
+    <div class="two"><span class="mute" style="align-self:center">Cashier: <b>${esc(cashier)}</b> · ${ROLES[me.role]}</span><input placeholder="Customer phone" value="${esc(cust)}" onchange="cust=this.value.trim();disc.r=0;render()"></div>
     ${cust?`<div class="row mute"><span>${pts(cust)} reward points</span>${pts(cust)>=100&&!disc.r?`<a href="#" style="color:var(--acc)" onclick="disc={type:'$',val:5,r:1};render();return false">Redeem 100 pts = $5 off</a>`:''}</div>`:''}
     <div class="two"><select aria-label="Discount type" onchange="disc.type=this.value;render()"><option ${disc.type==='%'?'selected':''}>%</option><option ${disc.type==='$'?'selected':''}>$</option></select><input type="number" min="0" step="any" placeholder="Discount" value="${disc.val||''}" onchange="disc.val=+this.value||0;render()"></div>
     <div class="padk">${['7','8','9','4','5','6','1','2','3','<','0','C'].map(k=>`<button onclick="key('${k}')" aria-label="${k==='<'?'Backspace':k==='C'?'Reset quantity':'Digit '+k}">${k==='<'?'⌫':k}</button>`).join('')}</div>
@@ -579,10 +751,8 @@ function tillRows(k){
   return names.map(n=>{const sales=g.filter(s=>s.cashier===n).reduce((a,s)=>a+s.total,0),ref=r.filter(s=>s.refBy===n).reduce((a,s)=>a+s.total,0),c=tl[n]||{},fl=c.float||0,exp=fl+sales-ref;return{n,sales,ref,fl,exp,counted:c.counted,diff:c.counted==null?null:c.counted-exp}})}
 function tset(i,f,v){const k=rFrom,n=tillRows(k)[i].n,d=DY()[k]=DY()[k]||{};d.tills=d.tills||{};d.tills[n]=d.tills[n]||{};d.tills[n][f]=v===''?null:parseFloat(v);save();
   const r=tillRows(k)[i],x=$('#ex'+i),e=$('#df'+i);if(x)x.textContent=money(r.exp);if(e){e.textContent=dtxt(r.diff);e.className='num '+dcls(r.diff)}}
-function staffModal(){modal(`<b>Cashiers</b><span class='mute'>One name per line.</span><textarea id='stf' rows='6' style='width:100%;background:var(--surf);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px'>${esc(S.staff.join('\n'))}</textarea><button class='pri big' onclick='saveStaff()'>Save cashiers</button><button onclick='closeM()'>Cancel</button>`)}
-function saveStaff(){const a=$('#stf').value.split('\n').map(x=>x.trim()).filter(Boolean);if(!a.length){toast('Add at least one cashier');return}S.staff=[...new Set(a)];if(!S.staff.includes(cashier))cashier=S.staff[0];save();closeM();render()}
 function balPanel(){
-  const head=(t,b)=>`<div class='row'><h3 style='margin:0'>${t}</h3><span><button onclick='staffModal()'>Edit cashiers</button> ${b||''}</span></div>`;
+  const head=(t,b)=>`<div class='row'><h3 style='margin:0'>${t}</h3><span><button onclick='staffModal()'>Staff and access</button> ${b||''}</span></div>`;
   if(rFrom===rTo){
     const rows=tillRows(rFrom),cl=DY()[rFrom]||{};
     return`<div class='panel scroll' style='grid-column:1/-1'>${head('Cash balance by cashier',`<button class='pri' onclick='dclose()'>${cl.closed?'Reopen day':'Close day'}</button>`)}
@@ -654,6 +824,7 @@ const DY=()=>{S.dl=S.dl||{};return S.dl[CUR]=S.dl[CUR]||{}};
 const POL=()=>S.pos.filter(o=>(o.loc||S.locs[0].id)===CUR);
 const locName=id=>(S.locs.find(l=>l.id===(id||CUR))||{name:''}).name;
 function norm(){
+  users();if(S.users.length)syncStaff();
   if(!S.locs||!S.locs.length)S.locs=[{id:'main',name:'Main store'}];
   if(!CUR||!S.locs.find(l=>l.id===CUR))CUR=S.locs[0].id;
   S.dl=S.dl||{};if(S.days){if(!S.dl[S.locs[0].id])S.dl[S.locs[0].id]=S.days;delete S.days}
@@ -663,7 +834,7 @@ function norm(){
     S.locs.forEach(l=>{p.L[l.id]=p.L[l.id]||{stock:0}});
     Object.defineProperty(p,'stock',{configurable:true,enumerable:false,get(){return (this.L[CUR]||{}).stock||0},set(v){(this.L[CUR]=this.L[CUR]||{}).stock=v}});
     Object.defineProperty(p,'price',{configurable:true,enumerable:false,get(){const o=(this.L[CUR]||{}).price;return o==null?this.base:o},set(v){(this.L[CUR]=this.L[CUR]||{}).price=v}})})}
-function locBar(){return`<div class='locbar'><span class='mute'>Location</span><select aria-label='Location' onchange='setLoc(this.value)'>${S.locs.map(l=>`<option value='${l.id}' ${l.id===CUR?'selected':''}>${esc(l.name)}</option>`).join('')}</select><button onclick='locModal()'>Manage</button></div>`}
+function locBar(){return`<div class='locbar'><span class='mute'>Location</span><select aria-label='Location' onchange='setLoc(this.value)'>${S.locs.map(l=>`<option value='${l.id}' ${l.id===CUR?'selected':''}>${esc(l.name)}</option>`).join('')}</select>${isAdmin()?`<button onclick='locModal()'>Manage</button><button onclick='staffModal()'>Staff</button>`:''}</div>`}
 function setLoc(id){if(id===CUR)return;if(cart.length)toast('Order cleared when switching location');cart=[];sel=null;disc={type:'%',val:0};cust='';CUR=id;try{localStorage.setItem('till-loc',id)}catch(e){}render()}
 function locModal(){modal(`<b>Locations</b>${S.locs.map((l,i)=>`<div class='row'><input value='${esc(l.name)}' aria-label='Location name' onchange='locRename(${i},this.value)'><input type='number' step='0.001' min='0' style='width:110px;flex:none' placeholder='Tax ${S.taxRate}%' title='Sales tax %' aria-label='Sales tax % at ${esc(l.name)}' value='${l.tax??''}' onchange='locTax(${i},this.value)'>${S.locs.length>1?`<button onclick='locDel(${i})' aria-label='Delete ${esc(l.name)}'>Delete</button>`:''}</div>`).join('')}<input id='ln' placeholder='New location name'><button class='pri big' onclick='locAdd()'>Add location</button><span class='mute'>New locations start with zero stock and use each item standard price until you set a different price there. The number box is that location's sales tax %; leave it empty to use the default rate (${S.taxRate}%).</span><button onclick='closeM()'>Close</button>`)}
 function locAdd(){const n=$('#ln').value.trim();if(!n){toast('Enter a location name');return}S.locs.push({id:'l'+Date.now().toString(36),name:n});norm();save();locModal();render()}
@@ -678,8 +849,16 @@ function xfer(){const p=S.products.find(x=>x.id==$('#xp').value),f=$('#xf').valu
   p.L[f].stock-=q;p.L[t].stock=(p.L[t].stock||0)+q;(S.xf=S.xf||[]).push({at:Date.now(),item:p.name,from:f,to:t,q});save();closeM();render();toast('Moved '+q+' x '+p.name)}
 $('#theme').onclick=()=>{const r=document.documentElement,d=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=d?'light':'dark'};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
+document.addEventListener('keydown',e=>{if(me||!lk.u||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;
+  if(/^\d$/.test(e.key))lkKey(e.key);else if(e.key==='Backspace')lkKey('<');else if(e.key==='Enter')lkGo()});
+['pointerdown','keydown'].forEach(t=>document.addEventListener(t,poke,true));
+['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
+ 'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
+ 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+  window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
+syncStaff();checkMe();poke();
 render();
-cloudInit();
+srvInit();
 </script>
 </body>
 </html>

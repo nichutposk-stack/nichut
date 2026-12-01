@@ -1,0 +1,16 @@
+{
+  "name": "till-pos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Till point of sale with data saved in Render Postgres",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
+}

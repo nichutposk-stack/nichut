@@ -1,0 +1,251 @@
+// Till POS server: serves index.html and saves all POS data in Render Postgres.
+// Needs DATABASE_URL (set automatically by render.yaml). Node 18+.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { Pool } = require('pg');
+
+const PORT = process.env.PORT || 3000;
+const SESSION_HOURS = 12;
+if (!process.env.DATABASE_URL) { console.error('DATABASE_URL is not set'); process.exit(1); }
+const local = /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL) || process.env.PGSSL === 'off';
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: local ? false : { rejectUnauthorized: false }, max: 5 });
+
+const INDEX = path.join(__dirname, 'index.html');
+const DOC_ID = /^pos_(g|cust|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2})$/;
+const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const clone = o => JSON.parse(JSON.stringify(o));
+const hashPin = (pin, salt) => crypto.createHash('sha256').update(salt + ':' + pin).digest('hex');
+const okPin = p => typeof p === 'string' && /^\d{4,8}$/.test(p);
+const newSalt = () => crypto.randomBytes(6).toString('hex') + Date.now().toString(36);
+
+// ---------- database ----------
+async function initDb() {
+  await pool.query(`CREATE TABLE IF NOT EXISTS pos_docs (id text PRIMARY KEY, data jsonb NOT NULL, seq bigint NOT NULL)`);
+  await pool.query(`CREATE SEQUENCE IF NOT EXISTS pos_seq`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS pos_sessions (token text PRIMARY KEY, name text NOT NULL, exp bigint NOT NULL)`);
+  await pool.query(`DELETE FROM pos_sessions WHERE exp < $1`, [Date.now()]);
+}
+async function tx(fn) {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query('SELECT pg_advisory_xact_lock(7171)'); // one writer at a time: simple and safe for a shop
+    const out = await fn((sql, args) => c.query(sql, args));
+    await c.query('COMMIT');
+    return out;
+  } catch (e) { try { await c.query('ROLLBACK'); } catch (_) {} throw e; }
+  finally { c.release(); }
+}
+const getDoc = async (q, id) => { const r = await q('SELECT data FROM pos_docs WHERE id=$1', [id]); return r.rows[0] ? r.rows[0].data : null; };
+const putDoc = (q, id, data) => q(`INSERT INTO pos_docs (id,data,seq) VALUES ($1,$2::jsonb,nextval('pos_seq'))
+  ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data, seq=EXCLUDED.seq`, [id, JSON.stringify(data)]);
+const maxSeq = async q => Number((await q('SELECT COALESCE(MAX(seq),0) AS s FROM pos_docs')).rows[0].s);
+async function users(q = (s, a) => pool.query(s, a)) { const g = await getDoc(q, 'pos_g'); return (g && Array.isArray(g.users)) ? g.users : []; }
+const hasAdmin = us => us.some(u => u.role === 'admin' && u.h && u.s);
+
+// Never send PIN hashes to browsers.
+function publicDoc(id, data) {
+  if (id !== 'pos_g' || !data) return data;
+  const d = { ...data };
+  d.users = (data.users || []).map(u => ({ n: u.n, role: u.role, h: !!u.h }));
+  return d;
+}
+function dmerge(t, p) {
+  for (const k in p) {
+    const v = p[k];
+    if (v === null) delete t[k];
+    else if (isObj(v) && isObj(t[k])) dmerge(t[k], v);
+    else t[k] = v;
+  }
+  return t;
+}
+const pick = (o, ks) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => ks.includes(k)));
+
+// What each role may change. Admins: everything except staff/PINs (those use /api/users).
+// Employees: put orders on hold, record new sales, customer points, stock going down/up from sales, drawer counts.
+function allowed(role, id, cur, op) {
+  const merge = isObj(op.merge) ? { ...op.merge } : {}, inc = isObj(op.inc) ? op.inc : {};
+  if (id === 'pos_g') delete merge.users;
+  if (role === 'admin') return { merge, inc };
+  if (id === 'pos_g') return { merge: pick(merge, ['held']), inc: {} };
+  if (id === 'pos_cust') return { merge, inc: {} };
+  if (id.startsWith('pos_L_')) return { merge: pick(merge, ['dl']), inc: pick(inc, ['stock']) };
+  if (id.startsWith('pos_S_')) {
+    const s = isObj(merge.sales) ? merge.sales : {}, ex = (cur && cur.sales) || {}, ok = {};
+    for (const k in s) if (!(k in ex) && isObj(s[k])) ok[k] = s[k]; // new sales only: no editing or refunding
+    return { merge: { sales: ok }, inc: {} };
+  }
+  return null;
+}
+
+// ---------- sessions & sign-in ----------
+const tries = new Map(); // name -> {n, until}
+async function newSession(name) {
+  const token = crypto.randomBytes(24).toString('hex');
+  await pool.query('INSERT INTO pos_sessions (token,name,exp) VALUES ($1,$2,$3)', [token, name, Date.now() + SESSION_HOURS * 36e5]);
+  return token;
+}
+async function whoIs(req) {
+  const m = /^Bearer ([a-f0-9]{48})$/.exec(req.headers.authorization || '');
+  if (!m) return null;
+  const r = await pool.query('SELECT name,exp FROM pos_sessions WHERE token=$1', [m[1]]);
+  if (!r.rows[0] || Number(r.rows[0].exp) < Date.now()) return null;
+  const u = (await users()).find(x => x.n === r.rows[0].name && x.h);
+  return u ? { n: u.n, role: u.role, token: m[1] } : null; // role is always read fresh
+}
+
+// ---------- http ----------
+function send(res, code, body, headers = {}) {
+  const isStr = typeof body === 'string';
+  res.writeHead(code, { 'Content-Type': isStr ? 'text/plain; charset=utf-8' : 'application/json', 'Cache-Control': 'no-store', ...headers });
+  res.end(isStr ? body : JSON.stringify(body));
+}
+function readBody(req, limit = 8 * 1024 * 1024) {
+  return new Promise((ok, bad) => {
+    let n = 0; const chunks = [];
+    req.on('data', c => { n += c.length; if (n > limit) { bad(Object.assign(new Error('Too large'), { code: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { ok(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch (e) { bad(Object.assign(new Error('Bad JSON'), { code: 400 })); } });
+    req.on('error', bad);
+  });
+}
+
+const routes = {
+  'GET /api/status': async () => {
+    const us = await users();
+    return { ok: true, setup: hasAdmin(us), staff: us.filter(u => u.h).map(u => ({ n: u.n, role: u.role })) };
+  },
+
+  // First run only: create the owner (admin) and upload this device's existing data.
+  'POST /api/setup': async (req, b) => {
+    const name = String(b.name || '').trim().slice(0, 40);
+    if (!name || !okPin(b.pin)) return [400, { error: 'Enter a name and a 4 to 8 digit PIN' }];
+    const docs = isObj(b.docs) ? b.docs : {};
+    const res = await tx(async q => {
+      if (hasAdmin(await users(q))) return null;
+      for (const id in docs) if (DOC_ID.test(id) && isObj(docs[id])) await putDoc(q, id, docs[id]);
+      const g = (await getDoc(q, 'pos_g')) || {};
+      g.users = (Array.isArray(g.users) ? g.users : []).filter(u => u && typeof u.n === 'string')
+        .map(u => ({ n: u.n, role: u.role === 'admin' ? 'admin' : 'employee', ...(typeof u.h === 'string' && typeof u.s === 'string' ? { h: u.h, s: u.s } : {}) }));
+      let u = g.users.find(x => x.n.toLowerCase() === name.toLowerCase());
+      if (!u) { u = { n: name }; g.users.unshift(u); }
+      u.role = 'admin'; u.s = newSalt(); u.h = hashPin(b.pin, u.s);
+      g.staff = g.users.map(x => x.n);
+      await putDoc(q, 'pos_g', g);
+      return u.n;
+    });
+    if (!res) return [409, { error: 'This POS is already set up. Sign in instead.' }];
+    return { token: await newSession(res), me: { n: res, role: 'admin' } };
+  },
+
+  'POST /api/login': async (req, b) => {
+    const name = String(b.name || ''), t = tries.get(name) || { n: 0, until: 0 };
+    if (Date.now() < t.until) return [429, { error: 'Too many wrong tries. Wait ' + Math.ceil((t.until - Date.now()) / 1000) + ' seconds.' }];
+    const u = (await users()).find(x => x.n === name && x.h && x.s);
+    if (!u || !okPin(b.pin) || hashPin(b.pin, u.s) !== u.h) {
+      t.n++; if (t.n >= 5) { t.n = 0; t.until = Date.now() + 30000; } tries.set(name, t);
+      return [401, { error: 'Wrong PIN' }];
+    }
+    tries.delete(name);
+    return { token: await newSession(u.n), me: { n: u.n, role: u.role } };
+  },
+
+  'POST /api/logout': async (req, b, who) => { if (who) await pool.query('DELETE FROM pos_sessions WHERE token=$1', [who.token]); return { ok: true }; },
+
+  'GET /api/docs': async (req, b, who, url) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    const since = Math.max(0, parseInt(url.searchParams.get('since')) || 0);
+    const r = await pool.query('SELECT id,data,seq FROM pos_docs WHERE seq>$1 ORDER BY seq', [since]);
+    return { me: { n: who.n, role: who.role }, seq: r.rows.length ? Number(r.rows[r.rows.length - 1].seq) : since, docs: r.rows.map(x => ({ id: x.id, data: publicDoc(x.id, x.data) })) };
+  },
+
+  // Save changes. ops: [{id, merge:{...deep patch, null deletes}, inc:{stock:{productId:+/-n}}}]
+  'POST /api/push': async (req, b, who) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    const ops = Array.isArray(b.ops) ? b.ops.slice(0, 500) : [];
+    const seq = await tx(async q => {
+      for (const op of ops) {
+        if (!op || !DOC_ID.test(op.id)) continue;
+        const cur = await getDoc(q, op.id), p = allowed(who.role, op.id, cur, op);
+        if (!p) continue;
+        const t = cur ? clone(cur) : {};
+        dmerge(t, p.merge);
+        for (const f in p.inc) {
+          if (!isObj(p.inc[f])) continue;
+          t[f] = isObj(t[f]) ? t[f] : {};
+          for (const k in p.inc[f]) { const d = Number(p.inc[f][k]); if (Number.isFinite(d) && d) t[f][k] = (Number(t[f][k]) || 0) + d; }
+        }
+        if (JSON.stringify(t) !== JSON.stringify(cur)) await putDoc(q, op.id, t);
+      }
+      return maxSeq(q);
+    });
+    return { ok: true, seq };
+  },
+
+  // Admin: staff and PINs. body: {op:'add'|'role'|'pin'|'del', n, role, pin}
+  'POST /api/users': async (req, b, who) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    if (who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const r = await tx(async q => {
+      const g = (await getDoc(q, 'pos_g')) || {}; g.users = Array.isArray(g.users) ? g.users : [];
+      const n = String(b.n || '').trim().slice(0, 40), u = g.users.find(x => x.n === n), role = b.role === 'admin' ? 'admin' : 'employee';
+      const admins = () => g.users.filter(x => x.role === 'admin' && x.h).length;
+      if (b.op === 'add') {
+        if (!n) return 'Enter a name';
+        if (g.users.some(x => x.n.toLowerCase() === n.toLowerCase())) return 'That name is already used';
+        if (!okPin(b.pin)) return 'PIN must be 4 to 8 digits';
+        const s = newSalt(); g.users.push({ n, role, s, h: hashPin(b.pin, s) });
+      } else if (!u) return 'Person not found';
+      else if (b.op === 'role') {
+        if (u.n === who.n) return 'You cannot change your own role';
+        if (u.role === 'admin' && role !== 'admin' && u.h && admins() < 2) return 'Keep at least one admin with a PIN';
+        u.role = role;
+      } else if (b.op === 'pin') {
+        if (!okPin(b.pin)) return 'PIN must be 4 to 8 digits';
+        u.s = newSalt(); u.h = hashPin(b.pin, u.s);
+        await q('DELETE FROM pos_sessions WHERE name=$1 AND name<>$2', [u.n, who.n]);
+      } else if (b.op === 'del') {
+        if (u.n === who.n) return 'You cannot remove yourself';
+        if (u.role === 'admin' && u.h && admins() < 2) return 'Keep at least one admin with a PIN';
+        g.users = g.users.filter(x => x !== u);
+        await q('DELETE FROM pos_sessions WHERE name=$1', [u.n]);
+      } else return 'Unknown action';
+      g.staff = g.users.map(x => x.n);
+      await putDoc(q, 'pos_g', g);
+      return null;
+    });
+    return r ? [400, { error: r }] : { ok: true };
+  },
+
+  // Admin: download everything as one JSON file (keep it safe; free databases expire).
+  'GET /api/export': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const r = await pool.query('SELECT id,data FROM pos_docs ORDER BY id');
+    const out = { exported: new Date().toISOString(), docs: Object.fromEntries(r.rows.map(x => [x.id, x.id === 'pos_g' ? publicDoc(x.id, x.data) : x.data])) };
+    return [200, out, { 'Content-Disposition': 'attachment; filename="till-backup-' + new Date().toISOString().slice(0, 10) + '.json"' }];
+  },
+};
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  try {
+    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+      return send(res, 200, fs.readFileSync(INDEX, 'utf8'), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    }
+    if (req.method === 'GET' && url.pathname === '/healthz') return send(res, 200, 'ok');
+    const h = routes[req.method + ' ' + url.pathname];
+    if (!h) return send(res, 404, 'Not found');
+    const body = req.method === 'POST' ? await readBody(req) : {};
+    const who = url.pathname === '/api/status' || url.pathname === '/api/setup' || url.pathname === '/api/login' ? null : await whoIs(req);
+    const out = await h(req, body, who, url);
+    if (Array.isArray(out)) return send(res, out[0], out[1], out[2]);
+    return send(res, 200, out);
+  } catch (e) {
+    console.error(e);
+    send(res, e.code === 413 ? 413 : e.code === 400 ? 400 : 500, { error: e.code === 413 ? 'Too much data' : e.code === 400 ? 'Bad request' : 'Server error' });
+  }
+});
+
+initDb().then(() => server.listen(PORT, () => console.log('Till POS on port ' + PORT)))
+  .catch(e => { console.error('Database setup failed', e); process.exit(1); });
