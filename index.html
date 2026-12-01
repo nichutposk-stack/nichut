@@ -146,7 +146,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[]})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[]};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[]};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
   X.locs.forEach(l=>{const stock={},price={};X.products.forEach(p=>{const o=p.L[l.id]||{};stock[p.id]=o.stock||0;if(o.price!=null)price[p.id]=o.price});
     P['pos_L_'+l.id]={stock,price,dl:(X.dl||{})[l.id]||{},pos:X.pos.filter(o=>(o.loc||L0)===l.id)}});
@@ -384,14 +384,14 @@ function calc(){
 function add(id,n){
   n=n||1;const p=S.products.find(x=>x.id===id);const l=cart.find(x=>x.id===id);
   const have=l?l.qty:0;
-  if(have>=p.stock){toast('No more '+p.name+' in stock');return}
-  if(have+n>p.stock){toast('Only '+(p.stock-have)+' more '+p.name+' in stock, need '+n);return}
+  if(!p.nt&&have>=p.stock){toast('No more '+p.name+' in stock');return}
+  if(!p.nt&&have+n>p.stock){toast('Only '+(p.stock-have)+' more '+p.name+' in stock, need '+n);return}
   l?l.qty+=n:cart.push({id,name:p.name,price:p.price,qty:n});sel=id;buf='';if(n>1)toast('Added pack of '+n+' × '+p.name);
   render();
 }
 function chg(id,n){
   const l=cart.find(x=>x.id===id),p=S.products.find(x=>x.id===id);
-  if(l.qty+n>p.stock){toast('Only '+p.stock+' in stock');return}
+  if(!p.nt&&l.qty+n>p.stock){toast('Only '+p.stock+' in stock');return}
   l.qty+=n;if(l.qty<=0)cart=cart.filter(x=>x!==l);render();
 }
 function setView(v){if(!canSee(v)){toast('Admin access needed');return}view=v;render()}
@@ -461,7 +461,7 @@ function chgDue(t){const v=+$('#tend').value||0;$('#due').textContent=money(Math
 function finish(){
   const c=calc();const tendered=method==='cash'?+$('#tend').value:c.total;
   const sale={no:++S.receiptNo,at:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines:cart.map(l=>({...l})),...c,method,tendered,change:Math.max(0,tendered-c.total),cashier,cust,redeemed:!!disc.r,idChecked:true,loc:CUR};
-  cart.forEach(l=>{const p=S.products.find(x=>x.id===l.id);p.stock-=l.qty});
+  cart.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p&&!p.nt)p.stock-=l.qty});
   if(cust){const cu=S.cust[cust]=S.cust[cust]||{pts:0,spent:0,visits:0};if(disc.r)cu.pts-=100;cu.pts+=Math.floor(c.total);cu.spent+=c.total;cu.visits++}
   S.sales.push(sale);save();cart=[];disc={type:'%',val:0};cust='';
   receipt(sale,true);render();
@@ -496,7 +496,7 @@ const sameF=f=>Object.keys(FB).every(k=>(f[k]||'')===(F[k]||''));
 const selP=()=>S.products.filter(p=>psel.has(p.id));
 function fList(){const lo=parseFloat(F.min),hi=parseFloat(F.max),qq=F.q.toLowerCase();
 return S.products.filter(p=>(!qq||p.name.toLowerCase().includes(qq)||(p.tags||[]).some(t=>t.toLowerCase().includes(qq))||(p.bc||[]).some(b=>b.toLowerCase().includes(qq))||(p.pk||[]).some(k=>k.c.toLowerCase().includes(qq)))&&(!F.cat||p.cat===F.cat)&&(!F.tag||(p.tags||[]).includes(F.tag))&&(!F.sup||(p.sup||'')===F.sup)
-&&(!F.stock||(F.stock==='low'?p.stock>0&&p.stock<=5:F.stock==='out'?p.stock<=0:p.stock>5))&&(isNaN(lo)||p.price>=lo)&&(isNaN(hi)||p.price<=hi))}
+&&(!F.stock||!p.nt&&(F.stock==='low'?p.stock>0&&p.stock<=5:F.stock==='out'?p.stock<=0:p.stock>5))&&(isNaN(lo)||p.price>=lo)&&(isNaN(hi)||p.price<=hi))}
 function fset(k,v){F[k]=v;render()}
 function fclear(){F={...FB};render()}
 function selAll(on){fList().forEach(p=>psel[on?'add':'delete'](p.id));render()}
@@ -524,7 +524,7 @@ ${n?`<div class="bulkbar"><b>${n} item${n>1?'s':''} selected</b><button class="p
 <table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" aria-label="Select all shown items" ${allSel?'checked':''} ${L.length?'':'disabled'} onchange="selAll(this.checked)"></th><th>Item</th><th>Category</th><th>Tags</th><th class="num">Price</th><th class="num">Stock here</th><th>All locations</th><th></th></tr></thead><tbody>
 ${L.map(p=>`<tr><td><input type="checkbox" style="width:auto" aria-label="Select ${esc(p.name)}" ${psel.has(p.id)?'checked':''} onchange="pick(${p.id},this.checked)"></td><td>${esc(p.name)}${p.sup?`<div class="mute" style="font-size:12px">${esc(p.sup)}</div>`:''}</td><td class="mute">${esc(p.cat)}</td>
 <td>${(p.tags||[]).map(t=>`<span class="tag" role="button" tabindex="0" title="Show items tagged ${esc(t)}" onclick="fset('tag',INVT[${tg.indexOf(t)}])">${esc(t)}</span>`).join('')}</td><td class="num">${money(p.price)}</td>
-<td class="num ${p.stock<=5?'low':''}">${p.stock}${p.stock<=5?' · low':''}</td><td class="mute">${S.locs.map(l=>{const o=p.L[l.id]||{};return esc(l.name)+': '+money(o.price??p.base)+' ('+(o.stock||0)+')'}).join(' · ')}</td><td class="num"><button onclick="prodModal(${p.id})">Edit</button></td></tr>`).join('')||`<tr><td colspan="8" class="empty">No items match these filters.</td></tr>`}</tbody></table></div>${(window.INVC=cats,window.INVT=tg,window.INVS=sups,'')}`;
+${p.nt?'<td class="num mute">Not tracked</td>':`<td class="num ${p.stock<=5?'low':''}">${p.stock}${p.stock<=5?' · low':''}</td>`}<td class="mute">${S.locs.map(l=>{const o=p.L[l.id]||{};return esc(l.name)+': '+money(o.price??p.base)+' ('+(o.stock||0)+')'}).join(' · ')}</td><td class="num"><button onclick="prodModal(${p.id})">Edit</button></td></tr>`).join('')||`<tr><td colspan="8" class="empty">No items match these filters.</td></tr>`}</tbody></table></div>${(window.INVC=cats,window.INVT=tg,window.INVS=sups,'')}`;
 }
 function bulkModal(){const ps=selP();if(!ps.length){toast('Select at least one item');return}
 const dl=(id,a)=>`<datalist id="${id}">${a.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`,used=allTags().filter(t=>ps.some(p=>(p.tags||[]).includes(t)));
@@ -559,6 +559,7 @@ function prodModal(id){
   <span class="mute">Pack / bundle barcodes: scanning one adds the quantity next to it</span>
   <div id="pkrows" style="display:flex;flex-direction:column;gap:6px">${[...(p.pk||[]),{}].map(k=>pkRow(k.c,k.n)).join('')}</div>
   <button type="button" onclick="pkAdd()">+ Add pack barcode</button>
+  <label style="display:flex;gap:8px;align-items:center"><input id="ptr" type="checkbox" style="width:auto" ${p.nt?'':'checked'}> Track stock for this item <span class="mute">(untick for items you never run out of)</span></label>
   <table><thead><tr><th>Location</th><th>Price</th><th>Stock</th></tr></thead><tbody>${S.locs.map(row).join('')}</tbody></table>
   ${S.locs.length>1?`<button onclick="samePrice()">Use the first price at every location</button>`:''}
   <div class="two"><input id="pcst" type="number" step="0.01" min="0" placeholder="Unit cost" aria-label="Unit cost" value="${p.cost??''}"><input id="psup" list="sl2" placeholder="Supplier" aria-label="Supplier" value="${esc(p.sup||'')}"><datalist id="sl2">${Object.keys(S.sup).map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div>
@@ -576,7 +577,7 @@ function saveProd(id){
   if(clash){toast('Barcode '+clash[0]+' is already on '+clash[1].name);return}
   const ex={cost:parseFloat($('#pcst').value)||Math.round(base*55)/100,sup:$('#psup').value.trim()};if(ex.sup&&!S.sup[ex.sup])S.sup[ex.sup]={};
   const p=id?S.products.find(x=>x.id===id):{id:Math.max(0,...S.products.map(q=>q.id))+1,L:{}};
-  Object.assign(p,{name:n,cat:c,...ex,tags:splitTags($('#ptg').value),bc,pk:pk.o});p.base=base;
+  Object.assign(p,{name:n,cat:c,...ex,tags:splitTags($('#ptg').value),bc,pk:pk.o});if($('#ptr').checked)delete p.nt;else p.nt=1;p.base=base;
   S.locs.forEach((l,i)=>{const o=p.L[l.id]=p.L[l.id]||{};o.stock=sts[i];if(isNaN(prs[i])||prs[i]===base)delete o.price;else o.price=prs[i]});
   if(!id){S.products.push(p);norm()}
   save();closeM();render();
@@ -619,7 +620,7 @@ const pts=c=>(S.cust[c]||{pts:0}).pts;
 const li=(a,b,c)=>`<div class='row'><span>${a}</span><span class='${c||'mute'}'>${b}</span></div>`;
 let ans='';
 function velocity(days){const since=Date.now()-days*864e5,v={};LS().filter(s=>!s.refunded&&s.at>=since).forEach(s=>s.lines.forEach(l=>v[l.id]=(v[l.id]||0)+l.qty));return v}
-function refund(no){const s=S.sales.find(x=>x.no==no);if(!s||s.refunded||!confirm('Refund '+money(s.total)+'?'))return;s.refunded=true;s.refBy=cashier;s.refAt=Date.now();s.lines.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p)p.stock+=l.qty});save();closeM();render()}
+function refund(no){const s=S.sales.find(x=>x.no==no);if(!s||s.refunded||!confirm('Refund '+money(s.total)+'?'))return;s.refunded=true;s.refBy=cashier;s.refAt=Date.now();s.lines.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p&&!p.nt)p.stock+=l.qty});save();closeM();render()}
 function addExp(){const n=$('#en').value.trim(),a=parseFloat($('#ea').value);if(!n||isNaN(a)){toast('Enter a name and amount');return}S.exp.push({n,a,at:Date.now()});save();render()}
 function askIt(){ans=window.ASK($('#ask').value);render()}
 function demo(){
@@ -637,12 +638,12 @@ function insightsV(){
   if(!LS().length)return`<div class='top'><h2>Insights</h2></div><div class='panel empty'>Insights learn from your sales. Complete some orders, or load sample history to see how they work.<br><br><button class='pri' onclick='demo()'>Load 5 weeks of sample sales</button></div>`;
   const v=velocity(14),v30=velocity(30),since=Date.now()-30*864e5,s30=LS().filter(s=>s.at>=since&&!s.refunded);
   const cost=id=>(S.products.find(p=>p.id===id)||{cost:0}).cost,nm=id=>(S.products.find(p=>p.id==id)||{name:'?'}).name;
-  const reorder=S.products.map(p=>{const per=(v[p.id]||0)/14,cover=per?p.stock/per:Infinity;return{p,cover,qty:Math.max(0,Math.ceil(per*21)-p.stock)}}).filter(r=>r.cover<10).sort((a,b)=>a.cover-b.cover);
-  const dead=S.products.filter(p=>p.stock>0&&!v30[p.id]),deadCap=dead.reduce((a,p)=>a+p.stock*p.cost,0);
+  const reorder=S.products.filter(p=>!p.nt).map(p=>{const per=(v[p.id]||0)/14,cover=per?p.stock/per:Infinity;return{p,cover,qty:Math.max(0,Math.ceil(per*21)-p.stock)}}).filter(r=>r.cover<10).sort((a,b)=>a.cover-b.cover);
+  const dead=S.products.filter(p=>!p.nt&&p.stock>0&&!v30[p.id]),deadCap=dead.reduce((a,p)=>a+p.stock*p.cost,0);
   const price=S.products.map(p=>{const m=(p.price-p.cost)/p.price,vel=v30[p.id]||0;let t=null;
     if(vel&&m<.4)t=['Raise to '+money(Math.ceil(p.cost/.6*4)/4),'margin only '+Math.round(m*100)+'%'];
     else if(vel>=40&&m<.7)t=['Try '+money(p.price+.25),'high demand'];
-    else if(!vel&&p.stock>0)t=['Discount to '+money(Math.round(p.price*.85*4)/4),'no sales in 30 days'];
+    else if(!vel&&!p.nt&&p.stock>0)t=['Discount to '+money(Math.round(p.price*.85*4)/4),'no sales in 30 days'];
     return t&&{p,t}}).filter(Boolean);
   const st={};S.staff.forEach(n=>st[n]={n,o:0,r:0,ref:0});
   LS().forEach(s=>{if(s.refunded){const a=st[s.refBy||s.cashier];if(a)a.ref++}else{const a=st[s.cashier];if(a){a.o++;a.r+=s.total}}});
@@ -674,7 +675,7 @@ function insightsV(){
   <div class='panel'><h3>Needs a connection</h3><span class='mute'>Supplier price comparison, transfers between locations, and WooCommerce sync need supplier feeds, multiple stores and your online store account. A hosted backend is required for those, so they are not in this version.</span></div></div>`}
 let sel=null,buf='';
 function rm(id){cart=cart.filter(x=>x.id!==id);if(sel===id)sel=null;render()}
-function key(d){const l=cart.find(x=>x.id===sel);if(!l){toast('Tap a line on the receipt first');return}const p=S.products.find(x=>x.id===l.id);buf=d==='<'?buf.slice(0,-1):d==='C'?'':(buf+d).slice(0,3);let n=parseInt(buf)||1;if(n>p.stock){n=p.stock;buf=String(n);toast('Only '+p.stock+' in stock')}l.qty=n;render()}
+function key(d){const l=cart.find(x=>x.id===sel);if(!l){toast('Tap a line on the receipt first');return}const p=S.products.find(x=>x.id===l.id);buf=d==='<'?buf.slice(0,-1):d==='C'?'':(buf+d).slice(0,3);let n=parseInt(buf)||1;if(!p.nt&&n>p.stock){n=p.stock;buf=String(n);toast('Only '+p.stock+' in stock')}l.qty=n;render()}
 function sellV2(){
   const cats=['All',...new Set(S.products.map(p=>p.cat))];
   const list=S.products.filter(p=>(cat==='All'||p.cat===cat)&&(p.name.toLowerCase().includes(q.toLowerCase())||(q.trim()&&((p.bc||[]).includes(q.trim())||(p.pk||[]).some(k=>k.c===q.trim())))));
@@ -694,7 +695,7 @@ function sellV2(){
   </aside>
   <section>
     <div class="groups">${cats.map(x=>`<button class="${cat===x?'on':''}" ${x==='All'?'':`style="--h:${hue(x)}"`} onclick="cat='${x}';render()">${x}</button>`).join('')}</div>
-    <div class="grid">${list.map(p=>`<button class="tile" style="--h:${hue(p.cat)}" ${p.stock<=0?'disabled':''} onclick="add(${p.id})"><span class="bd">${p.stock<=0?'Sold out':p.stock}</span><b>${esc(p.name)}</b><span class="pp">${money(p.price)}</span></button>`).join('')||'<div class="empty">No items match your search.</div>'}</div>
+    <div class="grid">${list.map(p=>`<button class="tile" style="--h:${hue(p.cat)}" ${!p.nt&&p.stock<=0?'disabled':''} onclick="add(${p.id})">${p.nt?'':`<span class="bd">${p.stock<=0?'Sold out':p.stock}</span>`}<b>${esc(p.name)}</b><span class="pp">${money(p.price)}</span></button>`).join('')||'<div class="empty">No items match your search.</div>'}</div>
     <div class="actions"><button onclick="hold()" ${cart.length?'':'disabled'}>Hold</button><button onclick="cart=[];sel=null;disc={type:'%',val:0};cust='';render()" ${cart.length?'':'disabled'}>Clear</button>
       <button class="pay" onclick="payModal()" ${cart.length?'':'disabled'}><span>Pay</span><span>${money(c.total)}</span></button></div>
   </section></div>`}
