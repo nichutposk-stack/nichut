@@ -486,7 +486,9 @@ const allTags=()=>[...new Set(S.products.flatMap(p=>p.tags||[]))].sort((a,b)=>a.
 const splitBC=s=>[...new Set(String(s||'').split(/[,\s]+/).map(x=>x.trim()).filter(Boolean))];
 const byBC=c=>{c=String(c||'').trim();if(!c)return null;for(const p of S.products){if((p.bc||[]).includes(c))return{p,n:1};const k=(p.pk||[]).find(x=>x.c===c);if(k)return{p,n:k.n}}return null};
 const bcOwner=(c,id)=>{const r=byBC(c);return r&&r.p.id!==id?r.p:null};
-const parsePk=s=>{const o=[],bad=[];String(s||'').split(/\n|,/).map(x=>x.trim()).filter(Boolean).forEach(x=>{const m=x.match(/^(\S+)\s*[x×*]\s*(\d+)$/i);if(m&&+m[2]>1){if(!o.some(y=>y.c===m[1]))o.push({c:m[1],n:+m[2]})}else bad.push(x)});return{o,bad}};
+const pkRow=(c,n)=>`<div class="pkr" style="display:flex;gap:6px;align-items:center"><input class="pkc" placeholder="Pack barcode" aria-label="Pack barcode" style="flex:1" value="${esc(c||'')}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.nextElementSibling.focus()}"><input class="pkn" type="number" min="2" step="1" placeholder="Qty" aria-label="Quantity in this pack" style="width:90px" value="${n||''}" onkeydown="if(event.key==='Enter'){event.preventDefault();pkAdd()}"><button type="button" class="x" aria-label="Remove this pack barcode" onclick="this.parentNode.remove()">✕</button></div>`;
+function pkAdd(){const w=$('#pkrows');w.insertAdjacentHTML('beforeend',pkRow());w.lastElementChild.querySelector('.pkc').focus()}
+const readPk=()=>{const o=[],bad=[];document.querySelectorAll('#pkrows .pkr').forEach(r=>{const c=r.querySelector('.pkc').value.trim(),v=r.querySelector('.pkn').value.trim(),n=parseInt(v);if(!c&&!v)return;if(!c)bad.push('Enter a barcode for the pack of '+v);else if(!(n>1)||String(n)!==v)bad.push('Enter a quantity of 2 or more for barcode '+c);else if(!o.some(y=>y.c===c))o.push({c,n})});return{o,bad}};
 function scan(c){const r=byBC(c);if(!r){toast('No item has barcode '+c);return false}if(view!=='sell')setView('sell');add(r.p.id,r.n);return true}
 const splitTags=s=>{const o=[];String(s||'').split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!o.some(y=>y.toLowerCase()===x.toLowerCase()))o.push(x)});return o};
 const fActive=()=>Object.keys(FB).some(k=>F[k]);
@@ -554,8 +556,9 @@ function prodModal(id){
   const row=(l,i)=>{const o=(p.L||{})[l.id]||{},pr=id?(o.price??p.base):'';return`<tr><td>${esc(l.name)}</td><td><input class='lp' type='number' step='0.01' min='0' style='width:92px' placeholder='Price' aria-label='Price at ${esc(l.name)}' value='${pr}'></td><td><input class='ls' type='number' min='0' style='width:80px' placeholder='0' aria-label='Stock at ${esc(l.name)}' value='${id?(o.stock||0):''}'></td></tr>`};
   modal(`<b>${id?'Edit item':'New item'}</b><input id="pn" placeholder="Name" value="${esc(p.name)}"><input id="pc" placeholder="Category" value="${esc(p.cat)}"><input id="ptg" placeholder="Tags, separated by commas (e.g. clearance, fruity)" aria-label="Tags" value="${esc((p.tags||[]).join(', '))}">
   <label for="pbc" class="mute">Single barcodes (each scan adds 1)</label><input id="pbc" placeholder="Barcodes, separated by commas (scan each one here)" aria-label="Barcodes" value="${esc((p.bc||[]).join(', '))}" onkeydown="if(event.key==='Enter'){event.preventDefault();if(this.value&&!/,\s*$/.test(this.value))this.value+=', '}">
-  <label for="ppk" class="mute">Pack / bundle barcodes: one per line as <b>barcode x quantity</b>, e.g. 5012345678900 x 10. Scanning it adds that many.</label>
-  <textarea id="ppk" rows="3" style="min-height:80px;flex:none;resize:vertical" placeholder="5012345678900 x 10" aria-label="Pack barcodes">${esc((p.pk||[]).map(k=>k.c+' x '+k.n).join('\n'))}</textarea>
+  <span class="mute">Pack / bundle barcodes: scanning one adds the quantity next to it</span>
+  <div id="pkrows" style="display:flex;flex-direction:column;gap:6px">${[...(p.pk||[]),{}].map(k=>pkRow(k.c,k.n)).join('')}</div>
+  <button type="button" onclick="pkAdd()">+ Add pack barcode</button>
   <table><thead><tr><th>Location</th><th>Price</th><th>Stock</th></tr></thead><tbody>${S.locs.map(row).join('')}</tbody></table>
   ${S.locs.length>1?`<button onclick="samePrice()">Use the first price at every location</button>`:''}
   <div class="two"><input id="pcst" type="number" step="0.01" min="0" placeholder="Unit cost" aria-label="Unit cost" value="${p.cost??''}"><input id="psup" list="sl2" placeholder="Supplier" aria-label="Supplier" value="${esc(p.sup||'')}"><datalist id="sl2">${Object.keys(S.sup).map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div>
@@ -566,8 +569,8 @@ function samePrice(){const e=document.querySelectorAll('.lp'),v=e[0].value;e.for
 function saveProd(id){
   const n=$('#pn').value.trim(),c=$('#pc').value.trim()||'General',prs=[...document.querySelectorAll('.lp')].map(e=>parseFloat(e.value)),sts=[...document.querySelectorAll('.ls')].map(e=>parseInt(e.value)||0),base=prs.find(x=>!isNaN(x));
   if(!n||base===undefined){toast('Enter a name and at least one price');return}
-  const bc=splitBC($('#pbc').value),pk=parsePk($('#ppk').value);
-  if(pk.bad.length){toast('Pack barcode lines need "barcode x quantity" (quantity 2 or more): '+pk.bad[0]);return}
+  const bc=splitBC($('#pbc').value),pk=readPk();
+  if(pk.bad.length){toast(pk.bad[0]);return}
   const all=[...bc,...pk.o.map(k=>k.c)],dup=all.find((c,i)=>all.indexOf(c)!==i);if(dup){toast('Barcode '+dup+' is entered twice');return}
   const clash=all.map(b=>[b,bcOwner(b,id)]).find(x=>x[1]);
   if(clash){toast('Barcode '+clash[0]+' is already on '+clash[1].name);return}
