@@ -71,6 +71,28 @@ function publicDoc(id, data) {
   d.users = (data.users || []).map(u => ({ n: u.n, role: u.role, h: !!u.h }));
   return d;
 }
+// Admin setting (pos_g.rset): emp = employees may receive stock, cost = employees may see unit costs.
+const hideCost = (who, g) => who.role !== 'admin' && !((g && g.rset) || {}).cost;
+const noCost = a => (Array.isArray(a) ? a : []).map(x => isObj(x) ? (({ cost, oldCost, ...r }) => r)(x) : x);
+// What a signed-in person receives. Employees don't get unit costs unless an admin allows it.
+function docFor(who, id, data, g) {
+  data = publicDoc(id, data);
+  if (!data || !hideCost(who, g)) return data;
+  if (id === 'pos_g') return { ...data, products: noCost(data.products), rcv: (data.rcv || []).map(r => isObj(r) ? { ...r, lines: noCost(r.lines) } : r) };
+  if (id.startsWith('pos_L_')) return { ...data, pos: (data.pos || []).map(o => isObj(o) ? { ...o, lines: noCost(o.lines) } : o) };
+  return data;
+}
+// Employees may add receiving records (quantities only) when an admin allows it. Their copy of the log may
+// have costs removed, so only new records are taken and added to the stored log.
+function empRcv(who, cur, list) {
+  if (!cur || !((cur.rset || {}).emp) || !Array.isArray(list)) return null;
+  const old = Array.isArray(cur.rcv) ? cur.rcv : [], seen = new Set(old.map(r => r && r.at));
+  const add = list.filter(r => isObj(r) && Number.isFinite(r.at) && !seen.has(r.at)).slice(-20).map(r => ({
+    at: r.at, loc: String(r.loc || '').slice(0, 60), by: who.n, emp: 1,
+    lines: (Array.isArray(r.lines) ? r.lines : []).slice(0, 500).filter(l => isObj(l) && Number.isInteger(l.id) && Number.isInteger(l.qty) && l.qty > 0 && l.qty < 1e6).map(l => ({ id: l.id, qty: l.qty })),
+  })).filter(r => r.lines.length);
+  return add.length ? [...old, ...add].slice(-300) : null;
+}
 function dmerge(t, p) {
   for (const k in p) {
     const v = p[k];
@@ -84,11 +106,16 @@ const pick = (o, ks) => Object.fromEntries(Object.entries(o || {}).filter(([k]) 
 
 // What each role may change. Admins: everything except staff/PINs (those use /api/users).
 // Employees: put orders on hold, record new sales, customer points, stock going down/up from sales, drawer counts.
-function allowed(role, id, cur, op) {
+function allowed(who, id, cur, op) {
+  const role = who.role;
   const merge = isObj(op.merge) ? { ...op.merge } : {}, inc = isObj(op.inc) ? op.inc : {};
   if (id === 'pos_g') delete merge.users;
   if (role === 'admin') return { merge, inc };
-  if (id === 'pos_g') return { merge: pick(merge, ['held']), inc: {} };
+  if (id === 'pos_g') {
+    const m = pick(merge, ['held']), rcv = empRcv(who, cur, merge.rcv);
+    if (rcv) m.rcv = rcv;
+    return { merge: m, inc: {} };
+  }
   if (id === 'pos_cust') return { merge, inc: {} };
   if (id.startsWith('pos_L_')) return { merge: pick(merge, ['dl']), inc: pick(inc, ['stock']) };
   if (id.startsWith('pos_S_')) {
@@ -237,7 +264,8 @@ const routes = {
     if (!who) return [401, { error: 'Sign in' }];
     const since = Math.max(0, parseInt(url.searchParams.get('since')) || 0);
     const r = await pool.query('SELECT id,data,seq FROM pos_docs WHERE seq>$1 ORDER BY seq', [since]);
-    return { me: { n: who.n, role: who.role }, seq: r.rows.length ? Number(r.rows[r.rows.length - 1].seq) : since, docs: r.rows.map(x => ({ id: x.id, data: publicDoc(x.id, x.data) })) };
+    const g = who.role === 'admin' ? null : await getDoc((s, a) => pool.query(s, a), 'pos_g');
+    return { me: { n: who.n, role: who.role }, seq: r.rows.length ? Number(r.rows[r.rows.length - 1].seq) : since, docs: r.rows.map(x => ({ id: x.id, data: docFor(who, x.id, x.data, g) })) };
   },
 
   // Save changes. ops: [{id, merge:{...deep patch, null deletes}, inc:{stock:{productId:+/-n}}}]
@@ -247,7 +275,7 @@ const routes = {
     const seq = await tx(async q => {
       for (const op of ops) {
         if (!op || !DOC_ID.test(op.id)) continue;
-        const cur = await getDoc(q, op.id), p = allowed(who.role, op.id, cur, op);
+        const cur = await getDoc(q, op.id), p = allowed(who, op.id, cur, op);
         if (!p) continue;
         const t = cur ? clone(cur) : {};
         dmerge(t, p.merge);

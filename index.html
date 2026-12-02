@@ -163,7 +163,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[]};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{}};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
   X.locs.forEach(l=>{const stock={},price={};X.products.forEach(p=>{const o=p.L[l.id]||{};stock[p.id]=o.stock||0;if(o.price!=null)price[p.id]=o.price});
     P['pos_L_'+l.id]={stock,price,dl:(X.dl||{})[l.id]||{},pos:X.pos.filter(o=>(o.loc||L0)===l.id)}});
@@ -171,7 +171,7 @@ function parts(X){
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price),wh=nn(d.wh);
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id]});
@@ -240,6 +240,10 @@ function syncStaff(){S.staff=users().map(u=>u.n)}
 const isAdmin=()=>!!me&&me.role==='admin';
 const canSee=v=>v==='drawer'?!!me&&!isAdmin():isAdmin()||EMP_VIEWS.includes(v);
 const okPin=p=>/^\d{4,8}$/.test(p);
+// Receiving by employees: an admin can let employees receive stock, and choose whether they see unit costs.
+const RS=()=>S.rset||{};
+const empRcv=()=>!!me&&!isAdmin()&&!!RS().emp;
+const seeCost=()=>isAdmin()||!!RS().cost;
 const admins=()=>users().filter(u=>u.role==='admin'&&u.h);
 async function hashPin(pin,salt){const t=salt+':'+pin;
   try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
@@ -420,6 +424,7 @@ function render(){
   if(!me||srvState==='checking'){$('#nav').innerHTML='';$('#app').innerHTML='';return}
   if(!canSee(view))view='sell';
   $('#nav').innerHTML=Object.keys(IC).filter(canSee).map(v=>`<button class="${view===v?'on':''}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}</button>`).join('')
+    +(empRcv()?`<button onclick="rcvOpen()" title="Receive a delivery of stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive</button>`:'')
     +`<button onclick="lockNow()" title="Signed in as ${esc(me.n)} (${ROLES[me.role]}). Tap to lock."><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Lock</button>`;
   $('#app').innerHTML=(view==='dashboard'?'':locBar())+(view==='dashboard'?dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():view==='drawer'?drawerV():repV());
   const s=$('#search');if(s&&document.activeElement===document.body&&q){s.focus();s.setSelectionRange(q.length,q.length)}
@@ -626,7 +631,7 @@ const pStatsBox=id=>`<div id="pstats" style="grid-column:1/-1">${pStats(S.produc
 // Receive stock: pick a store, scan or search items, enter quantity and cost. Prices can be set by hand
 // or raised automatically when the cost goes up.
 let RC=null,RCR={m:'same',pct:10,r99:1,all:1};try{Object.assign(RCR,JSON.parse(localStorage.getItem('till-rcr'))||{})}catch(e){}
-function rcvOpen(){RC={loc:CUR,rows:[]};rcvDraw();setTimeout(()=>{const e=$('#rcq');if(e)e.focus()},50)}
+function rcvOpen(){if(!isAdmin()&&!empRcv()){toast('Admin access needed');return}RC={loc:CUR,rows:[]};rcvDraw();setTimeout(()=>{const e=$('#rcq');if(e)e.focus()},50)}
 const r99=v=>v<=0?0:Math.max(.99,Math.ceil(v)-.01);
 function rcAuto(r){const p=S.products.find(x=>x.id===r.id);if(r.manual)return;const old=r.oldPrice;
   if(RCR.m==='none'||!(r.cost>r.oldCost)){r.price=old;return}
@@ -644,16 +649,17 @@ function rcSet(i,k,v){const r=RC.rows[i];if(!r)return;
   if(k==='cost'){r.cost=Math.max(0,Math.round((parseFloat(v)||0)*100)/100);rcAuto(r)}
   if(k==='price'){r.price=Math.max(0,parseFloat(v)||0);r.manual=1}
   rcvDraw()}
+function rsSet(k,v){S.rset={...RS(),[k]:v?1:0};save();rcvDraw()}
 function rcRule(k,v){RCR[k]=v;try{localStorage.setItem('till-rcr',JSON.stringify(RCR))}catch(e){}RC.rows.forEach(rcAuto);rcvDraw()}
 function rcvDraw(){const nm=id=>(S.products.find(p=>p.id===id)||{name:'?'}).name,ae=document.activeElement,fid=ae&&ae.id,fs=ae&&ae.selectionStart;
-  const units=RC.rows.reduce((a,r)=>a+r.qty,0),val=RC.rows.reduce((a,r)=>a+r.qty*r.cost,0),chg=RC.rows.filter(r=>Math.abs(r.price-r.oldPrice)>.004).length;
+  const A=isAdmin(),SC=seeCost(),units=RC.rows.reduce((a,r)=>a+r.qty,0),val=RC.rows.reduce((a,r)=>a+r.qty*r.cost,0),chg=RC.rows.filter(r=>Math.abs(r.price-r.oldPrice)>.004).length;
   $('#layer').innerHTML=`<div class="ipage" role="dialog" aria-label="Receive stock"><div class="in">
   <div class="hd"><button onclick="closeM()" aria-label="Back to items">← Items</button><h2>Receive stock</h2></div>
   <div class="panel" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px">
    <div class="two"><div><label class="f" for="rcl">Store receiving the stock</label><select id="rcl" onchange="RC.loc=this.value;RC.rows.forEach(r=>{const p=S.products.find(x=>x.id===r.id),o=p.L[RC.loc]||{};r.oldPrice=o.price??p.base;rcAuto(r)});rcvDraw()">${S.locs.map(l=>`<option value="${l.id}" ${l.id===RC.loc?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div>
    <div><label class="f" for="rcq">Scan a barcode or type an item name, then press Enter</label><input id="rcq" list="rcdl" placeholder="Scan or search" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();rcFind(this.value)}"><datalist id="rcdl">${S.products.map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist></div></div>
    ${RC.pick?`<div style="display:flex;gap:6px;flex-wrap:wrap"><span class="mute">Which one?</span>${RC.pick.map(p=>`<button onclick="RC.pick=null;rcAdd(S.products.find(x=>x.id===${p.id}))">${esc(p.name)}</button>`).join('')}</div>`:''}
-   <div><label class="f" for="rcm">When the cost goes up</label><div class="two"><select id="rcm" onchange="rcRule('m',this.value)">
+   ${A?`<div><label class="f" for="rcm">When the cost goes up</label><div class="two"><select id="rcm" onchange="rcRule('m',this.value)">
      <option value="same" ${RCR.m==='same'?'selected':''}>Raise the price by the same % as the cost</option>
      <option value="pct" ${RCR.m==='pct'?'selected':''}>Raise the price by a % I choose</option>
      <option value="none" ${RCR.m==='none'?'selected':''}>Don't change prices, I'll set them myself</option></select>
@@ -661,19 +667,22 @@ function rcvDraw(){const nm=id=>(S.products.find(p=>p.id===id)||{name:'?'}).name
      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px"><label class="chk"><input type="checkbox" style="width:auto" ${RCR.r99?'checked':''} onchange="rcRule('r99',this.checked?1:0)"> Round new prices to .99</label>
      <label class="chk"><input type="checkbox" style="width:auto" ${RCR.all?'checked':''} onchange="rcRule('all',this.checked?1:0)"> Use new prices at every store</label></div>
      <span class="mute" style="font-size:13px">You can always type a different price in the New price box.</span></div>
+   <div><label class="f">Employees</label><div style="display:flex;gap:16px;flex-wrap:wrap"><label class="chk"><input type="checkbox" style="width:auto" ${RS().emp?'checked':''} onchange="rsSet('emp',this.checked)"> Employees can receive stock</label>
+     <label class="chk"><input type="checkbox" style="width:auto" ${RS().cost?'':'checked'} ${RS().emp?'':'disabled'} onchange="rsSet('cost',!this.checked)"> Hide unit costs from employees</label></div>
+     <span class="mute" style="font-size:13px">Employees get a Receive button. They enter quantities only and cannot change costs or prices.${RS().cost?'':' Costs are also left out of the data sent to their device.'}</span></div>`:`<span class="mute" style="font-size:13px">Enter how many of each item arrived. An admin looks after costs and prices.</span>`}
   </div>
-  <div class="panel scroll"><table><thead><tr><th>Item</th><th class="num">Has now</th><th class="num">Received</th><th class="num">Unit cost</th><th class="num">Price now</th><th class="num">New price</th><th></th></tr></thead><tbody>
+  <div class="panel scroll"><table><thead><tr><th>Item</th><th class="num">Has now</th><th class="num">Received</th>${SC?'<th class="num">Unit cost</th>':''}<th class="num">Price now</th>${A?'<th class="num">New price</th>':''}<th></th></tr></thead><tbody>
   ${RC.rows.map((r,i)=>{const p=S.products.find(x=>x.id===r.id),st=(p.L[RC.loc]||{}).stock||0,up=r.cost>r.oldCost+.004;return`<tr><td>${esc(nm(r.id))}</td><td class="num">${p.nt?'–':st}</td>
    <td class="num"><input id="rq${i}" type="number" min="0" value="${r.qty}" style="width:72px" aria-label="Quantity received" onchange="rcSet(${i},'qty',this.value)"></td>
-   <td class="num"><input id="rk${i}" type="number" min="0" step="0.01" value="${r.cost}" style="width:90px" aria-label="Unit cost" onchange="rcSet(${i},'cost',this.value)">${up?`<div class="low" style="font-size:12px">was ${money(r.oldCost)} · +${r.oldCost?Math.round((r.cost/r.oldCost-1)*100):100}%</div>`:''}</td>
+   ${!SC?'':!A?`<td class="num">${money(r.cost)}</td>`:`<td class="num"><input id="rk${i}" type="number" min="0" step="0.01" value="${r.cost}" style="width:90px" aria-label="Unit cost" onchange="rcSet(${i},'cost',this.value)">${up?`<div class="low" style="font-size:12px">was ${money(r.oldCost)} · +${r.oldCost?Math.round((r.cost/r.oldCost-1)*100):100}%</div>`:''}</td>`}
    <td class="num">${money(r.oldPrice)}</td>
-   <td class="num"><input id="rp${i}" type="number" min="0" step="0.01" value="${r.price.toFixed(2)}" style="width:90px" aria-label="New price" onchange="rcSet(${i},'price',this.value)">${Math.abs(r.price-r.oldPrice)>.004?`<div class="up" style="font-size:12px">${r.manual?'set by you':'auto'}</div>`:''}</td>
-   <td><button aria-label="Remove ${esc(nm(r.id))}" onclick="RC.rows.splice(${i},1);rcvDraw()">✕</button></td></tr>`}).join('')||'<tr><td colspan="7" class="empty">Scan or search for the first item. Scanning the same item again adds 1 more.</td></tr>'}
+   ${A?`<td class="num"><input id="rp${i}" type="number" min="0" step="0.01" value="${r.price.toFixed(2)}" style="width:90px" aria-label="New price" onchange="rcSet(${i},'price',this.value)">${Math.abs(r.price-r.oldPrice)>.004?`<div class="up" style="font-size:12px">${r.manual?'set by you':'auto'}</div>`:''}</td>`:''}
+   <td><button aria-label="Remove ${esc(nm(r.id))}" onclick="RC.rows.splice(${i},1);rcvDraw()">✕</button></td></tr>`}).join('')||`<tr><td colspan="${4+(SC?1:0)+(A?1:0)}" class="empty">Scan or search for the first item. Scanning the same item again adds 1 more.</td></tr>`}
   </tbody></table></div>
-  <div class="ifoot"><button class="pri big" ${units?'':'disabled'} onclick="rcSave()">Add ${units} unit${units===1?'':'s'} to ${esc(locName(RC.loc))}${val?' · '+money(val):''}${chg?' · '+chg+' price change'+(chg>1?'s':''):''}</button><button onclick="closeM()">Cancel</button></div>
+  <div class="ifoot"><button class="pri big" ${units?'':'disabled'} onclick="rcSave()">Add ${units} unit${units===1?'':'s'} to ${esc(locName(RC.loc))}${val&&SC?' · '+money(val):''}${chg&&A?' · '+chg+' price change'+(chg>1?'s':''):''}</button><button onclick="closeM()">Cancel</button></div>
   </div></div>`;
   if(fid){const e=document.getElementById(fid);if(e){e.focus();try{e.setSelectionRange(fs,fs)}catch(x){}}}}
-function rcSave(){const lines=[];RC.rows.filter(r=>r.qty>0||Math.abs(r.price-r.oldPrice)>.004).forEach(r=>{const p=S.products.find(x=>x.id===r.id);if(!p)return;
+function rcSave(){if(!isAdmin()){if(!empRcv()){toast('Admin access needed');return}return rcSaveEmp()}const lines=[];RC.rows.filter(r=>r.qty>0||Math.abs(r.price-r.oldPrice)>.004).forEach(r=>{const p=S.products.find(x=>x.id===r.id);if(!p)return;
   const o=p.L[RC.loc]=p.L[RC.loc]||{stock:0};if(!p.nt)o.stock=(o.stock||0)+r.qty;
   if(r.cost>0)p.cost=r.cost;
   if(Math.abs(r.price-r.oldPrice)>.004){if(RCR.all){p.base=r.price;S.locs.forEach(l=>{if(p.L[l.id])delete p.L[l.id].price})}else{if(Math.abs(r.price-p.base)<.004)delete o.price;else o.price=r.price}}
@@ -681,6 +690,12 @@ function rcSave(){const lines=[];RC.rows.filter(r=>r.qty>0||Math.abs(r.price-r.o
   if(!lines.length){toast('Nothing to receive');return}
   S.rcv=S.rcv||[];S.rcv.push({at:Date.now(),loc:RC.loc,by:cashier||'',lines});if(S.rcv.length>300)S.rcv=S.rcv.slice(-300);
   cart.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p)l.price=p.price});
+  const u=lines.reduce((a,l)=>a+l.qty,0),where=locName(RC.loc);RC=null;save();closeM();render();toast('Added '+u+' unit'+(u===1?'':'s')+' to '+where)}
+// Employees only add stock: no cost or price changes, and no costs in the log.
+function rcSaveEmp(){const lines=[];RC.rows.filter(r=>r.qty>0).forEach(r=>{const p=S.products.find(x=>x.id===r.id);if(!p)return;
+  const o=p.L[RC.loc]=p.L[RC.loc]||{stock:0};if(!p.nt)o.stock=(o.stock||0)+r.qty;lines.push({id:r.id,qty:r.qty})});
+  if(!lines.length){toast('Nothing to receive');return}
+  S.rcv=S.rcv||[];S.rcv.push({at:Date.now(),loc:RC.loc,by:cashier||'',emp:1,lines});if(S.rcv.length>300)S.rcv=S.rcv.slice(-300);
   const u=lines.reduce((a,l)=>a+l.qty,0),where=locName(RC.loc);RC=null;save();closeM();render();toast('Added '+u+' unit'+(u===1?'':'s')+' to '+where)}
 function bulkModal(){const ps=selP();if(!ps.length){toast('Select at least one item');return}
 const dl=(id,a)=>`<datalist id="${id}">${a.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`,used=allTags().filter(t=>ps.some(p=>(p.tags||[]).includes(t)));
@@ -1206,7 +1221,7 @@ document.addEventListener('keydown',e=>{
   if(e.key.length===1)scB+=e.key});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rcvOpen','rcSave'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 syncStaff();checkMe();poke();
 render();
