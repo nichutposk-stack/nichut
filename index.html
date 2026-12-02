@@ -537,14 +537,50 @@ return`<div class="top"><h2>Inventory</h2></div>
 <input type="number" min="0" step="0.01" placeholder="Min $" aria-label="Minimum price" value="${esc(F.min)}" onchange="fset('min',this.value)">
 <input type="number" min="0" step="0.01" placeholder="Max $" aria-label="Maximum price" value="${esc(F.max)}" onchange="fset('max',this.value)"></div>
 <div class="row" style="flex-wrap:wrap;align-items:center;gap:8px"><div class="pfs"><span class="mute">Saved filters:</span>${PF().map((f,i)=>`<span class="pf"><button class="${act&&sameF(f.f)?'on':''}" onclick="pfApply(${i})">${esc(f.n)}</button><button class="x" aria-label="Delete saved filter ${esc(f.n)}" onclick="pfDel(${i})">✕</button></span>`).join('')||'<span class="mute">none yet. Set a filter, then tap Save filter.</span>'}</div>
-<span style="display:flex;gap:6px;flex-wrap:wrap">${act?`<button onclick="fclear()">Clear filters</button><button onclick="pfSave()">Save filter</button>${L.length&&!n?`<button class="pri" onclick="selAll(true);bulkModal()">Bulk edit these ${L.length}</button>`:''}`:''}</span></div></div>
-${n?`<div class="bulkbar"><b>${n} item${n>1?'s':''} selected</b><button class="pri" onclick="bulkModal()">Bulk edit</button><button onclick="psel.clear();render()">Deselect all</button></div>`:''}
+<span style="display:flex;gap:6px;flex-wrap:wrap">${act?`<button onclick="fclear()">Clear filters</button><button onclick="pfSave()">Save filter</button>${L.length&&!n?`<button class="pri" onclick="selAll(true);bulkModal()">Bulk edit these ${L.length}</button><button onclick="labelModal(fList().map(p=>p.id))">Print labels for these ${L.length}</button>`:''}`:''}</span></div></div>
+${n?`<div class="bulkbar"><b>${n} item${n>1?'s':''} selected</b><button class="pri" onclick="bulkModal()">Bulk edit</button><button onclick="labelModal(selP().map(p=>p.id))">Print labels</button><button onclick="psel.clear();render()">Deselect all</button></div>`:''}
 <div class="panel scroll"><div class="row" style="margin-bottom:8px"><b>${act?L.length+' of '+S.products.length+' items':'Items and stock'}</b><span><button onclick="prodModal()">Add item</button> <button onclick="xferModal()">Transfer stock</button> <button onclick="taxModal()">Tax rate</button> <button onclick="onlineModal()">Online selling</button></span></div>
 <table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" aria-label="Select all shown items" ${allSel?'checked':''} ${L.length?'':'disabled'} onchange="selAll(this.checked)"></th><th>Item</th><th>Category</th><th>Tags</th><th class="num">Price</th><th class="num">Stock here</th><th>All locations</th><th></th></tr></thead><tbody>
 ${L.map(p=>`<tr><td><input type="checkbox" style="width:auto" aria-label="Select ${esc(p.name)}" ${psel.has(p.id)?'checked':''} onchange="pick(${p.id},this.checked)"></td><td>${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}" alt="" loading="lazy" style="width:30px;height:30px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">`:''}${esc(p.name)}${p.sup?`<div class="mute" style="font-size:12px">${esc(p.sup)}</div>`:''}${p.nd?'<div class="mute" style="font-size:12px">No discount</div>':''}${p.na?'':'<div class="mute" style="font-size:12px">Age restricted</div>'}${p.web&&(p.ch||[]).length?`<div style="font-size:12px;color:var(--acc)">Online: ${p.ch.map(chName).join(', ')}</div>`:''}</td><td class="mute">${esc(p.cat)}</td>
 <td>${(p.tags||[]).map(t=>`<span class="tag" role="button" tabindex="0" title="Show items tagged ${esc(t)}" onclick="fset('tag',INVT[${tg.indexOf(t)}])">${esc(t)}</span>`).join('')}</td><td class="num">${money(p.price)}</td>
 ${p.nt?'<td class="num mute">Not tracked</td>':`<td class="num ${p.stock<=5?'low':''}">${p.stock}${p.stock<=5?' · low':''}</td>`}<td class="mute">${S.locs.map(l=>{const o=p.L[l.id]||{};return esc(l.name)+': '+money(o.price??p.base)+(p.nt?'':' ('+(o.stock||0)+' in stock)')}).join(' · ')}</td><td class="num"><button onclick="prodModal(${p.id})">Edit</button></td></tr>`).join('')||`<tr><td colspan="8" class="empty">No items match these filters.</td></tr>`}</tbody></table></div>${(window.INVC=cats,window.INVT=tg,window.INVS=sups,'')}`;
 }
+// Shelf labels and price tags. Prints through the browser, so any Zebra or DYMO printer with its normal driver works.
+const C128='212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
+function c128svg(t){t=String(t);let v;
+  if(/^(\d\d)+$/.test(t)&&t.length>=4){v=[105];for(let i=0;i<t.length;i+=2)v.push(+t.slice(i,i+2))}
+  else{if(!/^[\x20-\x7e]+$/.test(t))return'';v=[104];for(const ch of t)v.push(ch.charCodeAt(0)-32)}
+  v.push(v.reduce((a,x,i)=>a+(i?x*i:x),0)%107);v.push(106);
+  let x=10,r='';v.forEach(c=>{const w=C128[c];for(let i=0;i<w.length;i++){if(i%2===0)r+=`<rect x="${x}" width="${w[i]}" height="1"/>`;x+=+w[i]}});
+  return`<svg class="bc" viewBox="0 0 ${x+10} 1" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${r}</svg>`}
+const LSIZES=[['z1',"Zebra 2.25 × 1.25 in",57,32],['z2',"Zebra 2 × 1 in",51,25],['z3',"Zebra 4 × 2 in (shelf)",102,51],['z4',"Zebra 4 × 6 in",102,152],
+  ['d1',"DYMO 30334 · 2.25 × 1.25 in",57,32],['d2',"DYMO 30336 · 2.125 × 1 in",54,25],['d3',"DYMO 30252 · 3.5 × 1.125 in",89,28],['d4',"DYMO 11354 · 57 × 32 mm",57,32]];
+let LBL={s:'z1',bc:1,st:0,cp:1};try{Object.assign(LBL,JSON.parse(localStorage.getItem('till-lbl'))||{})}catch(e){}
+const lPrice=p=>{const o=(p.L||{})[CUR]||{};return o.price??p.base};
+function labelModal(ids){ids=(ids||[]).filter(id=>S.products.some(p=>p.id===id));if(!ids.length){toast('Select at least one item');return}window.LIDS=ids;
+  const noBc=ids.filter(id=>!(S.products.find(p=>p.id===id).bc||[]).length).length;
+  modal(`<div style="display:flex;flex-direction:column;gap:10px"><b>Print ${ids.length>1?ids.length+' labels':'label'}</b>
+  <label for="lsz">Printer and label size</label><select id="lsz" onchange="lPrev()">${LSIZES.map(s=>`<option value="${s[0]}" ${LBL.s===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select>
+  <label class="chk"><input id="lbc" type="checkbox" ${LBL.bc?'checked':''} onchange="lPrev()"> Show barcode</label>
+  <label class="chk"><input id="lst" type="checkbox" ${LBL.st?'checked':''} onchange="lPrev()"> Show store name</label>
+  <label for="lcp">Copies of each</label><input id="lcp" type="number" min="1" max="100" value="${LBL.cp}">
+  <span class="mute" style="font-size:13px">Prices are for ${esc(locName())}.${noBc?` ${noBc} item${noBc>1?'s have':' has'} no barcode, so ${noBc>1?'they print':'it prints'} without one.`:''} In the print window pick your Zebra or DYMO printer, set the paper to the same label size and margins to None.</span>
+  <div id="lprev" style="display:flex;justify-content:center;padding:10px;background:var(--line);border-radius:10px"></div>
+  <button class="pri big" onclick="labelPrint()">Print</button><button onclick="closeM()">Cancel</button></div>`);lPrev()}
+function lOpts(){LBL={s:$('#lsz').value,bc:$('#lbc').checked?1:0,st:$('#lst').checked?1:0,cp:Math.min(100,Math.max(1,parseInt($('#lcp').value)||1))};try{localStorage.setItem('till-lbl',JSON.stringify(LBL))}catch(e){}return LBL}
+function lCss(w,h){const f=Math.min(w/57,h/32);
+  return`.lb{width:${w}mm;height:${h}mm;box-sizing:border-box;padding:${1.5*f}mm ${2*f}mm;display:flex;flex-direction:column;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;page-break-after:always;break-after:page}
+.lb .n{font-weight:700;font-size:${9*f}pt;line-height:1.15;max-height:2.3em;overflow:hidden}.lb .s{font-size:${6*f}pt}
+.lb .p{font-weight:800;font-size:${20*f}pt;line-height:1;margin:auto 0}.lb .bc{display:block;width:100%;height:${7*f}mm}.lb .d{font-size:${6*f}pt;text-align:center;letter-spacing:.5px}`}
+function lHtml(p,o){const b=o.bc&&(p.bc||[])[0],svg=b?c128svg(b):'';
+  return`<div class="lb"><div class="n">${esc(p.name)}</div>${o.st?`<div class="s">${esc(locName())}</div>`:''}<div class="p">${money(lPrice(p))}</div>${svg?svg+`<div class="d">${esc(b)}</div>`:''}</div>`}
+function lPrev(){const o=lOpts(),s=LSIZES.find(x=>x[0]===o.s)||LSIZES[0],p=S.products.find(x=>x.id===window.LIDS[0]);
+  $('#lprev').innerHTML=`<style>${lCss(s[2],s[3]).replace(/\.lb/g,'#lprev .lb')}#lprev .lb{box-shadow:0 1px 4px rgba(0,0,0,.3);page-break-after:auto}</style>${lHtml(p,o)}`}
+function labelPrint(){const o=lOpts(),s=LSIZES.find(x=>x[0]===o.s)||LSIZES[0],ps=window.LIDS.map(id=>S.products.find(p=>p.id===id)).filter(Boolean);
+  const body=ps.map(p=>lHtml(p,o).repeat(o.cp)).join('');
+  const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
+  const d=f.contentDocument;d.open();d.write(`<!doctype html><html><head><title>Labels</title><style>@page{size:${s[2]}mm ${s[3]}mm;margin:0}html,body{margin:0;padding:0}${lCss(s[2],s[3])}.lb:last-child{page-break-after:auto;break-after:auto}</style></head><body>${body}</body></html>`);d.close();
+  setTimeout(()=>{f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),60000)},250);closeM()}
 function bulkModal(){const ps=selP();if(!ps.length){toast('Select at least one item');return}
 const dl=(id,a)=>`<datalist id="${id}">${a.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`,used=allTags().filter(t=>ps.some(p=>(p.tags||[]).includes(t)));
 modal(`<div class="bm" style="display:flex;flex-direction:column;gap:10px"><b>Bulk edit ${ps.length} item${ps.length>1?'s':''}</b><span class="mute">Leave a field empty to keep it as it is.</span>
@@ -555,18 +591,20 @@ ${dl('btl',allTags())}${dl('btu',used)}
 <label>Category and supplier</label><div class="two"><input id="bcat" list="bcl" placeholder="New category" aria-label="New category"><input id="bsup" list="bsl" placeholder="New supplier" aria-label="New supplier"></div>
 ${dl('bcl',[...new Set(S.products.map(p=>p.cat))])}${dl('bsl',[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])])}
 <label>Stock at ${esc(locName())}</label><div class="two"><select id="bsm" aria-label="Stock change"><option value="">Keep stock</option><option value="set">Set to</option><option value="add">Add or remove</option></select><input id="bsv" type="number" step="1" placeholder="e.g. 10 or -5" aria-label="Stock value"></div>
+<label for="bdc">Discount</label><select id="bdc"><option value="">Keep as it is</option><option value="y">Can be discounted</option><option value="n">Always full price</option></select>
 <label for="bar">Age restricted</label><select id="bar"><option value="">Keep as it is</option><option value="y">Yes, ID check at checkout</option><option value="n">No, anyone can buy</option></select>
 <div class="mute" style="font-size:13px">${ps.slice(0,6).map(p=>esc(p.name)).join(', ')}${ps.length>6?' and '+(ps.length-6)+' more':''}</div>
 <button class="pri big" onclick="bulkApply()">Apply to ${ps.length} item${ps.length>1?'s':''}</button><button onclick="closeM()">Cancel</button></div>`)}
 function bulkApply(){
-const ps=selP(),ad=splitTags($('#bta').value),rm=splitTags($('#btr').value).map(x=>x.toLowerCase()),pm=$('#bpm').value,pv=parseFloat($('#bpv').value),c=$('#bcat').value.trim(),su=$('#bsup').value.trim(),sm=$('#bsm').value,sv=parseInt($('#bsv').value),ar=$('#bar').value;
+const ps=selP(),ad=splitTags($('#bta').value),rm=splitTags($('#btr').value).map(x=>x.toLowerCase()),pm=$('#bpm').value,pv=parseFloat($('#bpv').value),c=$('#bcat').value.trim(),su=$('#bsup').value.trim(),sm=$('#bsm').value,sv=parseInt($('#bsv').value),ar=$('#bar').value,dc=$('#bdc').value;
 if(pm&&isNaN(pv)){toast('Enter the price amount');return}if(sm&&isNaN(sv)){toast('Enter the stock amount');return}
-if(!ad.length&&!rm.length&&!pm&&!c&&!su&&!sm&&!ar){toast('Nothing to change');return}
+if(!ad.length&&!rm.length&&!pm&&!c&&!su&&!sm&&!ar&&!dc){toast('Nothing to change');return}
 const np=x=>Math.max(0,Math.round((pm==='set'?pv:pm==='pct'?x*(1+pv/100):x+pv)*100)/100);
 ps.forEach(p=>{
 if(ad.length||rm.length){const t=(p.tags||[]).filter(x=>!rm.includes(x.toLowerCase()));ad.forEach(a=>{if(!t.some(x=>x.toLowerCase()===a.toLowerCase()))t.push(a)});p.tags=t}
 if(pm){S.locs.forEach(l=>{const o=p.L[l.id];if(o&&o.price!=null)o.price=np(o.price)});p.base=np(p.base);S.locs.forEach(l=>{const o=p.L[l.id];if(o&&o.price===p.base)delete o.price})}
 if(c)p.cat=c;
+if(dc==='y')delete p.nd;else if(dc==='n')p.nd=1;
 if(ar==='y')delete p.na;else if(ar==='n')p.na=1;
 if(su){p.sup=su;if(!S.sup[su])S.sup[su]={}}
 if(sm){const o=p.L[CUR]=p.L[CUR]||{stock:0};o.stock=Math.max(0,sm==='set'?sv:(o.stock||0)+sv)}});
@@ -580,7 +618,7 @@ function prodModal(id){
   const row=(l,i)=>{const o=(p.L||{})[l.id]||{},pr=id?(o.price??p.base):'';return`<tr><td>${esc(l.name)}</td><td><input class='lp' type='number' step='0.01' min='0' style='width:110px' placeholder='Price' aria-label='Price at ${esc(l.name)}' value='${pr}'></td><td><input class='ls' type='number' min='0' style='width:100px' placeholder='0' aria-label='Stock at ${esc(l.name)}' value='${id?(o.stock||0):''}'></td></tr>`};
   const cats=[...new Set(S.products.map(x=>x.cat))].sort(),ch=p.ch||[];
   $('#layer').innerHTML=`<div class="ipage" role="dialog" aria-label="${id?'Edit item':'New item'}"><div class="in">
-  <div class="hd"><button onclick="closeM()" aria-label="Back to items">← Items</button><h2>${id?esc(p.name):'New item'}</h2></div>
+  <div class="hd"><button onclick="closeM()" aria-label="Back to items">← Items</button><h2>${id?esc(p.name):'New item'}</h2>${id?`<button onclick="labelModal([${id}])">Print label</button>`:''}</div>
   <div class="igrid">
   <div class="panel"><h3>Details</h3>
     <label class="f" for="pn">Name</label><input id="pn" value="${esc(p.name)}">
