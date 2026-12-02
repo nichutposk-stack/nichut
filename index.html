@@ -163,7 +163,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',img:p.img||null})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[]};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',img:p.img||null})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[]};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
   X.locs.forEach(l=>{const stock={},price={};X.products.forEach(p=>{const o=p.L[l.id]||{};stock[p.id]=o.stock||0;if(o.price!=null)price[p.id]=o.price});
     P['pos_L_'+l.id]={stock,price,dl:(X.dl||{})[l.id]||{},pos:X.pos.filter(o=>(o.loc||L0)===l.id)}});
@@ -463,6 +463,7 @@ function modal(h){$('#layer').innerHTML=`<div class="modal" onclick="if(event.ta
 function closeM(){$('#layer').innerHTML=''}
 
 let method='cash';
+const needId=()=>cart.some(l=>{const p=S.products.find(x=>x.id===l.id);return !p||!p.na});
 function payModal(){
   const t=calc().total;
   modal(`<b>Take payment</b><div class="tot">${money(t)}</div>
@@ -470,15 +471,15 @@ function payModal(){
   ${method==='cash'?`<input id="tend" type="number" min="0" step="0.01" placeholder="Cash received" oninput="chgDue(${t})">
     <div class="quick"><button onclick="tend(${t})">Exact</button>${[5,10,20,50,100].filter(n=>n>=t).slice(0,3).map(n=>`<button onclick="tend(${n})">$${n}</button>`).join('')}</div>
     <div class="row"><span class="mute">Change due</span><b id="due">${money(0)}</b></div>`:'<div class="empty">Run the card on your reader, then confirm.</div>'}
-  <label class="row" style="justify-content:flex-start;gap:10px"><input id="age" type="checkbox" style="width:auto" onchange="chk()">I checked photo ID: customer is 21 or older</label>
+  ${needId()?`<label class="row" style="justify-content:flex-start;gap:10px"><input id="age" type="checkbox" style="width:auto" onchange="chk()">I checked photo ID: customer is 21 or older</label>`:''}
   <button id="fin" class="pri big" onclick="finish()" disabled>Complete sale</button><button onclick="closeM()">Cancel</button>`);
-  if(method==='cash')$('#tend').focus();
+  chk();if(method==='cash')$('#tend').focus();
 }
 function tend(n){$('#tend').value=n;chgDue(calc().total)}
 function chgDue(t){const v=+$('#tend').value||0;$('#due').textContent=money(Math.max(0,v-t));chk()}
 function finish(){
   const c=calc();const tendered=method==='cash'?+$('#tend').value:c.total;
-  const sale={no:++S.receiptNo,at:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines:cart.map(l=>({...l})),...c,method,tendered,change:Math.max(0,tendered-c.total),cashier,cust,redeemed:!!disc.r,idChecked:true,loc:CUR};
+  const sale={no:++S.receiptNo,at:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines:cart.map(l=>({...l})),...c,method,tendered,change:Math.max(0,tendered-c.total),cashier,cust,redeemed:!!disc.r,idChecked:!!$('#age'),loc:CUR};
   cart.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p&&!p.nt)p.stock-=l.qty});
   if(cust){const cu=S.cust[cust]=S.cust[cust]||{pts:0,spent:0,visits:0};if(disc.r)cu.pts-=100;cu.pts+=Math.floor(c.total);cu.spent+=c.total;cu.visits++}
   S.sales.push(sale);save();cart=[];disc={type:'%',val:0};cust='';
@@ -540,7 +541,7 @@ return`<div class="top"><h2>Inventory</h2></div>
 ${n?`<div class="bulkbar"><b>${n} item${n>1?'s':''} selected</b><button class="pri" onclick="bulkModal()">Bulk edit</button><button onclick="psel.clear();render()">Deselect all</button></div>`:''}
 <div class="panel scroll"><div class="row" style="margin-bottom:8px"><b>${act?L.length+' of '+S.products.length+' items':'Items and stock'}</b><span><button onclick="prodModal()">Add item</button> <button onclick="xferModal()">Transfer stock</button> <button onclick="taxModal()">Tax rate</button> <button onclick="onlineModal()">Online selling</button></span></div>
 <table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" aria-label="Select all shown items" ${allSel?'checked':''} ${L.length?'':'disabled'} onchange="selAll(this.checked)"></th><th>Item</th><th>Category</th><th>Tags</th><th class="num">Price</th><th class="num">Stock here</th><th>All locations</th><th></th></tr></thead><tbody>
-${L.map(p=>`<tr><td><input type="checkbox" style="width:auto" aria-label="Select ${esc(p.name)}" ${psel.has(p.id)?'checked':''} onchange="pick(${p.id},this.checked)"></td><td>${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}" alt="" loading="lazy" style="width:30px;height:30px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">`:''}${esc(p.name)}${p.sup?`<div class="mute" style="font-size:12px">${esc(p.sup)}</div>`:''}${p.nd?'<div class="mute" style="font-size:12px">No discount</div>':''}${p.web&&(p.ch||[]).length?`<div style="font-size:12px;color:var(--acc)">Online: ${p.ch.map(chName).join(', ')}</div>`:''}</td><td class="mute">${esc(p.cat)}</td>
+${L.map(p=>`<tr><td><input type="checkbox" style="width:auto" aria-label="Select ${esc(p.name)}" ${psel.has(p.id)?'checked':''} onchange="pick(${p.id},this.checked)"></td><td>${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}" alt="" loading="lazy" style="width:30px;height:30px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">`:''}${esc(p.name)}${p.sup?`<div class="mute" style="font-size:12px">${esc(p.sup)}</div>`:''}${p.nd?'<div class="mute" style="font-size:12px">No discount</div>':''}${p.na?'':'<div class="mute" style="font-size:12px">Age restricted</div>'}${p.web&&(p.ch||[]).length?`<div style="font-size:12px;color:var(--acc)">Online: ${p.ch.map(chName).join(', ')}</div>`:''}</td><td class="mute">${esc(p.cat)}</td>
 <td>${(p.tags||[]).map(t=>`<span class="tag" role="button" tabindex="0" title="Show items tagged ${esc(t)}" onclick="fset('tag',INVT[${tg.indexOf(t)}])">${esc(t)}</span>`).join('')}</td><td class="num">${money(p.price)}</td>
 ${p.nt?'<td class="num mute">Not tracked</td>':`<td class="num ${p.stock<=5?'low':''}">${p.stock}${p.stock<=5?' · low':''}</td>`}<td class="mute">${S.locs.map(l=>{const o=p.L[l.id]||{};return esc(l.name)+': '+money(o.price??p.base)+(p.nt?'':' ('+(o.stock||0)+' in stock)')}).join(' · ')}</td><td class="num"><button onclick="prodModal(${p.id})">Edit</button></td></tr>`).join('')||`<tr><td colspan="8" class="empty">No items match these filters.</td></tr>`}</tbody></table></div>${(window.INVC=cats,window.INVT=tg,window.INVS=sups,'')}`;
 }
@@ -554,17 +555,19 @@ ${dl('btl',allTags())}${dl('btu',used)}
 <label>Category and supplier</label><div class="two"><input id="bcat" list="bcl" placeholder="New category" aria-label="New category"><input id="bsup" list="bsl" placeholder="New supplier" aria-label="New supplier"></div>
 ${dl('bcl',[...new Set(S.products.map(p=>p.cat))])}${dl('bsl',[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])])}
 <label>Stock at ${esc(locName())}</label><div class="two"><select id="bsm" aria-label="Stock change"><option value="">Keep stock</option><option value="set">Set to</option><option value="add">Add or remove</option></select><input id="bsv" type="number" step="1" placeholder="e.g. 10 or -5" aria-label="Stock value"></div>
+<label for="bar">Age restricted</label><select id="bar"><option value="">Keep as it is</option><option value="y">Yes, ID check at checkout</option><option value="n">No, anyone can buy</option></select>
 <div class="mute" style="font-size:13px">${ps.slice(0,6).map(p=>esc(p.name)).join(', ')}${ps.length>6?' and '+(ps.length-6)+' more':''}</div>
 <button class="pri big" onclick="bulkApply()">Apply to ${ps.length} item${ps.length>1?'s':''}</button><button onclick="closeM()">Cancel</button></div>`)}
 function bulkApply(){
-const ps=selP(),ad=splitTags($('#bta').value),rm=splitTags($('#btr').value).map(x=>x.toLowerCase()),pm=$('#bpm').value,pv=parseFloat($('#bpv').value),c=$('#bcat').value.trim(),su=$('#bsup').value.trim(),sm=$('#bsm').value,sv=parseInt($('#bsv').value);
+const ps=selP(),ad=splitTags($('#bta').value),rm=splitTags($('#btr').value).map(x=>x.toLowerCase()),pm=$('#bpm').value,pv=parseFloat($('#bpv').value),c=$('#bcat').value.trim(),su=$('#bsup').value.trim(),sm=$('#bsm').value,sv=parseInt($('#bsv').value),ar=$('#bar').value;
 if(pm&&isNaN(pv)){toast('Enter the price amount');return}if(sm&&isNaN(sv)){toast('Enter the stock amount');return}
-if(!ad.length&&!rm.length&&!pm&&!c&&!su&&!sm){toast('Nothing to change');return}
+if(!ad.length&&!rm.length&&!pm&&!c&&!su&&!sm&&!ar){toast('Nothing to change');return}
 const np=x=>Math.max(0,Math.round((pm==='set'?pv:pm==='pct'?x*(1+pv/100):x+pv)*100)/100);
 ps.forEach(p=>{
 if(ad.length||rm.length){const t=(p.tags||[]).filter(x=>!rm.includes(x.toLowerCase()));ad.forEach(a=>{if(!t.some(x=>x.toLowerCase()===a.toLowerCase()))t.push(a)});p.tags=t}
 if(pm){S.locs.forEach(l=>{const o=p.L[l.id];if(o&&o.price!=null)o.price=np(o.price)});p.base=np(p.base);S.locs.forEach(l=>{const o=p.L[l.id];if(o&&o.price===p.base)delete o.price})}
 if(c)p.cat=c;
+if(ar==='y')delete p.na;else if(ar==='n')p.na=1;
 if(su){p.sup=su;if(!S.sup[su])S.sup[su]={}}
 if(sm){const o=p.L[CUR]=p.L[CUR]||{stock:0};o.stock=Math.max(0,sm==='set'?sv:(o.stock||0)+sv)}});
 cart.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p)l.price=p.price});
@@ -587,6 +590,7 @@ function prodModal(id){
     <label class="f" for="pcst">Unit cost</label><input id="pcst" type="number" step="0.01" min="0" value="${p.cost??''}">
   </div>
   <div class="panel"><h3>Price and stock</h3>
+    <label class="chk"><input id="par" type="checkbox" ${p.na?'':'checked'}> Age restricted (ID check at checkout)</label><span class="mute" style="font-size:13px">Untick for items anyone can buy, like chargers or cases. The ID check only shows when the cart has an age-restricted item.</span>
     <label class="chk"><input id="pdc" type="checkbox" ${p.nd?'':'checked'}> Can be discounted</label><span class="mute" style="font-size:13px">Untick to keep this item at full price when a discount or reward is used.</span>
     <label class="chk"><input id="ptr" type="checkbox" ${p.nt?'':'checked'}> Track stock for this item</label><span class="mute" style="font-size:13px">Untick for items you never run out of. They can always be sold and their stock isn't counted.</span>
     <span class="mute" style="font-size:13px">Each store has its own price and its own stock. Selling at a store only takes stock from that store.</span>
@@ -652,7 +656,7 @@ function saveProd(id){
   if($('#pweb').checked&&!document.querySelectorAll('.pch:checked').length){toast('Tick at least one place to sell it online, or untick Sell this item online');return}
   const ex={cost:parseFloat($('#pcst').value)||Math.round(base*55)/100,sup:$('#psup').value.trim()};if(ex.sup&&!S.sup[ex.sup])S.sup[ex.sup]={};
   const p=id?S.products.find(x=>x.id===id):{id:Math.max(0,...S.products.map(q=>q.id))+1,L:{}};
-  Object.assign(p,{name:n,cat:c,...ex,tags:splitTags($('#ptg').value),bc,pk:pk.o});if($('#ptr').checked)delete p.nt;else p.nt=1;if($('#pdc').checked)delete p.nd;else p.nd=1;
+  Object.assign(p,{name:n,cat:c,...ex,tags:splitTags($('#ptg').value),bc,pk:pk.o});if($('#ptr').checked)delete p.nt;else p.nt=1;if($('#pdc').checked)delete p.nd;else p.nd=1;if($('#par').checked)delete p.na;else p.na=1;
   p.web=$('#pweb').checked?1:0;p.ch=[...document.querySelectorAll('.pch:checked')].map(e=>e.value);{const w=parseFloat($('#pwp').value);p.wp=isNaN(w)?null:w}p.desc=$('#pdesc').value.trim();p.base=base;
   S.locs.forEach((l,i)=>{const o=p.L[l.id]=p.L[l.id]||{};o.stock=sts[i];delete o.wh;if(isNaN(prs[i])||prs[i]===base)delete o.price;else o.price=prs[i]});
   if(!id){S.products.push(p);norm()}
@@ -777,7 +781,7 @@ function sellV2(){
     <div class="actions"><button onclick="hold()" ${cart.length?'':'disabled'}>Hold</button><button onclick="cart=[];sel=null;disc={type:'%',val:0};cust='';render()" ${cart.length?'':'disabled'}>Clear</button>
       <button class="pay" onclick="payModal()" ${cart.length?'':'disabled'}><span>Pay</span><span>${money(c.total)}</span></button></div>
   </section></div>`}
-function chk(){const t=calc().total;$('#fin').disabled=!($('#age').checked&&(method==='card'||(+($('#tend')||{}).value||0)+0.001>=t))}
+function chk(){const t=calc().total;$('#fin').disabled=!((!$('#age')||$('#age').checked)&&(method==='card'||(+($('#tend')||{}).value||0)+0.001>=t))}
 const poTotal=o=>o.lines.reduce((a,l)=>a+l.qty*l.cost,0);
 const poNo=()=>Math.max(0,...S.pos.map(p=>p.no))+1;
 const poGet=no=>S.pos.find(p=>p.no===no);
