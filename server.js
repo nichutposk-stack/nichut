@@ -336,6 +336,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       return send(res, 200, fs.readFileSync(INDEX, 'utf8'), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
     }
+    if (req.method === 'GET' && (url.pathname === '/login' || url.pathname === '/admin' || url.pathname === '/admin/login')) {
+      return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'login.html'), 'utf8'), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    }
     if (req.method === 'GET' && url.pathname === '/healthz') return send(res, 200, 'ok');
     // Phone app (installable web app) files
     const pub = PUBLIC_FILES[url.pathname];

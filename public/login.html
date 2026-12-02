@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Admin sign in · Bill Bex</title>
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+  /* Bill Bex theme (same tokens as the till) */
+  :root {
+    --bb-bg: #F4EEEA; --bb-surface: #FFFFFF; --bb-ink: #2A1D17; --bb-muted: #7A6E66;
+    --bb-border: #E3D8D0; --bb-accent: #FF5A1F; --bb-accent-hover: #E84A12; --bb-accent-soft: #FFE9DF;
+    --bb-danger: #C2361B;
+    --bb-font: "Bricolage Grotesque", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: var(--bb-font); font-size: 15px; color: var(--bb-ink); background: var(--bb-bg);
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card { width: 100%; max-width: 400px; background: var(--bb-surface); border: 1px solid var(--bb-border); border-radius: 18px; padding: 22px; }
+  .logo { margin-bottom: 14px; display: block; }
+  h1 { font-size: 22.5px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 6px; }
+  .sub { color: var(--bb-muted); margin-bottom: 20px; }
+  .field { margin-bottom: 14px; }
+  .lbl { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .input-wrap { position: relative; }
+  select, input {
+    width: 100%; font: inherit; color: var(--bb-ink); background: #fff;
+    border: 1px solid var(--bb-border); border-radius: 10px; padding: 11px 12px; outline: none;
+    transition: border-color .15s, box-shadow .15s; appearance: none; -webkit-appearance: none;
+  }
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%237A6E66' stroke-width='1.6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; padding-right: 34px; cursor: pointer;
+  }
+  input::placeholder { color: #B3A79F; }
+  select:focus, input:focus { border-color: var(--bb-accent); box-shadow: 0 0 0 3px var(--bb-accent-soft); }
+  [aria-invalid="true"] { border-color: var(--bb-danger); }
+  #pin { letter-spacing: .25em; padding-right: 64px; }
+  #pin:placeholder-shown { letter-spacing: normal; }
+  .toggle-pw {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    background: none; border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600;
+    color: var(--bb-muted); padding: 6px 8px; border-radius: 8px;
+  }
+  .toggle-pw:hover { color: var(--bb-ink); background: var(--bb-bg); }
+  .btn {
+    width: 100%; margin-top: 6px; font: inherit; font-weight: 700; font-size: 15px; color: #fff;
+    background: var(--bb-accent); border: 0; border-radius: 12px; padding: 12px 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s;
+  }
+  .btn:hover { background: var(--bb-accent-hover); }
+  .btn:disabled { opacity: .6; cursor: default; }
+  .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; display: none; }
+  .loading .spinner { display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .alert { display: none; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; }
+  .alert.show { display: block; }
+  .alert.err { background: #FCEBE6; color: var(--bb-danger); border: 1px solid #F3C9BD; }
+  .alert.info { background: var(--bb-bg); color: var(--bb-muted); border: 1px solid var(--bb-border); }
+  .error-text { color: var(--bb-danger); font-size: 12px; margin-top: 5px; display: none; }
+  .error-text.show { display: block; }
+  .foot { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--bb-border); text-align: center; font-size: 12px; color: var(--bb-muted); }
+  .foot a { color: var(--bb-accent); font-weight: 600; text-decoration: none; }
+  .foot a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<main class="card">
+  <svg class="logo" viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg>
+  <h1>Admin sign in</h1>
+  <p class="sub">Back office for the Bill Bex till.</p>
+
+  <div class="alert" id="alert" role="alert"></div>
+
+  <form id="form" novalidate>
+    <div class="field">
+      <label class="lbl" for="name">Admin</label>
+      <select id="name" name="name" required disabled><option value="">Loading…</option></select>
+      <div class="error-text" id="nameErr">Choose your name.</div>
+    </div>
+    <div class="field">
+      <label class="lbl" for="pin">PIN</label>
+      <div class="input-wrap">
+        <input type="password" id="pin" name="pin" inputmode="numeric" pattern="\d*" maxlength="8" autocomplete="current-password" placeholder="4 to 8 digits" required>
+        <button type="button" class="toggle-pw" id="togglePin" aria-label="Show PIN">Show</button>
+      </div>
+      <div class="error-text" id="pinErr">Enter your 4 to 8 digit PIN.</div>
+    </div>
+    <button type="submit" class="btn" id="btn" disabled>
+      <span class="spinner" aria-hidden="true"></span><span class="label">Sign in</span>
+    </button>
+  </form>
+
+  <p class="foot"><a href="/">Open the till</a> · Authorized staff only</p>
+</main>
+
+<script>
+(function () {
+  var AFTER_LOGIN = "/";   // the till app picks up the saved session from here
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $("form"), nameSel = $("name"), pin = $("pin"), btn = $("btn"), alertBox = $("alert");
+
+  function show(msg, kind) {
+    alertBox.textContent = msg || "";
+    alertBox.className = "alert" + (msg ? " show " + (kind || "err") : "");
+  }
+  function fieldErr(el, on) {
+    el.setAttribute("aria-invalid", on ? "true" : "false");
+    $(el.id + "Err").classList.toggle("show", on);
+  }
+  function busy(on, text) {
+    btn.disabled = on; btn.classList.toggle("loading", on);
+    btn.querySelector(".label").textContent = text || "Sign in";
+  }
+  function save(token, me) {
+    try { sessionStorage.setItem("till-tok", token); sessionStorage.setItem("till-me", JSON.stringify(me)); } catch (e) {}
+  }
+
+  // Already signed in as an admin in this tab? Go straight in.
+  try {
+    var tok = sessionStorage.getItem("till-tok"), me = JSON.parse(sessionStorage.getItem("till-me") || "null");
+    if (tok && me && me.role === "admin") { location.replace(AFTER_LOGIN); return; }
+  } catch (e) {}
+
+  $("togglePin").addEventListener("click", function (e) {
+    var showing = pin.type === "password";
+    pin.type = showing ? "text" : "password";
+    e.currentTarget.textContent = showing ? "Hide" : "Show";
+    e.currentTarget.setAttribute("aria-label", showing ? "Hide PIN" : "Show PIN");
+  });
+  pin.addEventListener("input", function () { pin.value = pin.value.replace(/\D/g, ""); fieldErr(pin, false); show(""); });
+  nameSel.addEventListener("change", function () { fieldErr(nameSel, false); show(""); pin.focus(); });
+
+  // Load the admin list. Render's free plan sleeps, so the first call can take up to a minute.
+  function loadStatus(attempt) {
+    var slow = setTimeout(function () { show("Waking up the server… this can take up to a minute.", "info"); }, 2500);
+    var ctl = window.AbortController ? new AbortController() : null;
+    var to = setTimeout(function () { if (ctl) ctl.abort(); }, 70000);
+    fetch("/api/status", { cache: "no-store", signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (j) {
+        clearTimeout(slow); clearTimeout(to); show("");
+        if (!j.setup) {
+          nameSel.innerHTML = '<option value="">No admin yet</option>';
+          show("This till has no admin yet. Open the till to create the owner account first.", "info");
+          return;
+        }
+        var admins = (j.staff || []).filter(function (u) { return u.role === "admin"; });
+        nameSel.innerHTML = '<option value="">Choose your name</option>';
+        admins.forEach(function (u) { var o = document.createElement("option"); o.value = o.textContent = u.n; nameSel.appendChild(o); });
+        if (admins.length === 1) nameSel.value = admins[0].n;
+        nameSel.disabled = false; btn.disabled = false;
+        (nameSel.value ? pin : nameSel).focus();
+      })
+      .catch(function () {
+        clearTimeout(slow); clearTimeout(to);
+        if (attempt < 2) return loadStatus(attempt + 1);
+        nameSel.innerHTML = '<option value="">Unavailable</option>';
+        show("Can't reach the server. Check your connection and reload the page.");
+      });
+  }
+  loadStatus(0);
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var n = nameSel.value, p = pin.value;
+    fieldErr(nameSel, !n); fieldErr(pin, !/^\d{4,8}$/.test(p));
+    if (!n || !/^\d{4,8}$/.test(p)) return;
+    busy(true, "Signing in…"); show("");
+
+    fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: n, pin: p }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { r: r, j: j }; }); })
+      .then(function (x) {
+        if (x.r.ok && x.j.token) {
+          if (!x.j.me || x.j.me.role !== "admin") { // should not happen (list is admins only), but never let staff in here
+            fetch("/api/logout", { method: "POST", headers: { Authorization: "Bearer " + x.j.token } });
+            busy(false); show("This page is for admins only."); return;
+          }
+          save(x.j.token, x.j.me);
+          busy(true, "Opening…");
+          location.replace(AFTER_LOGIN);
+          return;
+        }
+        busy(false);
+        pin.value = ""; pin.focus();
+        show(x.r.status >= 500 ? "The server had a problem. Please try again." : (x.j.error || "Wrong PIN"));
+      })
+      .catch(function () { busy(false); show("Can't reach the server. Check your connection and try again."); });
+  });
+})();
+</script>
+</body>
+</html>
