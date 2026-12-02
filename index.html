@@ -590,10 +590,9 @@ function prodModal(id){
     <label class="f" for="pcst">Unit cost</label><input id="pcst" type="number" step="0.01" min="0" value="${p.cost??''}">
   </div>
   <div class="panel"><h3>Price and stock</h3>
-    <label class="chk"><input id="par" type="checkbox" ${p.na?'':'checked'}> Age restricted (ID check at checkout)</label><span class="mute" style="font-size:13px">Untick for items anyone can buy, like chargers or cases. The ID check only shows when the cart has an age-restricted item.</span>
-    <label class="chk"><input id="pdc" type="checkbox" ${p.nd?'':'checked'}> Can be discounted</label><span class="mute" style="font-size:13px">Untick to keep this item at full price when a discount or reward is used.</span>
-    <label class="chk"><input id="ptr" type="checkbox" ${p.nt?'':'checked'}> Track stock for this item</label><span class="mute" style="font-size:13px">Untick for items you never run out of. They can always be sold and their stock isn't counted.</span>
-    <span class="mute" style="font-size:13px">Each store has its own price and its own stock. Selling at a store only takes stock from that store.</span>
+    <label class="chk"><input id="par" type="checkbox" ${p.na?'':'checked'}> Age restricted (ID check at checkout)</label>
+    <label class="chk"><input id="pdc" type="checkbox" ${p.nd?'':'checked'}> Can be discounted</label>
+    <label class="chk"><input id="ptr" type="checkbox" ${p.nt?'':'checked'}> Track stock for this item</label>
     <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th>Price</th><th>Stock</th></tr></thead><tbody>${S.locs.map(row).join('')}</tbody></table></div>
     ${S.locs.length<2?`<span class="mute" style="font-size:13px">To set a different price for another store, add the store under <b>Manage → Locations</b>.</span>`:''}
     ${S.locs.length>1?`<button onclick="samePrice()">Use the first price at every store</button>`:''}
