@@ -240,12 +240,13 @@ function syncStaff(){S.staff=users().map(u=>u.n)}
 const isAdmin=()=>!!me&&me.role==='admin';
 const canSee=v=>v==='drawer'?!!me&&!isAdmin():isAdmin()||EMP_VIEWS.includes(v);
 const okPin=p=>/^\d{4,8}$/.test(p);
-// Receiving by employees: an admin can let employees receive stock. Employees never see unit costs, and
-// what they enter waits in S.rcvq until an admin approves it; only then is stock added.
+// Receiving by employees, chosen person by person: S.rset.rc = names who can receive stock,
+// S.rset.cs = names who can see unit costs. What employees enter waits in S.rcvq until an admin approves it.
 const RS=()=>S.rset||{};
 const RQ=()=>S.rcvq=S.rcvq||{};
-const empRcv=()=>!!me&&!isAdmin()&&!!RS().emp;
-const seeCost=()=>isAdmin();
+const rsHas=(k,n)=>Array.isArray(RS()[k])&&RS()[k].includes(n);
+const empRcv=()=>!!me&&!isAdmin()&&rsHas('rc',me.n);
+const seeCost=()=>isAdmin()||(!!me&&rsHas('cs',me.n));
 const admins=()=>users().filter(u=>u.role==='admin'&&u.h);
 async function hashPin(pin,salt){const t=salt+':'+pin;
   try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
@@ -653,7 +654,7 @@ function rcSet(i,k,v){const r=RC.rows[i];if(!r)return;
   if(k==='cost'){r.cost=Math.max(0,Math.round((parseFloat(v)||0)*100)/100);rcAuto(r)}
   if(k==='price'){r.price=Math.max(0,parseFloat(v)||0);r.manual=1}
   rcvDraw()}
-function rsSet(k,v){S.rset={...RS(),[k]:v?1:0};save();rcvDraw()}
+function rsSet(k,n,on){const a=(Array.isArray(RS()[k])?RS()[k]:[]).filter(x=>x!==n&&users().some(u=>u.n===x));if(on)a.push(n);S.rset={...RS(),[k]:a};save();rcvDraw()}
 function rcRule(k,v){RCR[k]=v;try{localStorage.setItem('till-rcr',JSON.stringify(RCR))}catch(e){}RC.rows.forEach(rcAuto);rcvDraw()}
 function rcvDraw(){const nm=id=>(S.products.find(p=>p.id===id)||{name:'?'}).name,ae=document.activeElement,fid=ae&&ae.id,fs=ae&&ae.selectionStart;
   const A=isAdmin(),SC=seeCost(),units=RC.rows.reduce((a,r)=>a+r.qty,0),val=RC.rows.reduce((a,r)=>a+r.qty*r.cost,0),chg=RC.rows.filter(r=>Math.abs(r.price-r.oldPrice)>.004).length;
@@ -672,9 +673,8 @@ function rcvDraw(){const nm=id=>(S.products.find(p=>p.id===id)||{name:'?'}).name
      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px"><label class="chk"><input type="checkbox" style="width:auto" ${RCR.r99?'checked':''} onchange="rcRule('r99',this.checked?1:0)"> Round new prices to .99</label>
      <label class="chk"><input type="checkbox" style="width:auto" ${RCR.all?'checked':''} onchange="rcRule('all',this.checked?1:0)"> Use new prices at every store</label></div>
      <span class="mute" style="font-size:13px">You can always type a different price in the New price box.</span></div>
-   <div><label class="f">Employees</label><div style="display:flex;gap:16px;flex-wrap:wrap"><label class="chk"><input type="checkbox" style="width:auto" ${RS().emp?'checked':''} onchange="rsSet('emp',this.checked)"> Employees can receive stock</label>
-</div>
-     <span class="mute" style="font-size:13px">Employees get a Receive button. They enter quantities only and never see costs. Nothing is added to stock until an admin approves it under Inventory.</span></div>`:`<span class="mute" style="font-size:13px">Enter how many of each item arrived. An admin checks and approves it before the stock is added.</span>${Object.values(RQ()).filter(x=>x.by===me.n).length?`<span class="mute" style="font-size:13px">You have ${Object.values(RQ()).filter(x=>x.by===me.n).length} delivery waiting for approval.</span>`:''}`}
+   <div><label class="f">Employees</label>${users().filter(u=>u.role!=='admin').map(u=>{const n=u.n,j=esc(JSON.stringify(n));return`<div class="row" style="align-items:center;gap:12px;flex-wrap:wrap"><b>${esc(n)}</b><span style="display:flex;gap:16px;flex-wrap:wrap"><label class="chk"><input type="checkbox" style="width:auto" ${rsHas('rc',n)?'checked':''} onchange="rsSet('rc',${j},this.checked)"> Can receive stock</label><label class="chk"><input type="checkbox" style="width:auto" ${rsHas('cs',n)?'checked':''} onchange="rsSet('cs',${j},this.checked)"> Can see costs</label></span></div>`}).join('')||'<span class="mute">No employees yet. Add them under Staff.</span>'}
+     <span class="mute" style="font-size:13px">People who can receive get a Receive button and enter quantities only. Costs are hidden from everyone without "Can see costs", on screen and in the data sent to their device. Nothing is added to stock until an admin approves it under Inventory.</span></div>`:`<span class="mute" style="font-size:13px">Enter how many of each item arrived. An admin checks and approves it before the stock is added.</span>${Object.values(RQ()).filter(x=>x.by===me.n).length?`<span class="mute" style="font-size:13px">You have ${Object.values(RQ()).filter(x=>x.by===me.n).length} delivery waiting for approval.</span>`:''}`}
   </div>
   <div class="panel scroll"><table><thead><tr><th>Item</th><th class="num">Has now</th><th class="num">Received</th>${SC?'<th class="num">Unit cost</th>':''}<th class="num">Price now</th>${A?'<th class="num">New price</th>':''}<th></th></tr></thead><tbody>
   ${RC.rows.map((r,i)=>{const p=S.products.find(x=>x.id===r.id),st=(p.L[RC.loc]||{}).stock||0,up=r.cost>r.oldCost+.004;return`<tr><td>${esc(nm(r.id))}</td><td class="num">${p.nt?'–':st}</td>

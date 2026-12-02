@@ -71,22 +71,24 @@ function publicDoc(id, data) {
   d.users = (data.users || []).map(u => ({ n: u.n, role: u.role, h: !!u.h }));
   return d;
 }
-// Admin setting (pos_g.rset.emp): employees may receive stock. Employees never get unit costs.
-const hideCost = who => who.role !== 'admin';
+// Admin settings, person by person: pos_g.rset.rc = employees who may receive stock,
+// pos_g.rset.cs = employees who may see unit costs. Everyone else never gets costs.
+const rsHas = (g, k, n) => !!(g && g.rset && Array.isArray(g.rset[k]) && g.rset[k].includes(n));
+const hideCost = (who, g) => who.role !== 'admin' && !rsHas(g, 'cs', who.n);
 const noCost = a => (Array.isArray(a) ? a : []).map(x => isObj(x) ? (({ cost, oldCost, ...r }) => r)(x) : x);
 // What a signed-in person receives. Employees don't get unit costs unless an admin allows it.
-function docFor(who, id, data) {
+function docFor(who, id, data, g) {
   data = publicDoc(id, data);
-  if (!data || !hideCost(who)) return data;
+  if (!data || !hideCost(who, g)) return data;
   if (id === 'pos_g') return { ...data, products: noCost(data.products), rcv: (data.rcv || []).map(r => isObj(r) ? { ...r, lines: noCost(r.lines) } : r) };
   if (id.startsWith('pos_L_')) return { ...data, pos: (data.pos || []).map(o => isObj(o) ? { ...o, lines: noCost(o.lines) } : o) };
   return data;
 }
-// Employees may send deliveries for approval (quantities only) when an admin allows it. They go into
+// Employees ticked "Can receive stock" may send deliveries for approval (quantities only). They go into
 // pos_g.rcvq, keyed by id. Employees can only add new entries; they cannot change, remove or approve them,
 // and they cannot add stock this way. An admin approves (adds the stock) or rejects each one.
 function empRcv(who, cur, q) {
-  if (!cur || !((cur.rset || {}).emp) || !isObj(q)) return null;
+  if (!rsHas(cur, 'rc', who.n) || !isObj(q)) return null;
   const old = isObj(cur.rcvq) ? cur.rcvq : {}, add = {};
   if (Object.keys(old).length >= 200) return null;
   for (const k of Object.keys(q).slice(0, 20)) {
@@ -268,7 +270,8 @@ const routes = {
     if (!who) return [401, { error: 'Sign in' }];
     const since = Math.max(0, parseInt(url.searchParams.get('since')) || 0);
     const r = await pool.query('SELECT id,data,seq FROM pos_docs WHERE seq>$1 ORDER BY seq', [since]);
-    return { me: { n: who.n, role: who.role }, seq: r.rows.length ? Number(r.rows[r.rows.length - 1].seq) : since, docs: r.rows.map(x => ({ id: x.id, data: docFor(who, x.id, x.data) })) };
+    const g = who.role === 'admin' ? null : await getDoc((s, a) => pool.query(s, a), 'pos_g');
+    return { me: { n: who.n, role: who.role }, seq: r.rows.length ? Number(r.rows[r.rows.length - 1].seq) : since, docs: r.rows.map(x => ({ id: x.id, data: docFor(who, x.id, x.data, g) })) };
   },
 
   // Save changes. ops: [{id, merge:{...deep patch, null deletes}, inc:{stock:{productId:+/-n}}}]
