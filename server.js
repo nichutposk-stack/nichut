@@ -71,27 +71,31 @@ function publicDoc(id, data) {
   d.users = (data.users || []).map(u => ({ n: u.n, role: u.role, h: !!u.h }));
   return d;
 }
-// Admin setting (pos_g.rset): emp = employees may receive stock, cost = employees may see unit costs.
-const hideCost = (who, g) => who.role !== 'admin' && !((g && g.rset) || {}).cost;
+// Admin setting (pos_g.rset.emp): employees may receive stock. Employees never get unit costs.
+const hideCost = who => who.role !== 'admin';
 const noCost = a => (Array.isArray(a) ? a : []).map(x => isObj(x) ? (({ cost, oldCost, ...r }) => r)(x) : x);
 // What a signed-in person receives. Employees don't get unit costs unless an admin allows it.
-function docFor(who, id, data, g) {
+function docFor(who, id, data) {
   data = publicDoc(id, data);
-  if (!data || !hideCost(who, g)) return data;
+  if (!data || !hideCost(who)) return data;
   if (id === 'pos_g') return { ...data, products: noCost(data.products), rcv: (data.rcv || []).map(r => isObj(r) ? { ...r, lines: noCost(r.lines) } : r) };
   if (id.startsWith('pos_L_')) return { ...data, pos: (data.pos || []).map(o => isObj(o) ? { ...o, lines: noCost(o.lines) } : o) };
   return data;
 }
-// Employees may add receiving records (quantities only) when an admin allows it. Their copy of the log may
-// have costs removed, so only new records are taken and added to the stored log.
-function empRcv(who, cur, list) {
-  if (!cur || !((cur.rset || {}).emp) || !Array.isArray(list)) return null;
-  const old = Array.isArray(cur.rcv) ? cur.rcv : [], seen = new Set(old.map(r => r && r.at));
-  const add = list.filter(r => isObj(r) && Number.isFinite(r.at) && !seen.has(r.at)).slice(-20).map(r => ({
-    at: r.at, loc: String(r.loc || '').slice(0, 60), by: who.n, emp: 1,
-    lines: (Array.isArray(r.lines) ? r.lines : []).slice(0, 500).filter(l => isObj(l) && Number.isInteger(l.id) && Number.isInteger(l.qty) && l.qty > 0 && l.qty < 1e6).map(l => ({ id: l.id, qty: l.qty })),
-  })).filter(r => r.lines.length);
-  return add.length ? [...old, ...add].slice(-300) : null;
+// Employees may send deliveries for approval (quantities only) when an admin allows it. They go into
+// pos_g.rcvq, keyed by id. Employees can only add new entries; they cannot change, remove or approve them,
+// and they cannot add stock this way. An admin approves (adds the stock) or rejects each one.
+function empRcv(who, cur, q) {
+  if (!cur || !((cur.rset || {}).emp) || !isObj(q)) return null;
+  const old = isObj(cur.rcvq) ? cur.rcvq : {}, add = {};
+  if (Object.keys(old).length >= 200) return null;
+  for (const k of Object.keys(q).slice(0, 20)) {
+    const r = q[k];
+    if (!/^[a-z0-9]{4,24}$/.test(k) || k in old || !isObj(r)) continue;
+    const lines = (Array.isArray(r.lines) ? r.lines : []).slice(0, 500).filter(l => isObj(l) && Number.isInteger(l.id) && Number.isInteger(l.qty) && l.qty > 0 && l.qty < 1e6).map(l => ({ id: l.id, qty: l.qty }));
+    if (lines.length) add[k] = { at: Date.now(), loc: String(r.loc || '').slice(0, 60), by: who.n, lines };
+  }
+  return Object.keys(add).length ? add : null;
 }
 function dmerge(t, p) {
   for (const k in p) {
@@ -112,8 +116,8 @@ function allowed(who, id, cur, op) {
   if (id === 'pos_g') delete merge.users;
   if (role === 'admin') return { merge, inc };
   if (id === 'pos_g') {
-    const m = pick(merge, ['held']), rcv = empRcv(who, cur, merge.rcv);
-    if (rcv) m.rcv = rcv;
+    const m = pick(merge, ['held']), q = empRcv(who, cur, merge.rcvq);
+    if (q) m.rcvq = q;
     return { merge: m, inc: {} };
   }
   if (id === 'pos_cust') return { merge, inc: {} };
@@ -264,8 +268,7 @@ const routes = {
     if (!who) return [401, { error: 'Sign in' }];
     const since = Math.max(0, parseInt(url.searchParams.get('since')) || 0);
     const r = await pool.query('SELECT id,data,seq FROM pos_docs WHERE seq>$1 ORDER BY seq', [since]);
-    const g = who.role === 'admin' ? null : await getDoc((s, a) => pool.query(s, a), 'pos_g');
-    return { me: { n: who.n, role: who.role }, seq: r.rows.length ? Number(r.rows[r.rows.length - 1].seq) : since, docs: r.rows.map(x => ({ id: x.id, data: docFor(who, x.id, x.data, g) })) };
+    return { me: { n: who.n, role: who.role }, seq: r.rows.length ? Number(r.rows[r.rows.length - 1].seq) : since, docs: r.rows.map(x => ({ id: x.id, data: docFor(who, x.id, x.data) })) };
   },
 
   // Save changes. ops: [{id, merge:{...deep patch, null deletes}, inc:{stock:{productId:+/-n}}}]
