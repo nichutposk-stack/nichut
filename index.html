@@ -163,7 +163,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',img:p.img||null})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[]};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[]};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
   X.locs.forEach(l=>{const stock={},price={};X.products.forEach(p=>{const o=p.L[l.id]||{};stock[p.id]=o.stock||0;if(o.price!=null)price[p.id]=o.price});
     P['pos_L_'+l.id]={stock,price,dl:(X.dl||{})[l.id]||{},pos:X.pos.filter(o=>(o.loc||L0)===l.id)}});
@@ -171,7 +171,7 @@ function parts(X){
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price),wh=nn(d.wh);
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id]});
@@ -539,11 +539,11 @@ return`<div class="top"><h2>Inventory</h2></div>
 <div class="row" style="flex-wrap:wrap;align-items:center;gap:8px"><div class="pfs"><span class="mute">Saved filters:</span>${PF().map((f,i)=>`<span class="pf"><button class="${act&&sameF(f.f)?'on':''}" onclick="pfApply(${i})">${esc(f.n)}</button><button class="x" aria-label="Delete saved filter ${esc(f.n)}" onclick="pfDel(${i})">✕</button></span>`).join('')||'<span class="mute">none yet. Set a filter, then tap Save filter.</span>'}</div>
 <span style="display:flex;gap:6px;flex-wrap:wrap">${act?`<button onclick="fclear()">Clear filters</button><button onclick="pfSave()">Save filter</button>${L.length&&!n?`<button class="pri" onclick="selAll(true);bulkModal()">Bulk edit these ${L.length}</button><button onclick="labelModal(fList().map(p=>p.id))">Print labels for these ${L.length}</button>`:''}`:''}</span></div></div>
 ${n?`<div class="bulkbar"><b>${n} item${n>1?'s':''} selected</b><button class="pri" onclick="bulkModal()">Bulk edit</button><button onclick="labelModal(selP().map(p=>p.id))">Print labels</button><button onclick="psel.clear();render()">Deselect all</button></div>`:''}
-<div class="panel scroll"><div class="row" style="margin-bottom:8px"><b>${act?L.length+' of '+S.products.length+' items':'Items and stock'}</b><span><button onclick="prodModal()">Add item</button> <button onclick="xferModal()">Transfer stock</button> <button onclick="taxModal()">Tax rate</button> <button onclick="onlineModal()">Online selling</button></span></div>
-<table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" aria-label="Select all shown items" ${allSel?'checked':''} ${L.length?'':'disabled'} onchange="selAll(this.checked)"></th><th>Item</th><th>Category</th><th>Tags</th><th class="num">Price</th><th class="num">Stock here</th><th>All locations</th><th></th></tr></thead><tbody>
+<div class="panel scroll"><div class="row" style="margin-bottom:8px"><b>${act?L.length+' of '+S.products.length+' items':'Items and stock'}</b><span><button onclick="prodModal()">Add item</button> <button class="pri" onclick="rcvOpen()">Receive stock</button> <button onclick="xferModal()">Transfer stock</button> <button onclick="taxModal()">Tax rate</button> <button onclick="onlineModal()">Online selling</button></span></div>
+<table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" aria-label="Select all shown items" ${allSel?'checked':''} ${L.length?'':'disabled'} onchange="selAll(this.checked)"></th><th>Item</th><th>Category</th><th>Tags</th><th class="num">Price</th><th class="num">Stock here</th><th>Stock by store</th><th></th></tr></thead><tbody>
 ${L.map(p=>`<tr><td><input type="checkbox" style="width:auto" aria-label="Select ${esc(p.name)}" ${psel.has(p.id)?'checked':''} onchange="pick(${p.id},this.checked)"></td><td>${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}" alt="" loading="lazy" style="width:30px;height:30px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">`:''}${esc(p.name)}${p.sup?`<div class="mute" style="font-size:12px">${esc(p.sup)}</div>`:''}${p.nd?'<div class="mute" style="font-size:12px">No discount</div>':''}${p.na?'':'<div class="mute" style="font-size:12px">Age restricted</div>'}${p.web&&(p.ch||[]).length?`<div style="font-size:12px;color:var(--acc)">Online: ${p.ch.map(chName).join(', ')}</div>`:''}</td><td class="mute">${esc(p.cat)}</td>
 <td>${(p.tags||[]).map(t=>`<span class="tag" role="button" tabindex="0" title="Show items tagged ${esc(t)}" onclick="fset('tag',INVT[${tg.indexOf(t)}])">${esc(t)}</span>`).join('')}</td><td class="num">${money(p.price)}</td>
-${p.nt?'<td class="num mute">Not tracked</td>':`<td class="num ${p.stock<=5?'low':''}">${p.stock}${p.stock<=5?' · low':''}</td>`}<td class="mute">${S.locs.map(l=>{const o=p.L[l.id]||{};return esc(l.name)+': '+money(o.price??p.base)+(p.nt?'':' ('+(o.stock||0)+' in stock)')}).join(' · ')}</td><td class="num"><button onclick="prodModal(${p.id})">Edit</button></td></tr>`).join('')||`<tr><td colspan="8" class="empty">No items match these filters.</td></tr>`}</tbody></table></div>${(window.INVC=cats,window.INVT=tg,window.INVS=sups,'')}`;
+${p.nt?'<td class="num mute">Not tracked</td>':`<td class="num ${p.stock<=5?'low':''}">${p.stock}${p.stock<=5?' · low':''}</td>`}<td>${p.nt?'<span class="mute">Not tracked</span>':`<span style="display:flex;gap:4px;flex-wrap:wrap">${S.locs.map(l=>{const o=p.L[l.id]||{},n=o.stock||0;return`<span class="tag" style="cursor:default;${n<=0?'opacity:.55':n<=5?'color:var(--warn)':''}" title="${esc(l.name)}${o.price!=null&&o.price!==p.base?' · price '+money(o.price):''}">${esc(l.name)} <b>${n}</b></span>`}).join('')}<span class="mute" style="font-size:12px;align-self:center">= ${S.locs.reduce((a,l)=>a+((p.L[l.id]||{}).stock||0),0)}</span></span>`}${S.locs.some(l=>{const o=p.L[l.id]||{};return o.price!=null&&o.price!==p.base})?`<div class="mute" style="font-size:12px">${S.locs.filter(l=>(p.L[l.id]||{}).price!=null).map(l=>esc(l.name)+' '+money(p.L[l.id].price)).join(' · ')}</div>`:''}</td><td class="num"><button onclick="prodModal(${p.id})">Edit</button></td></tr>`).join('')||`<tr><td colspan="8" class="empty">No items match these filters.</td></tr>`}</tbody></table></div>${(window.INVC=cats,window.INVT=tg,window.INVS=sups,'')}`;
 }
 // Shelf labels and price tags. Prints through the browser, so any Zebra or DYMO printer with its normal driver works.
 const C128='212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
@@ -581,6 +581,107 @@ function labelPrint(){const o=lOpts(),s=LSIZES.find(x=>x[0]===o.s)||LSIZES[0],ps
   const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
   const d=f.contentDocument;d.open();d.write(`<!doctype html><html><head><title>Labels</title><style>@page{size:${s[2]}mm ${s[3]}mm;margin:0}html,body{margin:0;padding:0}${lCss(s[2],s[3])}.lb:last-child{page-break-after:auto;break-after:auto}</style></head><body>${body}</body></html>`);d.close();
   setTimeout(()=>{f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),60000)},250);closeM()}
+// Per-item sales statistics and a stock-level recommendation for each store.
+// Recommendation: recent sales speed (recent weeks count more) x (supplier lead time + days between orders),
+// plus safety stock sized to how much sales jump around. Items customers come back for get extra safety stock.
+let LEAD={d:7,c:7};try{Object.assign(LEAD,JSON.parse(localStorage.getItem('till-lead'))||{})}catch(e){}
+function pAdvice(p,locId){
+  const now=Date.now(),D=864e5,ss=S.sales.filter(s=>!s.refunded&&(!locId||(s.loc||S.locs[0].id)===locId)&&s.at>=now-90*D);
+  const day=new Array(90).fill(0);ss.forEach(s=>s.lines.forEach(l=>{if(l.id===p.id){const i=Math.floor((now-s.at)/D);if(i>=0&&i<90)day[i]+=l.qty}}));
+  const sum=(a,b)=>day.slice(a,b).reduce((x,y)=>x+y,0),first=S.sales.length?Math.min(...S.sales.map(s=>s.at)):now,hist=Math.max(1,Math.min(90,Math.ceil((now-first)/D)));
+  const r14=sum(0,14)/Math.min(14,hist),r56=sum(0,56)/Math.min(56,hist),rate=hist<14?r14:.6*r14+.4*r56;
+  const win=day.slice(0,Math.min(56,hist)),mean=win.reduce((a,b)=>a+b,0)/win.length,sd=Math.sqrt(win.reduce((a,b)=>a+(b-mean)**2,0)/win.length);
+  return{rate,sd,day,s90:sum(0,90),r14,r56}}
+function pStats(p){
+  const now=Date.now(),D=864e5,all=S.sales.filter(s=>!s.refunded&&s.lines.some(l=>l.id===p.id));
+  const win=d=>{let q=0,r=0;all.filter(s=>s.at>=now-d*D).forEach(s=>s.lines.forEach(l=>{if(l.id===p.id){q+=l.qty;r+=l.qty*l.price*(s.sub?(s.sub-(s.d||0))/s.sub:1)}}));return{q,r}};
+  const w7=win(7),w30=win(30),w90=win(90),prof=w30.r-w30.q*(p.cost||0);
+  if(!all.length)return`<div class="panel" style="grid-column:1/-1"><h3>Sales and stock advice</h3><div class="empty">No sales of this item yet. Advice appears once it starts selling.</div></div>`;
+  const wk=[...Array(12)].map((_,i)=>{const a=now-(12-i)*7*D,b=a+7*D;let q=0;all.forEach(s=>{if(s.at>=a&&s.at<b)s.lines.forEach(l=>{if(l.id===p.id)q+=l.qty})});return q}),mx=Math.max(1,...wk);
+  const by={};all.forEach(s=>{if(s.cust)by[s.cust]=(by[s.cust]||0)+1});const cu=Object.keys(by).length,rep=Object.values(by).filter(n=>n>1).length,rr=cu?rep/cu:0;
+  const loyal=rr>=.3&&rep>=2,z=loyal?2.05:1.65,cover=LEAD.d+LEAD.c;
+  const rows=S.locs.map(l=>{const a=pAdvice(p,l.id),st=(p.L[l.id]||{}).stock||0;
+    let tgt=Math.ceil(a.rate*cover+z*a.sd*Math.sqrt(LEAD.d));if(a.s90>0)tgt=Math.max(tgt,1);
+    const left=a.rate>0?st/a.rate:Infinity;return{l,st,tgt,ord:Math.max(0,tgt-st),left,a}});
+  const tot=pAdvice(p),trend=tot.r56>0?(tot.r14-tot.r56)/tot.r56:0;
+  const last=Math.max(...all.map(s=>s.at)),need=rows.filter(r=>r.ord>0);
+  const tips=[];
+  if(need.length)tips.push('Order '+need.map(r=>r.ord+' for '+esc(r.l.name)).join(', ')+' to reach the suggested level.');
+  else tips.push('Every store has enough for the next '+cover+' days.');
+  if(Math.abs(trend)>=.2&&tot.r56>0)tips.push('Sales are '+(trend>0?'up ':'down ')+Math.round(Math.abs(trend)*100)+'% in the last 2 weeks compared with the last 8 weeks'+(trend>0?', so the suggestion leans higher.':'.'));
+  if(loyal)tips.push(rep+' of '+cu+' customers who bought it came back for it again. Running out could send regulars elsewhere, so extra safety stock is included.');
+  rows.filter(r=>r.left<LEAD.d&&r.a.rate>0).forEach(r=>tips.push(esc(r.l.name)+' runs out in about '+Math.max(0,Math.floor(r.left))+' days, before a new delivery would arrive.'));
+  rows.filter(r=>r.st>r.tgt*2&&r.st>3).forEach(r=>tips.push(esc(r.l.name)+' has '+r.st+', more than twice what it needs. Consider moving some to a store that is short.'));
+  if(!tot.s90)tips.push('No sales in the last 90 days. Consider a discount or not reordering.');
+  return`<div class="panel" style="grid-column:1/-1"><h3>Sales and stock advice</h3>
+  <div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">
+  ${[['Sold, 7 days',w7.q],['Sold, 30 days',w30.q],['Sold, 90 days',w90.q],['Sales, 30 days',money(w30.r)],['Profit, 30 days',money(prof)+(w30.r?' · '+Math.round(prof/w30.r*100)+'%':'')],['Customers',cu?cu+(cu?' · '+Math.round(rr*100)+'% came back':''):'none recorded'],['Last sold',new Date(last).toLocaleDateString([],{month:'short',day:'numeric'})]].map(x=>`<div class="stat"><b style="font-size:20px">${x[1]}</b><span class="mute">${x[0]}</span></div>`).join('')}</div>
+  <div class="bars" style="height:110px" aria-label="Units sold per week, last 12 weeks">${wk.map((q,i)=>`<div class="${i===11?'on':''}" title="${q} sold"><span>${q}</span><i style="height:${q/mx*100}%"></i><span>${i===11?'This wk':(11-i)+'w'}</span></div>`).join('')}</div>
+  <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th class="num">Sells per week</th><th class="num">In stock</th><th class="num">Lasts</th><th class="num">Suggested to carry</th><th class="num">Order</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td>${esc(r.l.name)}</td><td class="num">${(r.a.rate*7).toFixed(1)}</td><td class="num ${r.st<r.tgt?'low':''}">${p.nt?'Not tracked':r.st}</td><td class="num">${isFinite(r.left)?Math.floor(r.left)+' days':'–'}</td><td class="num"><b>${r.tgt}</b></td><td class="num">${r.ord||'–'}</td></tr>`).join('')}</tbody></table></div>
+  <div style="background:var(--bg);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px"><b>Advice</b>${tips.map(t=>`<span>• ${t}</span>`).join('')}</div>
+  <span class="mute" style="font-size:13px">Based on sales at each store, with recent weeks counting more. Assumes delivery takes <input type="number" min="0" max="60" value="${LEAD.d}" style="width:56px;display:inline-block" aria-label="Delivery days" onchange="LEAD.d=Math.max(0,parseInt(this.value)||0);try{localStorage.setItem('till-lead',JSON.stringify(LEAD))}catch(e){};$('#pstats').outerHTML=pStatsBox(${p.id})"> days and you order every <input type="number" min="1" max="60" value="${LEAD.c}" style="width:56px;display:inline-block" aria-label="Days between orders" onchange="LEAD.c=Math.max(1,parseInt(this.value)||1);try{localStorage.setItem('till-lead',JSON.stringify(LEAD))}catch(e){};$('#pstats').outerHTML=pStatsBox(${p.id})"> days.</span></div>`}
+const pStatsBox=id=>`<div id="pstats" style="grid-column:1/-1">${pStats(S.products.find(p=>p.id===id)).replace('style="grid-column:1/-1"','')}</div>`;
+
+// Receive stock: pick a store, scan or search items, enter quantity and cost. Prices can be set by hand
+// or raised automatically when the cost goes up.
+let RC=null,RCR={m:'same',pct:10,r99:1,all:1};try{Object.assign(RCR,JSON.parse(localStorage.getItem('till-rcr'))||{})}catch(e){}
+function rcvOpen(){RC={loc:CUR,rows:[]};rcvDraw();setTimeout(()=>{const e=$('#rcq');if(e)e.focus()},50)}
+const r99=v=>v<=0?0:Math.max(.99,Math.ceil(v)-.01);
+function rcAuto(r){const p=S.products.find(x=>x.id===r.id);if(r.manual)return;const old=r.oldPrice;
+  if(RCR.m==='none'||!(r.cost>r.oldCost)){r.price=old;return}
+  let np=RCR.m==='same'?(r.oldCost>0?old*r.cost/r.oldCost:old):RCR.m==='pct'?old*(1+RCR.pct/100):old;
+  np=RCR.r99?r99(np):Math.round(np*100)/100;r.price=Math.max(old,np)}
+function rcAdd(p,n){n=n||1;let r=RC.rows.find(x=>x.id===p.id);
+  if(r)r.qty+=n;else{const o=(p.L[RC.loc]||{}),pr=o.price??p.base;r={id:p.id,qty:n,cost:p.cost||0,oldCost:p.cost||0,oldPrice:pr,price:pr};RC.rows.unshift(r)}
+  rcvDraw();const e=$('#rcq');if(e){e.value='';e.focus()}}
+function rcFind(v){v=v.trim();if(!v)return;const b=typeof byBC==='function'?byBC(v):null;
+  if(b){const p=b.p||b.product||b,n=b.n||b.qty||1;if(p&&p.id!=null){rcAdd(S.products.find(x=>x.id===p.id)||p,n);return}}
+  const lo=v.toLowerCase(),m=S.products.filter(p=>p.name.toLowerCase().includes(lo));
+  if(m.length===1)rcAdd(m[0]);else if(!m.length)toast('No item matches '+v);else{RC.pick=m.slice(0,8);rcvDraw()}}
+function rcSet(i,k,v){const r=RC.rows[i];if(!r)return;
+  if(k==='qty')r.qty=Math.max(0,parseInt(v)||0);
+  if(k==='cost'){r.cost=Math.max(0,Math.round((parseFloat(v)||0)*100)/100);rcAuto(r)}
+  if(k==='price'){r.price=Math.max(0,parseFloat(v)||0);r.manual=1}
+  rcvDraw()}
+function rcRule(k,v){RCR[k]=v;try{localStorage.setItem('till-rcr',JSON.stringify(RCR))}catch(e){}RC.rows.forEach(rcAuto);rcvDraw()}
+function rcvDraw(){const nm=id=>(S.products.find(p=>p.id===id)||{name:'?'}).name,ae=document.activeElement,fid=ae&&ae.id,fs=ae&&ae.selectionStart;
+  const units=RC.rows.reduce((a,r)=>a+r.qty,0),val=RC.rows.reduce((a,r)=>a+r.qty*r.cost,0),chg=RC.rows.filter(r=>Math.abs(r.price-r.oldPrice)>.004).length;
+  $('#layer').innerHTML=`<div class="ipage" role="dialog" aria-label="Receive stock"><div class="in">
+  <div class="hd"><button onclick="closeM()" aria-label="Back to items">← Items</button><h2>Receive stock</h2></div>
+  <div class="panel" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px">
+   <div class="two"><div><label class="f" for="rcl">Store receiving the stock</label><select id="rcl" onchange="RC.loc=this.value;RC.rows.forEach(r=>{const p=S.products.find(x=>x.id===r.id),o=p.L[RC.loc]||{};r.oldPrice=o.price??p.base;rcAuto(r)});rcvDraw()">${S.locs.map(l=>`<option value="${l.id}" ${l.id===RC.loc?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div>
+   <div><label class="f" for="rcq">Scan a barcode or type an item name, then press Enter</label><input id="rcq" list="rcdl" placeholder="Scan or search" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();rcFind(this.value)}"><datalist id="rcdl">${S.products.map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist></div></div>
+   ${RC.pick?`<div style="display:flex;gap:6px;flex-wrap:wrap"><span class="mute">Which one?</span>${RC.pick.map(p=>`<button onclick="RC.pick=null;rcAdd(S.products.find(x=>x.id===${p.id}))">${esc(p.name)}</button>`).join('')}</div>`:''}
+   <div><label class="f" for="rcm">When the cost goes up</label><div class="two"><select id="rcm" onchange="rcRule('m',this.value)">
+     <option value="same" ${RCR.m==='same'?'selected':''}>Raise the price by the same % as the cost</option>
+     <option value="pct" ${RCR.m==='pct'?'selected':''}>Raise the price by a % I choose</option>
+     <option value="none" ${RCR.m==='none'?'selected':''}>Don't change prices, I'll set them myself</option></select>
+     ${RCR.m==='pct'?`<input type="number" min="0" max="500" step="0.5" value="${RCR.pct}" aria-label="Percent to raise price" onchange="rcRule('pct',Math.max(0,parseFloat(this.value)||0))" placeholder="%">`:'<span></span>'}</div>
+     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px"><label class="chk"><input type="checkbox" style="width:auto" ${RCR.r99?'checked':''} onchange="rcRule('r99',this.checked?1:0)"> Round new prices to .99</label>
+     <label class="chk"><input type="checkbox" style="width:auto" ${RCR.all?'checked':''} onchange="rcRule('all',this.checked?1:0)"> Use new prices at every store</label></div>
+     <span class="mute" style="font-size:13px">You can always type a different price in the New price box.</span></div>
+  </div>
+  <div class="panel scroll"><table><thead><tr><th>Item</th><th class="num">Has now</th><th class="num">Received</th><th class="num">Unit cost</th><th class="num">Price now</th><th class="num">New price</th><th></th></tr></thead><tbody>
+  ${RC.rows.map((r,i)=>{const p=S.products.find(x=>x.id===r.id),st=(p.L[RC.loc]||{}).stock||0,up=r.cost>r.oldCost+.004;return`<tr><td>${esc(nm(r.id))}</td><td class="num">${p.nt?'–':st}</td>
+   <td class="num"><input id="rq${i}" type="number" min="0" value="${r.qty}" style="width:72px" aria-label="Quantity received" onchange="rcSet(${i},'qty',this.value)"></td>
+   <td class="num"><input id="rk${i}" type="number" min="0" step="0.01" value="${r.cost}" style="width:90px" aria-label="Unit cost" onchange="rcSet(${i},'cost',this.value)">${up?`<div class="low" style="font-size:12px">was ${money(r.oldCost)} · +${r.oldCost?Math.round((r.cost/r.oldCost-1)*100):100}%</div>`:''}</td>
+   <td class="num">${money(r.oldPrice)}</td>
+   <td class="num"><input id="rp${i}" type="number" min="0" step="0.01" value="${r.price.toFixed(2)}" style="width:90px" aria-label="New price" onchange="rcSet(${i},'price',this.value)">${Math.abs(r.price-r.oldPrice)>.004?`<div class="up" style="font-size:12px">${r.manual?'set by you':'auto'}</div>`:''}</td>
+   <td><button aria-label="Remove ${esc(nm(r.id))}" onclick="RC.rows.splice(${i},1);rcvDraw()">✕</button></td></tr>`}).join('')||'<tr><td colspan="7" class="empty">Scan or search for the first item. Scanning the same item again adds 1 more.</td></tr>'}
+  </tbody></table></div>
+  <div class="ifoot"><button class="pri big" ${units?'':'disabled'} onclick="rcSave()">Add ${units} unit${units===1?'':'s'} to ${esc(locName(RC.loc))}${val?' · '+money(val):''}${chg?' · '+chg+' price change'+(chg>1?'s':''):''}</button><button onclick="closeM()">Cancel</button></div>
+  </div></div>`;
+  if(fid){const e=document.getElementById(fid);if(e){e.focus();try{e.setSelectionRange(fs,fs)}catch(x){}}}}
+function rcSave(){const lines=[];RC.rows.filter(r=>r.qty>0||Math.abs(r.price-r.oldPrice)>.004).forEach(r=>{const p=S.products.find(x=>x.id===r.id);if(!p)return;
+  const o=p.L[RC.loc]=p.L[RC.loc]||{stock:0};if(!p.nt)o.stock=(o.stock||0)+r.qty;
+  if(r.cost>0)p.cost=r.cost;
+  if(Math.abs(r.price-r.oldPrice)>.004){if(RCR.all){p.base=r.price;S.locs.forEach(l=>{if(p.L[l.id])delete p.L[l.id].price})}else{if(Math.abs(r.price-p.base)<.004)delete o.price;else o.price=r.price}}
+  lines.push({id:r.id,qty:r.qty,cost:r.cost,oldCost:r.oldCost,price:r.price,oldPrice:r.oldPrice})});
+  if(!lines.length){toast('Nothing to receive');return}
+  S.rcv=S.rcv||[];S.rcv.push({at:Date.now(),loc:RC.loc,by:cashier||'',lines});if(S.rcv.length>300)S.rcv=S.rcv.slice(-300);
+  cart.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p)l.price=p.price});
+  const u=lines.reduce((a,l)=>a+l.qty,0),where=locName(RC.loc);RC=null;save();closeM();render();toast('Added '+u+' unit'+(u===1?'':'s')+' to '+where)}
 function bulkModal(){const ps=selP();if(!ps.length){toast('Select at least one item');return}
 const dl=(id,a)=>`<datalist id="${id}">${a.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`,used=allTags().filter(t=>ps.some(p=>(p.tags||[]).includes(t)));
 modal(`<div class="bm" style="display:flex;flex-direction:column;gap:10px"><b>Bulk edit ${ps.length} item${ps.length>1?'s':''}</b><span class="mute">Leave a field empty to keep it as it is.</span>
@@ -620,6 +721,7 @@ function prodModal(id){
   $('#layer').innerHTML=`<div class="ipage" role="dialog" aria-label="${id?'Edit item':'New item'}"><div class="in">
   <div class="hd"><button onclick="closeM()" aria-label="Back to items">← Items</button><h2>${id?esc(p.name):'New item'}</h2>${id?`<button onclick="labelModal([${id}])">Print label</button>`:''}</div>
   <div class="igrid">
+  ${id?pStatsBox(id):''}
   <div class="panel"><h3>Details</h3>
     <label class="f" for="pn">Name</label><input id="pn" value="${esc(p.name)}">
     <div class="two"><div><label class="f" for="pc">Category</label><input id="pc" list="pcl" value="${esc(p.cat)}"><datalist id="pcl">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
@@ -650,7 +752,9 @@ function prodModal(id){
     <div id="chans" class="chans ${p.web?'':'off'}"><span class="mute" style="font-size:13px">Where to sell it:</span>
       ${CHANS.map(([k,n])=>`<label class="chk"><input class="pch" type="checkbox" value="${k}" ${ch.includes(k)?'checked':''} ${p.web?'':'disabled'}> ${n}</label>`).join('')}
       <label class="f" for="pwp">Online price (leave empty to use the shop price)</label><input id="pwp" type="number" step="0.01" min="0" value="${p.wp??''}" ${p.web?'':'disabled'}>
-      <label class="f" for="pdesc">Online description</label><textarea id="pdesc" rows="3" style="resize:vertical" ${p.web?'':'disabled'}>${esc(p.desc||'')}</textarea>
+      <label class="f" for="pdesc">Online description</label><textarea id="pdesc" rows="6" style="resize:vertical" placeholder="What it is, flavour, strength, what's in the box" ${p.web?'':'disabled'}>${esc(p.desc||'')}</textarea>
+      <label class="f" for="pmeta">Meta description (shown under the link in Google)</label><textarea id="pmeta" rows="2" maxlength="300" style="resize:vertical" placeholder="One or two sentences, about 150 characters" oninput="$('#pmetan').textContent=this.value.length+' / 160'+(this.value.length>160?' · Google may cut it off':'')" ${p.web?'':'disabled'}>${esc(p.meta||'')}</textarea>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="pmetan" class="mute" style="font-size:12px">${(p.meta||'').length} / 160</span><button type="button" onclick="const d=$('#pdesc').value.replace(/\\s+/g,' ').trim();if(!d){toast('Write the description first');return}let m=d.length>155?d.slice(0,155).replace(/\\s+\\S*$/,'')+'…':d;$('#pmeta').value=m;$('#pmeta').oninput()">Fill from description</button></div>
     </div>
   </div>
   </div>
@@ -694,7 +798,7 @@ function saveProd(id){
   const ex={cost:parseFloat($('#pcst').value)||Math.round(base*55)/100,sup:$('#psup').value.trim()};if(ex.sup&&!S.sup[ex.sup])S.sup[ex.sup]={};
   const p=id?S.products.find(x=>x.id===id):{id:Math.max(0,...S.products.map(q=>q.id))+1,L:{}};
   Object.assign(p,{name:n,cat:c,...ex,tags:splitTags($('#ptg').value),bc,pk:pk.o});if($('#ptr').checked)delete p.nt;else p.nt=1;if($('#pdc').checked)delete p.nd;else p.nd=1;if($('#par').checked)delete p.na;else p.na=1;
-  p.web=$('#pweb').checked?1:0;p.ch=[...document.querySelectorAll('.pch:checked')].map(e=>e.value);{const w=parseFloat($('#pwp').value);p.wp=isNaN(w)?null:w}p.desc=$('#pdesc').value.trim();p.base=base;
+  p.web=$('#pweb').checked?1:0;p.ch=[...document.querySelectorAll('.pch:checked')].map(e=>e.value);{const w=parseFloat($('#pwp').value);p.wp=isNaN(w)?null:w}p.desc=$('#pdesc').value.trim();p.meta=$('#pmeta').value.replace(/\s+/g,' ').trim();p.base=base;
   S.locs.forEach((l,i)=>{const o=p.L[l.id]=p.L[l.id]||{};o.stock=sts[i];delete o.wh;if(isNaN(prs[i])||prs[i]===base)delete o.price;else o.price=prs[i]});
   if(!id){S.products.push(p);norm()}
   const pic=window.PIMG;
@@ -1102,7 +1206,7 @@ document.addEventListener('keydown',e=>{
   if(e.key.length===1)scB+=e.key});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rcvOpen','rcSave'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 syncStaff();checkMe();poke();
 render();

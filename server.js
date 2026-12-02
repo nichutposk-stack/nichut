@@ -143,6 +143,9 @@ async function wooSync() {
       const wImg = w && ((w.meta_data || []).find(m => m.key === 'pos_img') || {}).value;
       if (p.img && PUBLIC_URL && wImg !== p.img) { d.images = [{ src: PUBLIC_URL + '/img/' + p.id + '.jpg?v=' + p.img, alt: p.name }]; d.meta_data = [{ key: 'pos_img', value: p.img }]; }
       else if (!p.img && w && wImg) { d.images = []; d.meta_data = [{ key: 'pos_img', value: '' }]; }
+      if (p.meta) { // SEO meta description, read by Yoast SEO and Rank Math
+        d.meta_data = [...(d.meta_data || []), { key: '_yoast_wpseo_metadesc', value: p.meta }, { key: 'rank_math_description', value: p.meta }];
+      }
       if (w) update.push({ id: w.id, ...d }); else create.push({ sku: 'POS-' + p.id, type: 'simple', ...d });
     }
     let errors = [];
