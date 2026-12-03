@@ -89,29 +89,80 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ins{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-top:10px}
 .ins .panel{display:flex;flex-direction:column;gap:6px}
-.reg{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
-.ticket{position:sticky;top:20px;display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 40px);border-radius:22px;padding:16px}
-.tl{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:9px 10px;border-radius:12px;cursor:pointer}
-.tl.sel{background:var(--soft);outline:2px solid var(--acc)}
-.tl .x{border:0;background:none;color:var(--mute);padding:2px 6px}
-.sums{border-top:1px dashed var(--line);padding-top:8px}
-.grand{display:flex;justify-content:space-between;align-items:baseline;font-size:32px;font-weight:800;letter-spacing:-1px}
+/* Register: products on the left, the current sale on the right */
+.reg{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:20px;align-items:start}
+.rp{min-width:0;display:flex;flex-direction:column;gap:14px}
+.rhead{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.rhead h2{margin:0;font-size:26px;letter-spacing:-.02em}
+.who-chip select{border:0;background:none;font:inherit;font-weight:600;padding:0 2px;width:auto;color:inherit}
+.who-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border:1px solid var(--line);border-radius:99px;background:var(--surf);font-size:14px}
+.who-chip i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--acc);font-style:normal;font-weight:800;font-size:13px}
+.sbox{position:relative;flex:1;min-width:240px}
+.sbox>svg{position:absolute;left:16px;top:50%;transform:translateY(-50%);width:20px;height:20px;stroke:var(--mute);fill:none;stroke-width:2}
+.sbox input{width:100%;height:52px;padding:0 120px 0 48px;border-radius:16px;font-size:17px;background:var(--surf);border:1px solid var(--line);box-shadow:0 1px 0 rgba(0,0,0,.02)}
+.sbox input:focus{border-color:var(--acc);box-shadow:0 0 0 4px var(--soft);outline:0}
+.sbox kbd{position:absolute;right:12px;top:50%;transform:translateY(-50%);font:600 12px/1 inherit;color:var(--mute);border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg);display:flex;gap:6px;align-items:center}
+.cats{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none}.cats::-webkit-scrollbar{display:none}
+.cats button{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;border:1px solid var(--line);background:var(--surf);border-radius:12px;padding:9px 14px;font-weight:600;font-size:14px;color:var(--ink)}
+.cats button i{width:9px;height:9px;border-radius:50%;background:hsl(var(--h,0) 60% 48%)}.cats button[data-all] i{background:var(--ink)}
+.cats button small{color:var(--mute);font-weight:600}
+.cats button.on{background:var(--ink);color:var(--surf);border-color:var(--ink)}.cats button.on small{color:inherit;opacity:.7}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.pc{position:relative;display:flex;flex-direction:column;text-align:left;padding:0;border:1px solid var(--line);background:var(--surf);border-radius:14px;overflow:hidden;cursor:pointer;color:var(--ink);transition:transform .08s ease,box-shadow .15s ease,border-color .15s ease;min-height:108px}
+.pc:hover:not(:disabled){border-color:hsl(var(--h) 55% 55%);border-top-color:hsl(var(--h) 60% 50%);box-shadow:0 8px 22px -14px hsl(var(--h) 60% 30% / .6)}
+.pc:active:not(:disabled){transform:scale(.97)}
+.pc:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pc{border-top:4px solid hsl(var(--h) 60% 50%)}
+.pc .ntop{display:flex;gap:10px;align-items:flex-start}
+.pc .th{width:46px;height:46px;flex:none;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;padding:3px}
+.pc .pb{padding:12px 14px 12px;display:flex;flex-direction:column;gap:8px;flex:1}
+.pc .pn{font-size:15px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pc .pft{display:flex;justify-content:space-between;align-items:center;margin-top:auto;gap:6px}
+.pc .pr{font-weight:800;font-size:18px;letter-spacing:-.01em}
+.pc .st{font-size:12px;font-weight:600;color:var(--mute)}
+.pc .st.lo{color:#b45309}.pc .st.out{color:var(--mute)}
+.pc .tgs{font-size:11px;font-weight:700;color:var(--mute);letter-spacing:.02em}
+.pc .inq{padding:2px 8px;border-radius:99px;background:var(--acc);color:var(--accink);font-weight:800;font-size:12px;white-space:nowrap}
+.pc.has{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.pc .pr{margin-right:auto}
+.pc:disabled{opacity:.5;cursor:not-allowed}.pc:disabled .ph{filter:grayscale(1)}
+/* the sale */
+.sale{position:sticky;top:16px;display:flex;flex-direction:column;height:calc(100vh - 32px);min-height:480px;overflow-y:auto;overscroll-behavior:contain;border-radius:22px;background:var(--surf);border:1px solid var(--line);box-shadow:0 20px 50px -30px rgba(0,0,0,.35);overflow:hidden}
+.sh{padding:16px 18px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.sh b{font-size:17px}.sh .mute{font-size:13px}
+.stools{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.stools button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:12px;border:1px solid var(--line);background:var(--surf);font-size:12px;font-weight:600;color:var(--ink)}
+.stools button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
+.stools button.on{background:var(--soft);border-color:var(--acc);color:var(--acc)}
+.stools button:disabled{opacity:.45}
+.sx{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.slines{flex:1 0 auto;padding:6px 8px;min-height:120px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px;border-radius:14px;cursor:pointer;border:1px solid transparent}
+.sl:hover{background:var(--bg)}.sl.sel{background:var(--soft);border-color:var(--acc)}
+.sl .nm{font-weight:600;font-size:15px;line-height:1.25;overflow:hidden;text-overflow:ellipsis}
+.sl .lt{font-weight:700;font-size:15px;text-align:right}
+.sl .mt{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--mute)}
+.sl .tg{font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.qs{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surf)}
+.qs button{border:0;background:none;width:34px;height:32px;font-size:18px;font-weight:700;color:var(--ink);padding:0}
+.qs button:hover{background:var(--bg)}.qs span{min-width:30px;text-align:center;font-weight:700;font-size:14px}
+.sl .rmv{border:0;background:none;color:var(--mute);font-size:13px;padding:4px 0;text-decoration:underline;justify-self:end}
+.sempty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--mute);text-align:center;padding:30px}
+.sempty svg{width:46px;height:46px;stroke:var(--line);fill:none;stroke-width:1.5}
 .padk{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.padk button{padding:11px 0;font-size:18px;font-weight:600;border-radius:12px}
-.groups{display:flex;gap:8px;overflow-x:auto;padding:12px 0}
-.groups button{white-space:nowrap;border-radius:12px;padding:9px 16px;font-weight:600;border-left:5px solid hsl(var(--h,0) 0% 50%)}
-.groups button[style]{border-left-color:hsl(var(--h) 60% 46%)}
-.groups button.on{background:var(--ink);color:var(--bg)}
-.tile{position:relative;border:0;color:#fff;background:hsl(var(--h) 60% 40%);text-align:left;min-height:108px;border-radius:16px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;transition:transform .1s,filter .1s}
-.tile:hover:not(:disabled){filter:brightness(1.1)}.tile:active:not(:disabled){transform:scale(.96)}
-.tile b{font-size:15px;font-weight:600;line-height:1.2;padding-right:28px}.tile .pp{font-weight:800;font-size:17px}
-.tile .bd{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.3);border-radius:99px;padding:1px 8px;font-size:12px}
-.tile:disabled{opacity:.4}
-.actions{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;margin-top:14px;padding:10px;background:var(--surf);border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 30px -16px rgba(0,0,0,.45)}
-.actions button{padding:14px 18px;border-radius:14px;font-weight:600}
-.actions .pay{flex:1;background:var(--acc);color:var(--accink);border-color:var(--acc);display:flex;justify-content:space-between;font-size:18px}
-@media(max-width:1000px){.reg{grid-template-columns:1fr}.ticket{position:static;max-height:none;order:2}}
-@media(max-width:700px){.actions{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}.ins h3{margin:0 0 4px;font-size:17px}
+.padk button{padding:10px 0;font-size:18px;font-weight:700;border-radius:12px;background:var(--surf)}
+.sfoot{position:sticky;bottom:0;border-top:1px solid var(--line);padding:12px 18px 16px;display:flex;flex-direction:column;gap:6px;background:var(--surf);box-shadow:0 -10px 20px -18px rgba(0,0,0,.4)}
+.sfoot .row{font-size:14px}
+.grand{display:flex;justify-content:space-between;align-items:baseline;font-size:30px;font-weight:800;letter-spacing:-.03em;margin:4px 0 6px}
+.charge{display:flex;justify-content:space-between;align-items:center;width:100%;padding:18px 20px;border-radius:16px;border:0;background:var(--acc);color:var(--accink);font-size:19px;font-weight:800;box-shadow:0 10px 24px -12px var(--acc)}
+.charge:disabled{opacity:.45;box-shadow:none}
+.charge:not(:disabled):hover{filter:brightness(1.07)}
+.paybar{display:none}
+@media(max-width:1000px){.reg{grid-template-columns:1fr}.sale{position:static;height:auto;min-height:0;overflow:visible}.sale .sfoot{position:static;box-shadow:none}.slines{max-height:none}
+  .paybar{display:flex;position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:5}
+  .paybar .charge{box-shadow:0 12px 30px -10px rgba(0,0,0,.45)}}
+@media(max-width:700px){.paybar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}.pgrid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
+.ins h3{margin:0 0 4px;font-size:17px}
 @media print{body *{visibility:hidden}.receipt,.receipt *,.eod,.eod *{visibility:visible}.receipt,.eod{position:absolute;left:0;top:0;width:100%}body:has(.eod) .receipt:not(.eod),body:has(.eod) .receipt:not(.eod) *{visibility:hidden}}
 .bars{display:flex;align-items:flex-end;gap:8px;height:160px;margin:6px 0}.bars>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}.bars i{display:block;width:100%;background:var(--acc);border-radius:6px 6px 0 0;min-height:2px}.bars span{font-size:11px;color:var(--mute);white-space:nowrap}.bars .on i{background:var(--ink)}.up{color:#15803d}.stat span.mute{display:block;font-size:12px;margin-top:2px}
 .fbar{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.fbar #fq{grid-column:span 2}
@@ -575,7 +626,7 @@ function render(){
     +(empRcv()?`<button onclick="rcvOpen()" title="Receive a delivery of stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive</button>`:'')
     +(empCnt()?`<button onclick="cntOpen()" title="Count the stock on the shelves"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM6 6h2M16 6h2M6 6v14h12V6"/><path d="M9 12l2 2 4-4"/></svg>Count</button>`:'')
     +`<button onclick="lockNow()" title="Signed in as ${esc(me.n)} (${ROLES[me.role]}). Tap to lock."><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Lock</button>`;
-  $('#app').innerHTML=(!isAdmin()&&!EMP_VIEWS.includes(view)?`<div class="panel mute" style="margin-bottom:10px;padding:8px 14px">View only. Ask an admin to make changes.</div>`:'')+(view==='dashboard'?'':locBar())+(view==='dashboard'?dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():view==='drawer'?drawerV():view==='time'?timeV():view==='settings'?settingsV():repV());
+  $('#app').innerHTML=(!isAdmin()&&!EMP_VIEWS.includes(view)?`<div class="panel mute" style="margin-bottom:10px;padding:8px 14px">View only. Ask an admin to make changes.</div>`:'')+(view==='dashboard'||view==='sell'?'':locBar())+(view==='dashboard'?dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():view==='drawer'?drawerV():view==='time'?timeV():view==='settings'?settingsV():repV());
   if(view==='time')sigInit();
   const s=$('#search');if(s&&document.activeElement===document.body&&q){s.focus();s.setSelectionRange(q.length,q.length)}
 }
@@ -1457,29 +1508,56 @@ function insightsV(){
 let sel=null,buf='';
 function rm(id){cart=cart.filter(x=>x.id!==id);if(sel===id)sel=null;render()}
 function key(d){const l=cart.find(x=>x.id===sel);if(!l){toast('Tap a line on the receipt first');return}const p=S.products.find(x=>x.id===l.id);buf=d==='<'?buf.slice(0,-1):d==='C'?'':(buf+d).slice(0,3);let n=parseInt(buf)||1;if(!p.nt&&n>p.stock){n=p.stock;buf=String(n);toast('Only '+p.stock+' in stock')}l.qty=n;render()}
+let padOn=false,sxOpen='';
+const IK={search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  user:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+  tag:'<svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
+  pad:'<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg>',
+  hold:'<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+  clear:'<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  cart:'<svg viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h11L21 7H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="18" cy="19" r="1.5"/></svg>',
+  scan:'<svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 9v6M10 9v6M14 9v6M17 9v6"/></svg>'};
+function sxToggle(k){sxOpen=sxOpen===k?'':k;render();setTimeout(()=>{const e=$(k==='cust'?'#scust':k==='disc'?'#sdisc':'');if(e)e.focus()},30)}
 function sellV2(){
-  const cats=['All',...new Set(S.products.map(p=>p.cat))];
-  const list=S.products.filter(p=>(cat==='All'||p.cat===cat)&&(p.name.toLowerCase().includes(q.toLowerCase())||(q.trim()&&((p.bc||[]).includes(q.trim())||(p.pk||[]).some(k=>k.c===q.trim())))));
-  const c=calc();
-  return`<div class="top"><div><div class="mute">${new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})} · ${esc(cashier)}</div><h2>Register</h2></div>
-    <input class="search" id="search" placeholder="Search or scan a barcode" onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();if(byBC(this.value)){scan(this.value);q='';render()}else toast('No item has barcode '+this.value.trim())}" value="${esc(q)}" oninput="q=this.value;render();document.getElementById('search').focus()"></div>
-  <div class="reg">
-  <aside class="ticket panel">
-    <div class="row"><b>Receipt #${S.receiptNo+1}</b>${S.held.length?`<a href="#" style="color:var(--acc)" onclick="heldModal();return false">${S.held.length} on hold</a>`:''}</div>
-    <div class="lines">${cart.length?cart.map(l=>`<div class="tl ${l.id===sel?'sel':''}" onclick="sel=${l.id};buf='';render()"><div><b>${esc(l.name)}</b><div class="mute">${l.qty} × ${money(l.price)}${disc.val&&noDisc(l.id)?' · no discount':''}${(S.products.find(x=>x.id===l.id)||{}).ebt?' · EBT':''}${(S.products.find(x=>x.id===l.id)||{}).tx?' · No tax':''}</div></div><b>${money(l.price*l.qty)}</b><button class="x" aria-label="Remove" onclick="event.stopPropagation();rm(${l.id})">✕</button></div>`).join(''):'<div class="empty">Tap an item to add it to the receipt.</div>'}</div>
-    <div class="two"><span class="mute" style="align-self:center">Cashier: <b>${esc(cashier)}</b> · ${ROLES[me.role]}</span><input placeholder="Customer phone" value="${esc(cust)}" onchange="cust=this.value.trim();disc.r=0;render()"></div>
-    ${cust?`<div class="row mute"><span>${pts(cust)} reward points</span>${pts(cust)>=100&&!disc.r?`<a href="#" style="color:var(--acc)" onclick="disc={type:'$',val:5,r:1};render();return false">Redeem 100 pts = $5 off</a>`:''}</div>`:''}
-    <div class="two"><select aria-label="Discount type" onchange="disc.type=this.value;render()"><option ${disc.type==='%'?'selected':''}>%</option><option ${disc.type==='$'?'selected':''}>$</option></select><input type="number" min="0" step="any" placeholder="Discount" value="${disc.val||''}" onchange="disc.val=+this.value||0;render()"></div>
-    <div class="padk">${['7','8','9','4','5','6','1','2','3','<','0','C'].map(k=>`<button onclick="key('${k}')" aria-label="${k==='<'?'Backspace':k==='C'?'Reset quantity':'Digit '+k}">${k==='<'?'⌫':k}</button>`).join('')}</div>
-    <div class="sums"><div class="row mute"><span>Subtotal</span><span>${money(c.sub)}</span></div>${c.d?`<div class="row mute"><span>Discount</span><span>−${money(c.d)}</span></div>`:''}<div class="row mute"><span>Tax (${TR()}%)${c.tb<c.sub-c.d-.004?' on '+money(c.tb):''}</span><span>${money(c.tax)}</span></div>${c.elig?`<div class="row mute"><span>EBT eligible</span><span>${money(c.elig)}</span></div>`:''}
-    <div class="grand"><span>Total</span><span>${money(c.total)}</span></div></div>
-  </aside>
-  <section>
-    <div class="groups">${cats.map(x=>`<button class="${cat===x?'on':''}" ${x==='All'?'':`style="--h:${hue(x)}"`} onclick="cat='${x}';render()">${x}</button>`).join('')}</div>
-    <div class="grid">${list.map(p=>`<button class="tile" style="--h:${hue(p.cat)}" ${!p.nt&&p.stock<=0?'disabled':''} onclick="add(${p.id})">${p.nt?'':`<span class="bd">${p.stock<=0?'Sold out':p.stock}</span>`}<b>${esc(p.name)}</b><span class="pp">${money(p.price)}</span></button>`).join('')||'<div class="empty">No items match your search.</div>'}</div>
-    <div class="actions"><button onclick="hold()" ${cart.length?'':'disabled'}>Hold</button><button onclick="cart=[];sel=null;disc={type:'%',val:0};cust='';render()" ${cart.length?'':'disabled'}>Clear</button>
-      <button class="pay" onclick="payModal()" ${cart.length?'':'disabled'}><span>Pay</span><span>${money(c.total)}</span></button></div>
-  </section></div>`}
+  const all=S.products,cats=[...new Set(all.map(p=>p.cat))],cnt=c=>all.filter(p=>p.cat===c).length,qq=q.trim().toLowerCase();
+  const list=all.filter(p=>(cat==='All'||p.cat===cat)&&(p.name.toLowerCase().includes(qq)||(qq&&((p.bc||[]).includes(q.trim())||(p.pk||[]).some(k=>k.c===q.trim())))));
+  const c=calc(),inC=id=>(cart.find(l=>l.id===id)||{}).qty||0,items=cart.reduce((a,l)=>a+l.qty,0),P=id=>S.products.find(x=>x.id===id)||{};
+  const ini=n=>n.split(/\s+/).filter(w=>/^[A-Za-z0-9]/.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'•';
+  const tile=p=>{const out=!p.nt&&p.stock<=0,n=inC(p.id),tg=[p.ebt?'EBT':'',p.tx?'No tax':''].filter(Boolean);
+    return`<button class="pc ${n?'has':''}" style="--h:${hue(p.cat)}" ${out?'disabled':''} onclick="add(${p.id})" aria-label="${esc(p.name)}, ${money(p.price)}${p.nt?'':', '+(out?'sold out':p.stock+' in stock')}${n?', '+n+' in this sale':''}">
+      <div class="pb"><div class="ntop">${p.img?`<img class="th" src="/img/${p.id}.jpg?v=${p.img}" alt="" loading="lazy">`:''}<span class="pn">${esc(p.name)}</span></div>${tg.length?`<span class="tgs">${tg.join(' · ')}</span>`:''}<div class="pft"><span class="pr">${money(p.price)}</span>${n?`<span class="inq">×${n}</span>`:''}${p.nt?'':`<span class="st ${out?'out':p.stock<=5?'lo':''}">${out?'Sold out':p.stock<=5?'Only '+p.stock+' left':p.stock+' left'}</span>`}</div></div></button>`};
+  const line=l=>{const p=P(l.id),tg=[p.ebt?'EBT':'',p.tx?'No tax':'',p.na?'':'ID'].filter(Boolean);
+    return`<div class="sl ${l.id===sel?'sel':''}" onclick="sel=${l.id};buf='';render()">
+      <span class="nm">${esc(l.name)}</span><span class="lt">${money(l.price*l.qty)}</span>
+      <span class="mt"><span class="qs" onclick="event.stopPropagation()"><button onclick="chg(${l.id},-1)" aria-label="One less ${esc(l.name)}">−</button><span>${l.qty}</span><button onclick="chg(${l.id},1)" aria-label="One more ${esc(l.name)}">+</button></span>× ${money(l.price)}${tg.map(t=>`<span class="tg">${t}</span>`).join('')}${disc.val&&noDisc(l.id)?'<span class="tg">No discount</span>':''}</span>
+      <button class="rmv" onclick="event.stopPropagation();rm(${l.id})" aria-label="Remove ${esc(l.name)}">Remove</button></div>`};
+  const charge=`<button class="charge" onclick="payModal()" ${cart.length?'':'disabled'}><span>Charge${items?` · ${items} item${items>1?'s':''}`:''}</span><span>${money(c.total)}</span></button>`;
+  return`<div class="reg">
+  <section class="rp">
+    <div class="rhead"><h2>Register</h2><span class="who-chip"><i>${esc(ini(cashier||'?'))}</i>${esc(cashier)} ·${S.locs.length>1?` <select aria-label="Store" onchange="setLoc(this.value)">${S.locs.map(l=>`<option value="${l.id}" ${l.id===CUR?'selected':''}>${esc(l.name)}</option>`).join('')}</select>`:' '+esc(locName())}</span>
+      <div class="sbox">${IK.search}<input id="search" placeholder="Search items or scan a barcode" aria-label="Search items or scan a barcode" value="${esc(q)}" onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();if(byBC(this.value)){scan(this.value);q='';render()}else if(list.length===1&&!list[0].nt&&list[0].stock<=0){toast(list[0].name+' is sold out')}else toast('No item has barcode '+this.value.trim())}" oninput="q=this.value;render();const e=document.getElementById('search');e.focus();e.setSelectionRange(e.value.length,e.value.length)"><kbd>${IK.scan}Scan ready</kbd></div></div>
+    <div class="cats" role="tablist" aria-label="Categories"><button data-all class="${cat==='All'?'on':''}" onclick="cat='All';render()"><i></i>All <small>${all.length}</small></button>${cats.map(x=>`<button class="${cat===x?'on':''}" style="--h:${hue(x)}" onclick="cat=${esc(JSON.stringify(x))};render()"><i></i>${esc(x)} <small>${cnt(x)}</small></button>`).join('')}</div>
+    <div class="pgrid">${list.map(tile).join('')||`<div class="empty" style="grid-column:1/-1">No items match “${esc(q)}”.</div>`}</div>
+    <div class="paybar">${charge}</div>
+  </section>
+  <aside class="sale" aria-label="Current sale">
+    <div class="sh"><div><b>Current sale</b><div class="mute">Receipt #${S.receiptNo+1}${cust?' · '+esc(cust)+' · '+pts(cust)+' pts':''}</div></div>${S.held.length?`<a href="#" style="color:var(--acc);font-weight:600;font-size:14px" onclick="heldModal();return false">${S.held.length} on hold</a>`:''}</div>
+    <div class="stools">
+      <button class="${sxOpen==='cust'||cust?'on':''}" onclick="sxToggle('cust')">${IK.user}Customer</button>
+      <button class="${sxOpen==='disc'||disc.val?'on':''}" onclick="sxToggle('disc')">${IK.tag}Discount</button>
+      <button class="${padOn?'on':''}" onclick="padOn=!padOn;render()">${IK.pad}Keypad</button>
+      <button onclick="hold()" ${cart.length?'':'disabled'}>${IK.hold}Hold</button>
+      <button onclick="if(cart.length&&!confirm('Clear this sale?'))return;cart=[];sel=null;disc={type:'%',val:0};cust='';render()" ${cart.length?'':'disabled'}>${IK.clear}Clear</button></div>
+    ${sxOpen==='cust'?`<div class="sx"><input id="scust" placeholder="Customer phone for rewards" aria-label="Customer phone" inputmode="tel" value="${esc(cust)}" onchange="cust=this.value.trim();disc.r=0;if(cust&&!(pts(cust)>=100))sxOpen='';render()" onkeydown="if(event.key==='Enter')this.blur()">${cust?`<div class="row" style="font-size:14px"><span>${pts(cust)} reward points</span>${pts(cust)>=100&&!disc.r?`<a href="#" style="color:var(--acc);font-weight:600" onclick="disc={type:'$',val:5,r:1};sxOpen='';render();return false">Redeem 100 pts for $5 off</a>`:''}</div>`:''}</div>`:''}
+    ${sxOpen==='disc'?`<div class="sx"><div class="two"><select aria-label="Discount type" onchange="disc.type=this.value;render()"><option ${disc.type==='%'?'selected':''}>%</option><option ${disc.type==='$'?'selected':''}>$</option></select><input id="sdisc" type="number" min="0" step="any" placeholder="Discount" aria-label="Discount amount" value="${disc.val||''}" onchange="disc.val=+this.value||0;sxOpen='';render()" onkeydown="if(event.key==='Enter')this.blur()"></div>${disc.val?`<a href="#" style="color:var(--acc);font-size:14px" onclick="disc={type:'%',val:0};render();return false">Remove discount</a>`:''}</div>`:''}
+    <div class="slines">${cart.length?cart.map(line).join(''):`<div class="sempty">${IK.cart}<b style="color:var(--ink)">No items yet</b><span>Scan a barcode or tap an item to start a sale.</span></div>`}</div>
+    ${padOn?`<div class="sx"><span class="mute" style="font-size:13px">${sel&&cart.some(l=>l.id===sel)?'Type a quantity for the selected line':'Tap a line, then type its quantity'}</span><div class="padk">${['7','8','9','4','5','6','1','2','3','<','0','C'].map(k=>`<button onclick="key('${k}')" aria-label="${k==='<'?'Backspace':k==='C'?'Reset quantity':'Digit '+k}">${k==='<'?'⌫':k}</button>`).join('')}</div></div>`:''}
+    <div class="sfoot">
+      <div class="row mute"><span>Subtotal</span><span>${money(c.sub)}</span></div>${c.d?`<div class="row" style="color:var(--good)"><span>Discount${disc.r?' (rewards)':''}</span><span>−${money(c.d)}</span></div>`:''}
+      <div class="row mute"><span>Tax (${TR()}%)${c.tb<c.sub-c.d-.004?' on '+money(c.tb):''}</span><span>${money(c.tax)}</span></div>${c.elig?`<div class="row mute"><span>EBT eligible</span><span>${money(c.elig)}</span></div>`:''}
+      <div class="grand"><span>Total</span><span>${money(c.total)}</span></div>
+      ${charge}</div>
+  </aside></div>`}
 function chk(){const t=cashDueNow();$('#fin').disabled=!((!$('#age')||$('#age').checked)&&(!t||(+($('#tend')||{}).value||0)+0.001>=t))}
 const poTotal=o=>o.lines.reduce((a,l)=>a+l.qty*l.cost,0);
 const poNo=()=>Math.max(0,...S.pos.map(p=>p.no))+1;
