@@ -692,7 +692,7 @@ ${n?`<div class="bulkbar"><b>${n} item${n>1?'s':''} selected</b><button class="p
 <table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" aria-label="Select all shown items" ${allSel?'checked':''} ${L.length?'':'disabled'} onchange="selAll(this.checked)"></th><th>Item</th><th>Category</th><th>Tags</th><th class="num">Price</th><th class="num">Stock here</th><th>Stock by store</th><th></th></tr></thead><tbody>
 ${L.map(p=>`<tr><td><input type="checkbox" style="width:auto" aria-label="Select ${esc(p.name)}" ${psel.has(p.id)?'checked':''} onchange="pick(${p.id},this.checked)"></td><td>${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}" alt="" loading="lazy" style="width:30px;height:30px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">`:''}${esc(p.name)}${p.sup?`<div class="mute" style="font-size:12px">${esc(p.sup)}</div>`:''}${p.nd?'<div class="mute" style="font-size:12px">No discount</div>':''}${p.na?'':'<div class="mute" style="font-size:12px">Age restricted</div>'}${p.tx||p.ebt?`<div class="mute" style="font-size:12px">${[p.tx?'Tax exempt':'',p.ebt?'EBT eligible':''].filter(Boolean).join(' · ')}</div>`:''}${p.web&&(p.ch||[]).length?`<div style="font-size:12px;color:var(--acc)">Online: ${p.ch.map(chName).join(', ')}</div>`:''}</td><td class="mute">${esc(p.cat)}</td>
 <td>${(p.tags||[]).map(t=>`<span class="tag" role="button" tabindex="0" title="Show items tagged ${esc(t)}" onclick="fset('tag',INVT[${tg.indexOf(t)}])">${esc(t)}</span>`).join('')}</td><td class="num">${money(p.price)}</td>
-${p.nt?'<td class="num mute">Not tracked</td>':`<td class="num ${p.stock<=5?'low':''}">${p.stock}${p.stock<=5?' · low':''}</td>`}<td>${p.nt?'<span class="mute">Not tracked</span>':`<span style="display:flex;gap:4px;flex-wrap:wrap">${S.locs.map(l=>{const o=p.L[l.id]||{},n=o.stock||0;return`<span class="tag" style="cursor:default;${n<=0?'opacity:.55':n<=5?'color:var(--warn)':''}" title="${esc(l.name)}${o.price!=null&&o.price!==p.base?' · price '+money(o.price):''}">${esc(l.name)} <b>${n}</b></span>`}).join('')}<span class="mute" style="font-size:12px;align-self:center">= ${S.locs.reduce((a,l)=>a+((p.L[l.id]||{}).stock||0),0)}</span></span>`}${S.locs.some(l=>{const o=p.L[l.id]||{};return o.price!=null&&o.price!==p.base})?`<div class="mute" style="font-size:12px">${S.locs.filter(l=>(p.L[l.id]||{}).price!=null).map(l=>esc(l.name)+' '+money(p.L[l.id].price)).join(' · ')}</div>`:''}</td><td class="num"><button onclick="prodModal(${p.id})">Edit</button></td></tr>`).join('')||`<tr><td colspan="8" class="empty">No items match these filters.</td></tr>`}</tbody></table></div>${(window.INVC=cats,window.INVT=tg,window.INVS=sups,'')}`;
+${p.nt?'<td class="num mute">Not tracked</td>':`<td class="num ${p.stock<=5?'low':''}">${p.stock}${p.stock<=5?' · low':''}</td>`}<td>${p.nt?'<span class="mute">Not tracked</span>':`<span style="display:flex;gap:4px;flex-wrap:wrap">${S.locs.map(l=>{const o=p.L[l.id]||{},n=o.stock||0;return`<span class="tag" style="cursor:default;${n<=0?'opacity:.55':n<=5?'color:var(--warn)':''}" title="${esc(l.name)}${o.price!=null&&o.price!==p.base?' · price '+money(o.price):''}">${esc(l.name)} <b>${n}</b></span>`}).join('')}<span class="mute" style="font-size:12px;align-self:center">= ${S.locs.reduce((a,l)=>a+((p.L[l.id]||{}).stock||0),0)}</span></span>`}${S.locs.some(l=>{const o=p.L[l.id]||{};return o.price!=null&&o.price!==p.base})?`<div class="mute" style="font-size:12px">${S.locs.filter(l=>(p.L[l.id]||{}).price!=null).map(l=>esc(l.name)+' '+money(p.L[l.id].price)).join(' · ')}</div>`:''}</td><td class="num"><button onclick="prodModal(${p.id})" ${isAdmin()?'':'hidden'}>Edit</button>${!isAdmin()&&canStats()?`<button onclick="statsModal(${p.id})">Stats</button>`:''}</td></tr>`).join('')||`<tr><td colspan="8" class="empty">No items match these filters.</td></tr>`}</tbody></table></div>${(window.INVC=cats,window.INVT=tg,window.INVS=sups,'')}`;
 }
 // Shelf labels and price tags. Prints through the browser, so any Zebra or DYMO printer with its normal driver works.
 const C128='212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
@@ -744,14 +744,14 @@ function pAdvice(p,locId){
 function pStats(p){
   const now=Date.now(),D=864e5,all=S.sales.filter(s=>!s.refunded&&s.lines.some(l=>l.id===p.id));
   const win=d=>{let q=0,r=0;all.filter(s=>s.at>=now-d*D).forEach(s=>s.lines.forEach(l=>{if(l.id===p.id){q+=l.qty;r+=l.qty*l.price*(s.sub?(s.sub-(s.d||0))/s.sub:1)}}));return{q,r}};
-  const w7=win(7),w30=win(30),w90=win(90),prof=w30.r-w30.q*(p.cost||0);
-  if(!all.length)return`<div class="panel" style="grid-column:1/-1"><h3>Sales and stock advice</h3><div class="empty">No sales of this item yet. Advice appears once it starts selling.</div></div>`;
+  const w7=win(7),w30=win(30),w90=win(90),prof=!seeCost()||p.cost==null?NaN:w30.r-w30.q*p.cost; // hidden cost: show '–', never a made-up profit
+  if(!all.length)return`<div class="panel" style="grid-column:1/-1"><h3>Sales and stock advice</h3><div class="empty">No sales of this item yet. Advice appears once it starts selling.</div>${isAdmin()?roForm(p,S.locs.map(l=>({l,st:(p.L[l.id]||{}).stock||0,ord:0}))):''}</div>`;
   const wk=[...Array(12)].map((_,i)=>{const a=now-(12-i)*7*D,b=a+7*D;let q=0;all.forEach(s=>{if(s.at>=a&&s.at<b)s.lines.forEach(l=>{if(l.id===p.id)q+=l.qty})});return q}),mx=Math.max(1,...wk);
   const by={};all.forEach(s=>{if(s.cust)by[s.cust]=(by[s.cust]||0)+1});const cu=Object.keys(by).length,rep=Object.values(by).filter(n=>n>1).length,rr=cu?rep/cu:0;
   const loyal=rr>=.3&&rep>=2,z=loyal?2.05:1.65,cover=LEAD.d+LEAD.c;
   const rows=S.locs.map(l=>{const a=pAdvice(p,l.id),st=(p.L[l.id]||{}).stock||0;
     let tgt=Math.ceil(a.rate*cover+z*a.sd*Math.sqrt(LEAD.d));if(a.s90>0)tgt=Math.max(tgt,1);
-    const left=a.rate>0?st/a.rate:Infinity;return{l,st,tgt,ord:Math.max(0,tgt-st),left,a}});
+    const oo=onOrder(p.id,l.id),left=a.rate>0?st/a.rate:Infinity;return{l,st,tgt,oo,ord:Math.max(0,tgt-st-oo),left,a}});
   const tot=pAdvice(p),trend=tot.r56>0?(tot.r14-tot.r56)/tot.r56:0;
   const last=Math.max(...all.map(s=>s.at)),need=rows.filter(r=>r.ord>0);
   const tips=[];
@@ -764,12 +764,30 @@ function pStats(p){
   if(!tot.s90)tips.push('No sales in the last 90 days. Consider a discount or not reordering.');
   return`<div class="panel" style="grid-column:1/-1"><h3>Sales and stock advice</h3>
   <div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">
-  ${[['Sold, 7 days',w7.q],['Sold, 30 days',w30.q],['Sold, 90 days',w90.q],['Sales, 30 days',money(w30.r)],['Profit, 30 days',money(prof)+(w30.r?' · '+Math.round(prof/w30.r*100)+'%':'')],['Customers',cu?cu+(cu?' · '+Math.round(rr*100)+'% came back':''):'none recorded'],['Last sold',new Date(last).toLocaleDateString([],{month:'short',day:'numeric'})]].map(x=>`<div class="stat"><b style="font-size:20px">${x[1]}</b><span class="mute">${x[0]}</span></div>`).join('')}</div>
+  ${[['Sold, 7 days',w7.q],['Sold, 30 days',w30.q],['Sold, 90 days',w90.q],['Sales, 30 days',money(w30.r)],['Profit, 30 days',money(prof)+(w30.r&&!Number.isNaN(prof)?' · '+Math.round(prof/w30.r*100)+'%':'')],['Customers',cu?cu+(cu?' · '+Math.round(rr*100)+'% came back':''):'none recorded'],['Last sold',new Date(last).toLocaleDateString([],{month:'short',day:'numeric'})]].map(x=>`<div class="stat"><b style="font-size:20px">${x[1]}</b><span class="mute">${x[0]}</span></div>`).join('')}</div>
   <div class="bars" style="height:110px" aria-label="Units sold per week, last 12 weeks">${wk.map((q,i)=>`<div class="${i===11?'on':''}" title="${q} sold"><span>${q}</span><i style="height:${q/mx*100}%"></i><span>${i===11?'This wk':(11-i)+'w'}</span></div>`).join('')}</div>
-  <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th class="num">Sells per week</th><th class="num">In stock</th><th class="num">Lasts</th><th class="num">Suggested to carry</th><th class="num">Order</th></tr></thead><tbody>
-  ${rows.map(r=>`<tr><td>${esc(r.l.name)}</td><td class="num">${(r.a.rate*7).toFixed(1)}</td><td class="num ${r.st<r.tgt?'low':''}">${p.nt?'Not tracked':r.st}</td><td class="num">${isFinite(r.left)?Math.floor(r.left)+' days':'–'}</td><td class="num"><b>${r.tgt}</b></td><td class="num">${r.ord||'–'}</td></tr>`).join('')}</tbody></table></div>
+  <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th class="num">Sells per week</th><th class="num">In stock</th><th class="num">Lasts</th><th class="num">Suggested to carry</th><th class="num">On order</th><th class="num">Order</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td>${esc(r.l.name)}</td><td class="num">${(r.a.rate*7).toFixed(1)}</td><td class="num ${r.st<r.tgt?'low':''}">${p.nt?'Not tracked':r.st}</td><td class="num">${isFinite(r.left)?Math.floor(r.left)+' days':'–'}</td><td class="num"><b>${r.tgt}</b></td><td class="num">${r.oo||'–'}</td><td class="num">${r.ord||'–'}</td></tr>`).join('')}</tbody></table></div>
+  ${isAdmin()?roForm(p,rows):''}
   <div style="background:var(--bg);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px"><b>Advice</b>${tips.map(t=>`<span>• ${t}</span>`).join('')}</div>
   <span class="mute" style="font-size:13px">Based on sales at each store, with recent weeks counting more. Assumes delivery takes <input type="number" min="0" max="60" value="${LEAD.d}" style="width:56px;display:inline-block" aria-label="Delivery days" onchange="LEAD.d=Math.max(0,parseInt(this.value)||0);try{localStorage.setItem('till-lead',JSON.stringify(LEAD))}catch(e){};$('#pstats').outerHTML=pStatsBox(${p.id})"> days and you order every <input type="number" min="1" max="60" value="${LEAD.c}" style="width:56px;display:inline-block" aria-label="Days between orders" onchange="LEAD.c=Math.max(1,parseInt(this.value)||1);try{localStorage.setItem('till-lead',JSON.stringify(LEAD))}catch(e){};$('#pstats').outerHTML=pStatsBox(${p.id})"> days.</span></div>`}
+// Re-order from the item's stats: quantities per store go onto a draft purchase order for the item's supplier at that store.
+function roForm(p,rows){return`<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px"><b>Re-order</b>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end">${rows.map(r=>`<label style="display:flex;flex-direction:column;gap:2px"><span class="mute" style="font-size:13px">${esc(r.l.name)}</span><input id="ro_${r.l.id}" type="number" min="0" step="1" style="width:90px" value="${r.ord||0}" aria-label="Quantity to order for ${esc(r.l.name)}"></label>`).join('')}
+  <button class="pri" onclick="pReorder(${p.id})">Add to purchase order</button></div>
+  <span class="mute" style="font-size:13px">Supplier: <b>${esc(p.sup||'Unassigned')}</b>. Goes on a draft order for each store (added to an existing draft for the same supplier), ready to check and send under Orders.</span></div>`}
+function pReorder(id){const p=S.products.find(x=>x.id===id);if(!p)return;const sup=p.sup||'Unassigned',made=[];
+  S.locs.forEach(l=>{const e=document.getElementById('ro_'+l.id),q=e?Math.max(0,parseInt(e.value)||0):0;if(!q)return;
+    let o=S.pos.find(x=>x.sup===sup&&x.status==='draft'&&(x.loc||S.locs[0].id)===l.id);
+    if(o){const x=o.lines.find(y=>y.id===id);if(x)x.qty=q;else o.lines.push({id,name:p.name,qty:q,cost:p.cost||0})}
+    else{o={no:poNo(),sup,lines:[{id,name:p.name,qty:q,cost:p.cost||0}],status:'draft',at:Date.now(),loc:l.id};S.pos.push(o)}
+    made.push('PO-'+o.no+' ('+l.name+')')});
+  if(!made.length){toast('Enter a quantity to order');return}
+  save();const b=$('#pstats');if(b)b.outerHTML=pStatsBox(id);toast('Added to draft '+made.join(', ')+'. Check and send it under Orders.')}
+// Read-only stats for employees ticked "Item stats" in Settings.
+const canStats=()=>isAdmin()||(!!me&&rsHas('st',me.n));
+function statsModal(id){if(!canStats()){toast('Admin access needed');return}const p=S.products.find(x=>x.id===id);if(!p)return;
+  modal(`<b style="font-size:18px">${esc(p.name)}</b>${pStatsBox(id)}<button onclick="closeM()">Close</button>`);const m=$('.modal>div');if(m){m.style.maxWidth='900px';m.style.width='100%';m.style.maxHeight='90vh';m.style.overflow='auto'}}
 const pStatsBox=id=>`<div id="pstats" style="grid-column:1/-1">${pStats(S.products.find(p=>p.id===id)).replace('style="grid-column:1/-1"','')}</div>`;
 
 // Receive stock: pick a store, scan or search items, enter quantity and cost. Prices can be set by hand
@@ -1000,7 +1018,7 @@ function cntHistory(){const L=Object.entries(CH()).sort((a,b)=>b[1].at-a[1].at).
 // Employee page access is stored as lists of names in S.rset: v_<page> (view the page, read only).
 // Actions: rc = receive stock, ct = count stock. cs = see unit costs (and cost-based figures like profit).
 const BO_PAGES=[['inventory','Inventory'],['orders','Orders'],['reports','Reports'],['daily','Daily'],['insights','Insights'],['dashboard','Dashboard']];
-const ACC_COLS=[...BO_PAGES.map(([v,t])=>['v_'+v,t,'Pages']),['rc','Receive stock','Actions'],['ct','Count stock','Actions'],['cs','See costs','Costs']];
+const ACC_COLS=[...BO_PAGES.map(([v,t])=>['v_'+v,t,'Pages']),['st','Item stats','Pages'],['rc','Receive stock','Actions'],['ct','Count stock','Actions'],['cs','See costs','Costs']];
 function rsAll(k,on){const emp=users().filter(u=>u.role!=='admin').map(u=>u.n);S.rset={...RS(),[k]:on?emp:[]};save();render()}
 function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().filter(u=>u.role==='admin');
   const grp=[...new Set(ACC_COLS.map(c=>c[2]))];
@@ -1014,6 +1032,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
    <tr><td class="mute">Everyone</td>${ACC_COLS.map(([k,t])=>{const all=emp.every(u=>rsHas(k,u.n));return`<td style="text-align:center"><button style="font-size:12px;padding:4px 8px" onclick="rsAll('${k}',${!all})">${all?'None':'All'}</button></td>`}).join('')}</tr>
    </tbody></table></div>`:'<div class="empty">No employees yet. Tap "Add staff, PINs and roles".</div>'}
    <div style="display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:13px" class="mute">
+    <span><b>Item stats</b> shows an item's sales, profit and stock advice. Employees open it with the Stats button on the Inventory page, so tick Inventory too. Only admins can re-order from it.</span>
     <span><b>Back office pages</b> are view only for employees. Buttons that change things (edit items, prices, orders, closing the day, refunds) still need an admin.</span>
     <span><b>Receive stock</b> and <b>Count stock</b> add a button to their menu. What they enter waits for an admin to approve it under Inventory before stock changes.</span>
     <span><b>See costs</b>: without it, unit costs are never sent to their device, and cost, profit and margin show as "–" on any page they can open.</span>
@@ -1688,7 +1707,7 @@ document.addEventListener('keydown',e=>{
   if(e.key.length===1)scB+=e.key});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 syncStaff();checkMe();poke();
 render();
