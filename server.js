@@ -34,6 +34,7 @@ async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_docs (id text PRIMARY KEY, data jsonb NOT NULL, seq bigint NOT NULL)`);
   await pool.query(`CREATE SEQUENCE IF NOT EXISTS pos_seq`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_img (id integer PRIMARY KEY, mime text NOT NULL, data bytea NOT NULL, ver text NOT NULL)`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS pos_inv (id text PRIMARY KEY, name text NOT NULL, pages integer NOT NULL, at bigint NOT NULL, data bytea NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sig (id text PRIMARY KEY, name text NOT NULL, data text NOT NULL, at bigint NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sessions (token text PRIMARY KEY, name text NOT NULL, exp bigint NOT NULL)`);
   await pool.query(`DELETE FROM pos_sessions WHERE exp < $1`, [Date.now()]);
@@ -98,7 +99,8 @@ function empRcv(who, cur, q) {
     const r = q[k];
     if (!/^[a-z0-9]{4,24}$/.test(k) || k in old || !isObj(r)) continue;
     const lines = (Array.isArray(r.lines) ? r.lines : []).slice(0, 500).filter(l => isObj(l) && Number.isInteger(l.id) && Number.isInteger(l.qty) && l.qty > 0 && l.qty < 1e6).map(l => ({ id: l.id, qty: l.qty }));
-    if (lines.length) add[k] = { at: Date.now(), loc: String(r.loc || '').slice(0, 60), by: who.n, lines };
+    const inv = isObj(r.inv) && /^[a-f0-9]{24}$/.test(String(r.inv.id)) ? { id: r.inv.id, pg: Math.max(0, Math.min(500, parseInt(r.inv.pg) || 0)) } : null;
+    if (lines.length) add[k] = { at: Date.now(), loc: String(r.loc || '').slice(0, 60), by: who.n, lines, ...(inv ? { inv } : {}) };
   }
   return Object.keys(add).length ? add : null;
 }
@@ -407,7 +409,7 @@ const routes = {
     const row = r.rows[0];
     if (!row || (who.role !== 'admin' && row.name !== who.n)) return [404, { error: 'Not found' }];
     const m = /^data:image\/png;base64,(.+)$/.exec(row.data);
-    return ['raw', Buffer.from(m ? m[1] : '', 'base64')];
+    return ['raw', Buffer.from(m ? m[1] : '', 'base64'), 'image/png'];
   },
 
   'GET /api/woo': async (req, b, who) => {
@@ -433,6 +435,28 @@ const routes = {
     const ver = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 10);
     await pool.query(`INSERT INTO pos_img (id,mime,data,ver) VALUES ($1,$2,$3,$4) ON CONFLICT (id) DO UPDATE SET mime=EXCLUDED.mime,data=EXCLUDED.data,ver=EXCLUDED.ver`, [id, m[1], buf, ver]);
     return { ver };
+  },
+
+  // Invoice PDF for a delivery (photos joined into one PDF by the till). Admins and employees ticked
+  // "Can receive stock" may upload; admins or the person who uploaded it may open it.
+  'POST /api/invoice': async (req, b, who) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    if (who.role !== 'admin' && !rsHas(await getDoc((s, a) => pool.query(s, a), 'pos_g'), 'rc', who.n)) return [403, { error: 'Not allowed to receive stock' }];
+    const m = /^data:application\/pdf;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.data || ''));
+    if (!m) return [400, { error: 'Not a PDF' }];
+    const buf = Buffer.from(m[1], 'base64');
+    if (buf.length > 20 * 1024 * 1024) return [413, { error: 'Invoice is too large (max 20 MB)' }];
+    if (buf.subarray(0, 5).toString() !== '%PDF-') return [400, { error: 'Not a PDF' }];
+    const id = crypto.randomBytes(12).toString('hex'), pages = Math.max(0, Math.min(500, parseInt(b.pages) || 0));
+    await pool.query('INSERT INTO pos_inv (id,name,pages,at,data) VALUES ($1,$2,$3,$4,$5)', [id, who.n, pages, Date.now(), buf]);
+    return { id, pages };
+  },
+  'GET /api/invoice': async (req, b, who, url) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    const r = await pool.query('SELECT name,data FROM pos_inv WHERE id=$1', [String(url.searchParams.get('id') || '')]);
+    const row = r.rows[0];
+    if (!row || (who.role !== 'admin' && row.name !== who.n)) return [404, { error: 'Not found' }];
+    return ['raw', row.data, 'application/pdf'];
   },
 
   // Admin: download everything as one JSON file (keep it safe; free databases expire).
@@ -466,10 +490,10 @@ const server = http.createServer(async (req, res) => {
     }
     const h = routes[req.method + ' ' + url.pathname];
     if (!h) return send(res, 404, 'Not found');
-    const body = req.method === 'POST' ? await readBody(req) : {};
+    const body = req.method === 'POST' ? await readBody(req, url.pathname === '/api/invoice' ? 28 * 1024 * 1024 : undefined) : {};
     const who = url.pathname === '/api/status' || url.pathname === '/api/setup' || url.pathname === '/api/login' ? null : await whoIs(req);
     const out = await h(req, body, who, url);
-    if (Array.isArray(out) && out[0] === 'raw') { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600' }); return res.end(out[1]); }
+    if (Array.isArray(out) && out[0] === 'raw') { res.writeHead(200, { 'Content-Type': out[2] || 'application/octet-stream', 'Cache-Control': 'private, max-age=3600' }); return res.end(out[1]); }
     if (Array.isArray(out)) return send(res, out[0], out[1], out[2]);
     return send(res, 200, out);
   } catch (e) {
