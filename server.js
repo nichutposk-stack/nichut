@@ -81,7 +81,7 @@ const hasAdmin = us => us.some(u => u.role === 'admin' && u.h && u.s);
 function publicDoc(id, data) {
   if (id !== 'pos_g' || !data) return data;
   const d = { ...data };
-  d.users = (data.users || []).map(u => ({ n: u.n, role: u.role, h: !!u.h, ...(u.role === 'admin' && u.h && !(u.pl >= 6) ? { wk: 1 } : {}) }));
+  d.users = (data.users || []).map(u => ({ n: u.n, role: u.role, h: !!u.h, ...(u.role === 'admin' && u.ac ? { ac: 1 } : u.role === 'admin' && u.h && !(u.pl >= 6) ? { wk: 1 } : {}) }));
   return d;
 }
 // Admin settings, person by person: pos_g.rset.rc = employees who may receive stock,
@@ -435,6 +435,89 @@ setInterval(() => { const t = Date.now();
 function tooMany(req) { const ip = ipOf(req), t = Date.now(), h = ipHits.get(ip) || { at: t, n: 0 };
   if (t - h.at > 6e4) { h.at = t; h.n = 0 } h.n++; ipHits.set(ip, h); return h.n > 600; }
 async function audit(kind, name, ip, info) { try { await pool.query('INSERT INTO pos_audit (at,kind,name,ip,info) VALUES ($1,$2,$3,$4,$5)', [Date.now(), kind, name ? String(name).slice(0, 60) : null, ip || null, info ? String(info).slice(0, 200) : null]); } catch (e) { console.error('audit', e.message); } }
+
+// ---------- admin sign-in: email + password + authenticator app ----------
+// Admins sign in with email and password, then a 6-digit code from an authenticator app
+// (or a one-time backup code). Employees keep their PIN for the register.
+// Stored on the admin's entry in pos_g.users (never sent to browsers, see publicDoc):
+//   ac = account is on, em = email, ps/ph = password salt/hash, tk = sealed app secret,
+//   tl = last code step used (a code works once), bk = hashed backup codes, pend = sealed setup in progress.
+const QR = require('./qr');
+const MAIL = { key: process.env.RESEND_API_KEY || '', from: process.env.MAIL_FROM || 'Bill Bex <onboarding@resend.dev>' };
+const APP_URL = (process.env.APP_URL || PUBLIC_URL || 'https://billbex.com').replace(/\/+$/, '');
+const mailOn = () => !!MAIL.key;
+const okEmail = e => typeof e === 'string' && e.length <= 120 && /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(e);
+const okPassword = p => typeof p === 'string' && p.length >= 10 && p.length <= 128;
+const hashPw = (pw, salt) => 'p1$' + crypto.scryptSync(String(pw), 'billbex-pw:' + salt, 32, { N: 16384, r: 8, p: 1 }).toString('hex');
+const DUMMY_SALT = newSalt();
+const pwMatches = (u, pw) => { const ok = !!(u && u.ph && u.ps) && same(hashPw(pw, u.ps), u.ph); if (!u || !u.ph) hashPw(pw, DUMMY_SALT); return ok; }; // same work either way
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const b32enc = buf => { let bits = '', out = ''; for (const b of buf) bits += b.toString(2).padStart(8, '0'); for (let i = 0; i < bits.length; i += 5) out += B32[parseInt(bits.slice(i, i + 5).padEnd(5, '0'), 2)]; return out; };
+const b32dec = s => { let bits = ''; for (const c of String(s).toUpperCase().replace(/[^A-Z2-7]/g, '')) bits += B32.indexOf(c).toString(2).padStart(5, '0'); const out = []; for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2)); return Buffer.from(out); };
+function totpAt(secret, step) {
+  const c = Buffer.alloc(8); c.writeBigUInt64BE(BigInt(step));
+  const h = crypto.createHmac('sha1', b32dec(secret)).update(c).digest(), o = h[19] & 15;
+  return String((((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1e6).padStart(6, '0');
+}
+// Returns the matching time step (so it can't be used twice), or 0.
+function totpCheck(secret, code, last = 0) {
+  code = String(code || '').replace(/\s/g, '');
+  if (!secret || !/^\d{6}$/.test(code)) return 0;
+  const now = Math.floor(Date.now() / 30000);
+  for (const s of [now, now - 1, now + 1]) if (s > last && same(totpAt(secret, s), code)) return s;
+  return 0;
+}
+const bkHash = c => crypto.createHash('sha256').update('bk:' + String(c).toLowerCase().replace(/[^a-z0-9]/g, '')).digest('hex');
+const newBackupCodes = () => [...Array(8)].map(() => { const t = b32enc(crypto.randomBytes(5)).toLowerCase(); return t.slice(0, 4) + '-' + t.slice(4, 8); });
+// Check an authenticator code or a backup code for admin u (changes u: marks the code used). Returns 'app', 'backup' or ''.
+function secondStep(u, code) {
+  const sec = (unseal(u.tk) || {}).s, step = totpCheck(sec, code, u.tl || 0);
+  if (step) { u.tl = step; return 'app'; }
+  const h = bkHash(code), i = (u.bk || []).findIndex(x => same(x, h));
+  if (String(code || '').replace(/[^a-z0-9]/gi, '').length === 8 && i >= 0) { u.bk.splice(i, 1); return 'backup'; }
+  return '';
+}
+const adminByEmail = (us, em) => us.find(u => u.role === 'admin' && u.ac && u.h && u.em === em);
+// Short-lived steps between screens, kept in memory: password checked -> waiting for code; reset links.
+const tickets = new Map(), resets = new Map();
+setInterval(() => { const t = Date.now(); for (const m of [tickets, resets]) for (const [k, v] of m) if (v.exp < t) m.delete(k); }, 6e4).unref();
+// Wrong password/code limits, shared with PIN sign-in: 5 per account then a growing lock, 15 per device per 15 minutes.
+function gateCheck(key, ip, now = Date.now()) {
+  const f = ipFails.get(ip); if (f && now < f.until) return 'Too many wrong tries from this device. Try again in ' + Math.ceil((f.until - now) / 6e4) + ' minutes.';
+  const t = tries.get(key); if (t && now < t.until) { const w = Math.ceil((t.until - now) / 1000); return 'Too many wrong tries. Wait ' + (w > 90 ? Math.ceil(w / 60) + ' minutes.' : w + ' seconds.'); }
+  return '';
+}
+async function gateFail(key, ip, kind, name) {
+  const now = Date.now(), t = tries.get(key) || { n: 0, locks: 0, until: 0, at: now }, f = ipFails.get(ip) || { n: 0, at: now, until: 0 };
+  t.n++; t.at = now;
+  if (t.n >= 5) { t.n = 0; t.locks++; t.until = now + Math.min(36e5, 6e4 * Math.pow(2, t.locks - 1)); await audit('lock', name, ip, 'locked ' + Math.round((t.until - now) / 6e4) + ' min'); }
+  tries.set(key, t);
+  if (now - f.at > 15 * 6e4) { f.n = 0; f.at = now; } f.n++;
+  if (f.n >= 15) { f.n = 0; f.until = now + 30 * 6e4; await audit('block', name, ip, 'device blocked 30 min'); }
+  ipFails.set(ip, f);
+  await audit(kind, name, ip);
+}
+// Change one admin's entry inside a transaction. fn(u, g) returns an error text or a result object.
+async function withAdmin(name, fn) {
+  return tx(async q => {
+    const g = await getDoc(q, 'pos_g'), u = g && (g.users || []).find(x => x.n === name && x.role === 'admin');
+    if (!u) return { err: 'Admin not found' };
+    const out = await fn(u, g, q);
+    if (typeof out === 'string') return { err: out };
+    await putDoc(q, 'pos_g', g);
+    return out || {};
+  });
+}
+async function sendMail(to, subject, text, html) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+  try {
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', signal: c.signal, headers: { Authorization: 'Bearer ' + MAIL.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: MAIL.from, to: [to], subject, text, html }) });
+    if (!r.ok) throw new Error('Resend said ' + r.status + ': ' + (await r.text()).slice(0, 200));
+  } finally { clearTimeout(t); }
+}
+const escH = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const forgotHits = new Map(); // per email and per device: 3 emails an hour
+const AUTH_ROUTES = new Set(['/api/login-email', '/api/login-code', '/api/forgot', '/api/reset']);
 async function newSession(name) {
   const token = crypto.randomBytes(32).toString('hex');
   await pool.query('INSERT INTO pos_sessions (token,name,exp) VALUES ($1,$2,$3)', [tokHash(token), name, Date.now() + SESSION_HOURS * 36e5]);
@@ -467,7 +550,7 @@ function readBody(req, limit = 8 * 1024 * 1024) {
 const routes = {
   'GET /api/status': async () => {
     const us = await users();
-    return { ok: true, setup: hasAdmin(us), staff: us.filter(u => u.h).map(u => ({ n: u.n, role: u.role })) };
+    return { ok: true, setup: hasAdmin(us), staff: us.filter(u => u.h).map(u => ({ n: u.n, role: u.role, ...(u.role === 'admin' && u.ac ? { em: 1 } : {}) })), mail: mailOn() };
   },
 
   // First run only: create the owner (admin) and upload this device's existing data.
@@ -500,6 +583,7 @@ const routes = {
     const t = tries.get(name) || { n: 0, locks: 0, until: 0, at: now };
     if (now < t.until) { const w = Math.ceil((t.until - now) / 1000); return [429, { error: 'Too many wrong tries. Wait ' + (w > 90 ? Math.ceil(w / 60) + ' minutes.' : w + ' seconds.') }]; }
     const u = (await users()).find(x => x.n === name && x.h && x.s);
+    if (u && u.role === 'admin' && u.ac) return [403, { error: 'Admins sign in with email and password', email: 1 }];
     if (!u || !okPin(b.pin) || !pinMatches(u, b.pin)) {
       t.n++; t.at = now;
       if (t.n >= 5) { t.n = 0; t.locks++; t.until = now + Math.min(36e5, 6e4 * Math.pow(2, t.locks - 1)); await audit('lock', name, ip, 'locked ' + Math.round((t.until - now) / 6e4) + ' min'); }
@@ -516,6 +600,130 @@ const routes = {
     return { token: await newSession(u.n), me: { n: u.n, role: u.role } };
   },
 
+
+  // Admin step 1: email + password. Gives a ticket for step 2.
+  'POST /api/login-email': async (req, b) => {
+    const em = String(b.email || '').trim().toLowerCase().slice(0, 120), ip = ipOf(req), key = 'em:' + em;
+    const wait = gateCheck(key, ip); if (wait) return [429, { error: wait }];
+    const u = adminByEmail(await users(), em);
+    if (!pwMatches(u, String(b.password || '').slice(0, 200)) || !u) { await gateFail(key, ip, 'fail', u ? u.n : '(unknown) ' + em); return [401, { error: 'Wrong email or password' }]; }
+    const ticket = crypto.randomBytes(32).toString('hex');
+    tickets.set(tokHash(ticket), { n: u.n, exp: Date.now() + 5 * 6e4, tries: 0 });
+    return { ticket, name: u.n };
+  },
+  // Admin step 2: the 6-digit code from the authenticator app, or a backup code.
+  'POST /api/login-code': async (req, b) => {
+    const ip = ipOf(req), tk = tokHash(String(b.ticket || '')), t = tickets.get(tk);
+    if (!t || t.exp < Date.now()) return [401, { error: 'Sign-in timed out. Enter your email and password again.', restart: 1 }];
+    const wait = gateCheck('n:' + t.n, ip); if (wait) return [429, { error: wait }];
+    const r = await withAdmin(t.n, u => { const k = u.ac && secondStep(u, b.code); return k ? { k } : 'bad'; });
+    if (r.err) {
+      await gateFail('n:' + t.n, ip, 'fail-code', t.n);
+      if (++t.tries >= 5) { tickets.delete(tk); return [401, { error: 'Too many wrong codes. Start again.', restart: 1 }]; }
+      return [401, { error: 'That code is not right. Wait for the next code, and check the time on your phone is set automatically.' }];
+    }
+    tickets.delete(tk); tries.delete('n:' + t.n);
+    const us = await users(), u = us.find(x => x.n === t.n);
+    await audit('login', u.n, ip, r.k === 'backup' ? 'with a backup code' : 'email + app code');
+    return { token: await newSession(u.n), me: { n: u.n, role: u.role }, backupLeft: (u.bk || []).length };
+  },
+  // Signed-in admin without email sign-in yet: step 1 of setup. Gives the QR code for the authenticator app.
+  'POST /api/account/start': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const em = String(b.email || '').trim().toLowerCase(), pw = String(b.password || '');
+    if (!okEmail(em)) return [400, { error: 'Enter a valid email address' }];
+    if (!okPassword(pw)) return [400, { error: 'Use a password of at least 10 characters' }];
+    if (pw.toLowerCase().includes(em.split('@')[0]) && em.split('@')[0].length > 3) return [400, { error: 'Do not use your email name in the password' }];
+    const secret = b32enc(crypto.randomBytes(20));
+    const r = await withAdmin(who.n, (u, g) => {
+      if (u.ac) return 'Email sign-in is already on. Change it in Settings, Security.';
+      if ((g.users || []).some(x => x !== u && x.em === em)) return 'Another person already uses that email';
+      const ps = newSalt(); u.pend = seal({ em, ps, ph: hashPw(pw, ps), s: secret, at: Date.now() });
+    });
+    if (r.err) return [400, { error: r.err }];
+    const uri = 'otpauth://totp/Bill%20Bex:' + encodeURIComponent(em) + '?secret=' + secret + '&issuer=' + encodeURIComponent('Bill Bex') + '&algorithm=SHA1&digits=6&period=30';
+    return { qr: QR.svg(uri, 200), secret: secret.match(/.{1,4}/g).join(' ') };
+  },
+  // Setup step 2: prove the app works with one code. Turns email sign-in on and gives backup codes once.
+  'POST /api/account/confirm': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const codes = newBackupCodes();
+    const r = await withAdmin(who.n, u => {
+      const p = unseal(u.pend);
+      if (!p || Date.now() - p.at > 30 * 6e4) { delete u.pend; return 'Setup timed out. Start again.'; }
+      const step = totpCheck(p.s, b.code); if (!step) return 'That code is not right. Wait for the next code, and check the time on your phone is set automatically.';
+      Object.assign(u, { ac: 1, em: p.em, ps: p.ps, ph: p.ph, tk: seal({ s: p.s }), tl: step, bk: codes.map(bkHash) }); delete u.pend;
+    });
+    if (r.err) return [400, { error: r.err }];
+    await pool.query('DELETE FROM pos_sessions WHERE name=$1 AND token<>$2', [who.n, who.token]);
+    await audit('account-on', who.n, ipOf(req), 'email sign-in turned on');
+    return { codes };
+  },
+  // Change password (needs the current password and a code).
+  'POST /api/account/password': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const ip = ipOf(req), wait = gateCheck('n:' + who.n, ip); if (wait) return [429, { error: wait }];
+    if (!okPassword(String(b.password || ''))) return [400, { error: 'Use a new password of at least 10 characters' }];
+    const r = await withAdmin(who.n, u => {
+      if (!u.ac) return 'Email sign-in is not on';
+      if (!pwMatches(u, String(b.current || '')) || !secondStep(u, b.code)) return 'bad';
+      u.ps = newSalt(); u.ph = hashPw(b.password, u.ps);
+    });
+    if (r.err === 'bad') { await gateFail('n:' + who.n, ip, 'fail-code', who.n); return [400, { error: 'Current password or code is not right' }]; }
+    if (r.err) return [400, { error: r.err }];
+    await pool.query('DELETE FROM pos_sessions WHERE name=$1 AND token<>$2', [who.n, who.token]);
+    await audit('password', who.n, ip, 'password changed, other devices signed out');
+    return { ok: true };
+  },
+  // New backup codes (old ones stop working). Needs an app code.
+  'POST /api/account/backup': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const ip = ipOf(req), wait = gateCheck('n:' + who.n, ip); if (wait) return [429, { error: wait }];
+    const codes = newBackupCodes();
+    const r = await withAdmin(who.n, u => { if (!u.ac) return 'Email sign-in is not on'; if (secondStep(u, b.code) !== 'app') return 'bad'; u.bk = codes.map(bkHash); });
+    if (r.err === 'bad') { await gateFail('n:' + who.n, ip, 'fail-code', who.n); return [400, { error: 'That code is not right' }]; }
+    if (r.err) return [400, { error: r.err }];
+    await audit('backup-codes', who.n, ip, 'new backup codes');
+    return { codes };
+  },
+  'GET /api/account': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const u = (await users()).find(x => x.n === who.n) || {};
+    return { on: !!u.ac, email: u.ac ? u.em : '', backupLeft: (u.bk || []).length, mail: mailOn() };
+  },
+  // Forgot password: emails a reset link (30 minutes, one use). Always answers the same, so it can't be used to find emails.
+  'POST /api/forgot': async (req, b) => {
+    const em = String(b.email || '').trim().toLowerCase().slice(0, 120), ip = ipOf(req), now = Date.now();
+    const hit = k => { const h = forgotHits.get(k) || []; const r = h.filter(t => t > now - 36e5); r.push(now); forgotHits.set(k, r); return r.length > 3; };
+    const over = hit('e:' + em) | hit('i:' + ip);
+    if (!mailOn()) return { ok: true, mail: false };
+    const u = okEmail(em) && !over && adminByEmail(await users(), em);
+    if (u) {
+      const token = crypto.randomBytes(32).toString('hex');
+      resets.set(tokHash(token), { n: u.n, exp: now + 30 * 6e4, tries: 0 });
+      const link = APP_URL + '/pos#reset=' + token;
+      try {
+        await sendMail(u.em, 'Reset your Bill Bex password',
+          `Hi ${u.n},\n\nSomeone asked to reset the password for your Bill Bex admin sign-in. If it was you, open this link within 30 minutes:\n\n${link}\n\nYou will also need a code from your authenticator app (or a backup code).\n\nIf it was not you, ignore this email. Your password stays the same.`,
+          `<p>Hi ${escH(u.n)},</p><p>Someone asked to reset the password for your Bill Bex admin sign-in. If it was you, open this link within 30 minutes:</p><p><a href="${escH(link)}">Reset my password</a></p><p>You will also need a code from your authenticator app (or a backup code).</p><p>If it was not you, ignore this email. Your password stays the same.</p>`);
+        await audit('reset-sent', u.n, ip);
+      } catch (e) { console.error('reset email', e.message); await audit('mail-error', u.n, ip, e.message); }
+    }
+    return { ok: true, mail: true };
+  },
+  // Reset password from the emailed link. Still needs the app code or a backup code.
+  'POST /api/reset': async (req, b) => {
+    const ip = ipOf(req), k = tokHash(String(b.token || '')), t = resets.get(k);
+    if (!t || t.exp < Date.now()) return [400, { error: 'This reset link has expired or was already used. Ask for a new one.' }];
+    if (!okPassword(String(b.password || ''))) return [400, { error: 'Use a password of at least 10 characters' }];
+    const wait = gateCheck('n:' + t.n, ip); if (wait) return [429, { error: wait }];
+    const r = await withAdmin(t.n, u => { if (!u.ac || !secondStep(u, b.code)) return 'bad'; u.ps = newSalt(); u.ph = hashPw(b.password, u.ps); });
+    if (r.err) { await gateFail('n:' + t.n, ip, 'fail-code', t.n); if (++t.tries >= 5) resets.delete(k); return [400, { error: 'That code is not right' }]; }
+    resets.delete(k);
+    await pool.query('DELETE FROM pos_sessions WHERE name=$1', [t.n]);
+    await audit('password-reset', t.n, ip, 'by email link, all devices signed out');
+    return { ok: true };
+  },
   // Admin: sign-in history and security events, newest first.
   'GET /api/audit': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
@@ -589,10 +797,16 @@ const routes = {
         if (u.role === 'admin' && role !== 'admin' && u.h && admins() < 2) return 'Keep at least one admin with a PIN';
         if (role === 'admin' && u.role !== 'admin' && u.h && !(u.pl >= 6)) return 'Give ' + u.n + ' a 6 to 8 digit PIN first, then make them an admin';
         u.role = role;
+        if (role !== 'admin') for (const k of ['ac', 'em', 'ps', 'ph', 'tk', 'tl', 'bk', 'pend']) delete u[k];
       } else if (b.op === 'pin') {
         if (u.role === 'admin' ? !okAdminPin(b.pin) : !okPin(b.pin)) return u.role === 'admin' ? 'Admin PINs must be 6 to 8 digits' : 'PIN must be 4 to 8 digits';
         setPin(u, b.pin);
         await q('DELETE FROM pos_sessions WHERE name=$1 AND name<>$2', [u.n, who.n]);
+      } else if (b.op === 'signin') { // turn off another admin's email sign-in, so they use their PIN and set it up again
+        if (u.n === who.n) return 'Use Settings, Security for your own sign-in';
+        if (!u.ac) return u.n + ' does not use email sign-in';
+        for (const k of ['ac', 'em', 'ps', 'ph', 'tk', 'tl', 'bk', 'pend']) delete u[k];
+        await q('DELETE FROM pos_sessions WHERE name=$1', [u.n]);
       } else if (b.op === 'del') {
         if (u.n === who.n) return 'You cannot remove yourself';
         if (u.role === 'admin' && u.h && admins() < 2) return 'Keep at least one admin with a PIN';
@@ -781,9 +995,9 @@ const server = http.createServer(async (req, res) => {
     if (!h) return send(res, 404, 'Not found');
     if (tooMany(req)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' }, { 'Retry-After': '60' });
     if (url.pathname === '/api/setup' && hasAdmin(await users())) return send(res, 409, { error: 'This POS is already set up. Sign in instead.' });
-    const lim = { '/api/invoice': 28 * 1024 * 1024, '/api/login': 4096, '/api/logout': 4096, '/api/logout-all': 4096, '/api/users': 8192 }[url.pathname];
+    const lim = { '/api/invoice': 28 * 1024 * 1024, '/api/login': 4096, '/api/logout': 4096, '/api/logout-all': 4096, '/api/users': 8192, '/api/login-email': 4096, '/api/login-code': 4096, '/api/forgot': 4096, '/api/reset': 4096, '/api/account/start': 4096, '/api/account/confirm': 4096, '/api/account/password': 4096, '/api/account/backup': 4096 }[url.pathname];
     const body = req.method === 'POST' ? await readBody(req, lim) : {};
-    const who = url.pathname === '/api/status' || url.pathname === '/api/setup' || url.pathname === '/api/login' ? null : await whoIs(req);
+    const who = url.pathname === '/api/status' || url.pathname === '/api/setup' || url.pathname === '/api/login' || AUTH_ROUTES.has(url.pathname) ? null : await whoIs(req);
     const out = await h(req, body, who, url);
     if (Array.isArray(out) && out[0] === 'raw') { res.writeHead(200, { 'Content-Type': out[2] || 'application/octet-stream', 'Cache-Control': 'private, max-age=3600', 'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'", 'Content-Disposition': 'inline' }); return res.end(out[1]); }
     if (Array.isArray(out)) return send(res, out[0], out[1], out[2]);
