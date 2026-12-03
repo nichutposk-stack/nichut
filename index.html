@@ -688,7 +688,7 @@ ${rq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-dire
 <div class="row" style="flex-wrap:wrap;align-items:center;gap:8px"><div class="pfs"><span class="mute">Saved filters:</span>${PF().map((f,i)=>`<span class="pf"><button class="${act&&sameF(f.f)?'on':''}" onclick="pfApply(${i})">${esc(f.n)}</button><button class="x" aria-label="Delete saved filter ${esc(f.n)}" onclick="pfDel(${i})">✕</button></span>`).join('')||'<span class="mute">none yet. Set a filter, then tap Save filter.</span>'}</div>
 <span style="display:flex;gap:6px;flex-wrap:wrap">${act?`<button onclick="fclear()">Clear filters</button><button onclick="pfSave()">Save filter</button>${L.length&&!n?`<button class="pri" onclick="selAll(true);bulkModal()">Bulk edit these ${L.length}</button><button onclick="labelModal(fList().map(p=>p.id))">Print labels for these ${L.length}</button>`:''}`:''}</span></div></div>
 ${n?`<div class="bulkbar"><b>${n} item${n>1?'s':''} selected</b><button class="pri" onclick="bulkModal()">Bulk edit</button><button onclick="labelModal(selP().map(p=>p.id))">Print labels</button><button onclick="psel.clear();render()">Deselect all</button></div>`:''}
-<div class="panel scroll"><div class="row" style="margin-bottom:8px"><b>${act?L.length+' of '+S.products.length+' items':'Items and stock'}</b><span><button onclick="prodModal()">Add item</button> <button class="pri" onclick="rcvOpen()">Receive stock</button> <button onclick="cntOpen()">Count stock</button> <button onclick="cntHistory()">Past counts</button> <button onclick="xferModal()">Transfer stock</button> <button onclick="taxModal()">Tax rate</button> <button onclick="onlineModal()">Online selling</button></span></div>
+<div class="panel scroll"><div class="row" style="margin-bottom:8px"><b>${act?L.length+' of '+S.products.length+' items':'Items and stock'}</b><span><button onclick="prodModal()">Add item</button> <button class="pri" onclick="rcvOpen()">Receive stock</button> <button onclick="cntOpen()">Count stock</button> <button onclick="cntHistory()">Past counts</button> <button onclick="rcvHistory()">Delivery history</button> <button onclick="xferModal()">Transfer stock</button> <button onclick="taxModal()">Tax rate</button> <button onclick="onlineModal()">Online selling</button></span></div>
 <table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" aria-label="Select all shown items" ${allSel?'checked':''} ${L.length?'':'disabled'} onchange="selAll(this.checked)"></th><th>Item</th><th>Category</th><th>Tags</th><th class="num">Price</th><th class="num">Stock here</th><th>Stock by store</th><th></th></tr></thead><tbody>
 ${L.map(p=>`<tr><td><input type="checkbox" style="width:auto" aria-label="Select ${esc(p.name)}" ${psel.has(p.id)?'checked':''} onchange="pick(${p.id},this.checked)"></td><td>${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}" alt="" loading="lazy" style="width:30px;height:30px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">`:''}${esc(p.name)}${p.sup?`<div class="mute" style="font-size:12px">${esc(p.sup)}</div>`:''}${p.nd?'<div class="mute" style="font-size:12px">No discount</div>':''}${p.na?'':'<div class="mute" style="font-size:12px">Age restricted</div>'}${p.tx||p.ebt?`<div class="mute" style="font-size:12px">${[p.tx?'Tax exempt':'',p.ebt?'EBT eligible':''].filter(Boolean).join(' · ')}</div>`:''}${p.web&&(p.ch||[]).length?`<div style="font-size:12px;color:var(--acc)">Online: ${p.ch.map(chName).join(', ')}</div>`:''}</td><td class="mute">${esc(p.cat)}</td>
 <td>${(p.tags||[]).map(t=>`<span class="tag" role="button" tabindex="0" title="Show items tagged ${esc(t)}" onclick="fset('tag',INVT[${tg.indexOf(t)}])">${esc(t)}</span>`).join('')}</td><td class="num">${money(p.price)}</td>
@@ -814,6 +814,7 @@ function rcvDraw(){const nm=id=>(S.products.find(p=>p.id===id)||{name:'?'}).name
      <span class="mute" style="font-size:13px">You can always type a different price in the New price box.</span></div>
    <div class="mute" style="font-size:13px">Which employees may receive stock or see costs is set in <a href="#" onclick="closeM();setView('settings');return false" style="color:var(--acc)">Settings → Employee access</a>.</div>`:`<span class="mute" style="font-size:13px">Enter how many of each item arrived. An admin checks and approves it before the stock is added.</span>${Object.values(RQ()).filter(x=>x.by===me.n).length?`<span class="mute" style="font-size:13px">You have ${Object.values(RQ()).filter(x=>x.by===me.n).length} delivery waiting for approval.</span>`:''}`}
   </div>
+  ${invBox()}
   <div class="panel scroll"><table><thead><tr><th>Item</th><th class="num">Has now</th><th class="num">Received</th>${SC?'<th class="num">Unit cost</th>':''}<th class="num">Price now</th>${A?'<th class="num">New price</th>':''}<th></th></tr></thead><tbody>
   ${RC.rows.map((r,i)=>{const p=S.products.find(x=>x.id===r.id),st=(p.L[RC.loc]||{}).stock||0,up=r.cost>r.oldCost+.004;return`<tr><td>${esc(nm(r.id))}</td><td class="num">${p.nt?'–':st}</td>
    <td class="num"><input id="rq${i}" type="number" min="0" value="${r.qty}" style="width:72px" aria-label="Quantity received" onchange="rcSet(${i},'qty',this.value)"></td>
@@ -825,20 +826,78 @@ function rcvDraw(){const nm=id=>(S.products.find(p=>p.id===id)||{name:'?'}).name
   <div class="ifoot"><button class="pri big" ${units?'':'disabled'} onclick="rcSave()">${A?(RC.q?'Approve and add ':'Add ')+units:'Send '+units} unit${units===1?'':'s'} ${A?'to':'for approval at'} ${esc(locName(RC.loc))}${val&&SC?' · '+money(val):''}${chg&&A?' · '+chg+' price change'+(chg>1?'s':''):''}</button><button onclick="closeM()">Cancel</button></div>
   </div></div>`;
   if(fid){const e=document.getElementById(fid);if(e){e.focus();try{e.setSelectionRange(fs,fs)}catch(x){}}}}
-function rcSave(){if(!isAdmin()){if(!empRcv()){toast('Admin access needed');return}return rcSaveEmp()}const lines=[];RC.rows.filter(r=>r.qty>0||Math.abs(r.price-r.oldPrice)>.004).forEach(r=>{const p=S.products.find(x=>x.id===r.id);if(!p)return;
+/* ---- Invoice for a delivery: photos of each page are joined, top to bottom, into one PDF ---- */
+// RC.pg = pages [{jpg: Uint8Array, w, h, th: thumbnail}] or [{pdf: Uint8Array, name}] for an uploaded PDF.
+// The PDF is uploaded when the delivery is saved; RC.inv = {id, pg} then goes with the delivery record.
+async function toJpg(file){const url=URL.createObjectURL(file);try{
+  const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('bad'));i.src=url});
+  const sc=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*sc),h=Math.round(im.naturalHeight*sc);
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);
+  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.8)),t=document.createElement('canvas'),ts=110/Math.max(w,h);t.width=Math.round(w*ts);t.height=Math.round(h*ts);t.getContext('2d').drawImage(c,0,0,t.width,t.height);
+  return{jpg:new Uint8Array(await b.arrayBuffer()),w,h,th:t.toDataURL('image/jpeg',.6)}}finally{URL.revokeObjectURL(url)}}
+function mkPdf(pgs){const enc=new TextEncoder(),parts=[],offs=[];let len=0;const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length},obj=i=>offs[i]=len;
+  put('%PDF-1.4\n%âãÏÓ\n');obj(1);put('1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n');
+  obj(2);put(`2 0 obj<</Type/Pages/Count ${pgs.length}/Kids[${pgs.map((_,k)=>(3+3*k)+' 0 R').join(' ')}]>>endobj\n`);
+  pgs.forEach((p,k)=>{const W=612,H=Math.round(612*p.h/p.w*100)/100,a=3+3*k,cs=`q ${W} 0 0 ${H} 0 0 cm /I${k} Do Q`;
+    obj(a);put(`${a} 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Resources<</XObject<</I${k} ${a+1} 0 R>>>>/Contents ${a+2} 0 R>>endobj\n`);
+    obj(a+1);put(`${a+1} 0 obj<</Type/XObject/Subtype/Image/Width ${p.w}/Height ${p.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${p.jpg.length}>>stream\n`);put(p.jpg);put('\nendstream endobj\n');
+    obj(a+2);put(`${a+2} 0 obj<</Length ${cs.length}>>stream\n${cs}\nendstream endobj\n`)});
+  const N=3+3*pgs.length,xr=len;put(`xref\n0 ${N}\n0000000000 65535 f \n`+offs.slice(1,N).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer<</Size ${N}/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF\n`);
+  const out=new Uint8Array(len);let o=0;parts.forEach(b=>{out.set(b,o);o+=b.length});return out}
+const invPdf=()=>!RC||!RC.pg||!RC.pg.length?null:RC.pg[0].pdf?RC.pg[0].pdf:mkPdf(RC.pg);
+async function invFiles(fl){if(!RC)return;const fs=[...(fl||[])];if(!fs.length)return;
+  const pdfs=fs.filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)),imgs=fs.filter(f=>!pdfs.includes(f));
+  if(pdfs.length){if(pdfs.length>1||imgs.length||(RC.pg||[]).length){toast('Add one PDF on its own, or photos of the pages');return}
+    if(pdfs[0].size>20e6){toast('That PDF is over 20 MB');return}RC.pg=[{pdf:new Uint8Array(await pdfs[0].arrayBuffer()),name:pdfs[0].name}];delete RC.inv;rcvDraw();return}
+  if((RC.pg||[]).some(p=>p.pdf)){toast('Remove the PDF first to use photos instead');return}
+  imgs.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));RC.busy=1;rcvDraw();
+  let bad=0;for(const f of imgs){try{(RC.pg=RC.pg||[]).push(await toJpg(f))}catch(e){bad++}}
+  if(!RC)return;RC.busy=0;delete RC.inv;rcvDraw();if(bad)toast(bad+' file'+(bad>1?'s':'')+' could not be read. Use JPG or PNG photos.')}
+function invDrop(e){e.preventDefault();const z=e.currentTarget;if(z)z.style.background='';invFiles(e.dataTransfer&&e.dataTransfer.files)}
+function invMove(i,d){const a=RC.pg,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];delete RC.inv;rcvDraw()}
+function invDel(i){RC.pg.splice(i,1);delete RC.inv;rcvDraw()}
+function invPreview(){const b=invPdf();if(!b)return;window.open(URL.createObjectURL(new Blob([b],{type:'application/pdf'})),'_blank')}
+async function invUpload(){const b=invPdf();if(!b)return true;if(RC.inv)return true;
+  if(!srvOn()){toast('Invoices are only kept when the till is connected to the server');return true}
+  if(b.length>20e6){toast('The invoice PDF is over 20 MB. Use fewer or smaller photos.');return false}
+  let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));
+  const r=await api('POST','/api/invoice',{data:'data:application/pdf;base64,'+btoa(s),pages:RC.pg[0].pdf?0:RC.pg.length}).catch(()=>({ok:false,j:{}}));
+  if(!r.ok){toast((r.j&&r.j.error)||'Could not upload the invoice. Try again.');return false}
+  RC.inv={id:r.j.id,pg:r.j.pages||RC.pg.length};return true}
+async function invOpen(id){const w=window.open('','_blank');try{const r=await fetch('/api/invoice?id='+encodeURIComponent(id),{headers:{Authorization:'Bearer '+stok}});
+  if(!r.ok)throw 0;const u=URL.createObjectURL(await r.blob());if(w)w.location=u;else location.href=u}catch(e){if(w)w.close();toast('Could not open the invoice')}}
+function invBox(){const P=RC.pg||[],q=RC.q&&RQ()[RC.q];
+  if(!P.length&&q&&q.inv)return`<div class="panel row" style="align-items:center;margin-bottom:12px"><span>Invoice from ${esc(q.by)}: ${q.inv.pg?q.inv.pg+' page'+(q.inv.pg>1?'s':''):'PDF'}</span><button onclick="invOpen('${q.inv.id}')">View invoice</button></div>`;
+  return`<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:10px">
+  ${P.length&&P[0].pdf?`<div class="row" style="align-items:center"><span>Invoice: <b>${esc(P[0].name)}</b> <span class="mute">${(P[0].pdf.length/1e6).toFixed(1)} MB</span></span><span><button onclick="invPreview()">View</button> <button onclick="RC.pg=[];delete RC.inv;rcvDraw()">Remove</button></span></div>`
+  :`<label id="invz" for="invf" style="display:block;border:2px dashed var(--line);border-radius:14px;padding:${P.length?'12px':'22px'} 16px;text-align:center;cursor:pointer" ondragover="event.preventDefault();this.style.background='var(--soft,rgba(255,90,31,.08))'" ondragleave="this.style.background=''" ondrop="invDrop(event)">
+    <b>${RC.busy?'Reading pages…':P.length?'Drop more pages here or click to add':'Drop invoice pages here or click to upload'}</b><br><span class="mute" style="font-size:13px">Select every page of a photographed invoice. They scan as one PDF, top to bottom.</span></label>
+   <input id="invf" type="file" accept="image/*,application/pdf" multiple style="display:none" onchange="invFiles(this.files);this.value=''">
+   ${P.length?`<div style="display:flex;gap:10px;flex-wrap:wrap">${P.map((p,i)=>`<div style="display:flex;flex-direction:column;align-items:center;gap:4px"><img src="${p.th}" alt="Page ${i+1}" style="height:110px;border:1px solid var(--line);border-radius:6px;background:#fff"><span class="mute" style="font-size:12px">Page ${i+1}</span><span style="display:flex;gap:2px"><button style="padding:2px 8px" aria-label="Move page ${i+1} up" onclick="invMove(${i},-1)" ${i?'':'disabled'}>↑</button><button style="padding:2px 8px" aria-label="Move page ${i+1} down" onclick="invMove(${i},1)" ${i<P.length-1?'':'disabled'}>↓</button><button style="padding:2px 8px" aria-label="Remove page ${i+1}" onclick="invDel(${i})">✕</button></span></div>`).join('')}</div>
+   <div class="row" style="align-items:center"><span class="mute">${P.length} page${P.length>1?'s':''} · one PDF, page 1 on top</span><button onclick="invPreview()">Preview PDF</button></div>`:''}`}
+  </div>`}
+function rcvHistory(){const A=isAdmin(),L=(S.rcv||[]).slice(-150).reverse();
+  modal(`<b>Delivery history</b>${L.length?`<div style="max-height:60vh;overflow:auto"><table><thead><tr><th>Date</th><th>Store</th><th>By</th><th class="num">Units</th>${A?'<th class="num">Value</th>':''}<th>Invoice</th></tr></thead><tbody>${L.map(r=>`<tr><td>${new Date(r.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</td><td>${esc(locName(r.loc))}</td><td>${esc(r.by||'')}${r.ok&&r.ok!==r.by?`<div class="mute" style="font-size:12px">approved by ${esc(r.ok)}</div>`:''}</td><td class="num">${(r.lines||[]).reduce((a,l)=>a+(l.qty||0),0)}</td>${A?`<td class="num">${money((r.lines||[]).reduce((a,l)=>a+(l.qty||0)*(l.cost||0),0))}</td>`:''}<td>${r.inv?`<button onclick="invOpen('${r.inv.id}')">View${r.inv.pg?' ('+r.inv.pg+' p)':''}</button>`:'<span class="mute">–</span>'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No deliveries yet.</div>'}<button onclick="closeM()">Close</button>`)}
+/* ---- end invoice ---- */
+async function rcSave(){if(!RC||RC.saving)return;if(!isAdmin()&&!empRcv()){toast('Admin access needed');return}
+  if(RC.busy){toast('Still reading the invoice pages');return}
+  RC.saving=1;const b=$('.ifoot .pri');if(b){b.disabled=true;b.textContent='Saving invoice…'}
+  const ok=await invUpload();if(!RC)return;RC.saving=0;if(!ok){rcvDraw();return}
+  return isAdmin()?rcSave0():rcSaveEmp()}
+function rcSave0(){const lines=[];RC.rows.filter(r=>r.qty>0||Math.abs(r.price-r.oldPrice)>.004).forEach(r=>{const p=S.products.find(x=>x.id===r.id);if(!p)return;
   const o=p.L[RC.loc]=p.L[RC.loc]||{stock:0};if(!p.nt)o.stock=(o.stock||0)+r.qty;
   if(r.cost>0)p.cost=r.cost;
   if(Math.abs(r.price-r.oldPrice)>.004){if(RCR.all){p.base=r.price;S.locs.forEach(l=>{if(p.L[l.id])delete p.L[l.id].price})}else{if(Math.abs(r.price-p.base)<.004)delete o.price;else o.price=r.price}}
   lines.push({id:r.id,qty:r.qty,cost:r.cost,oldCost:r.oldCost,price:r.price,oldPrice:r.oldPrice})});
   if(!lines.length){toast('Nothing to receive');return}
   const qd=RC.q&&RQ()[RC.q];if(RC.q)delete RQ()[RC.q];
-  S.rcv=S.rcv||[];S.rcv.push({at:Date.now(),loc:RC.loc,by:qd?qd.by:cashier||'',...(qd?{ok:cashier||'',emp:1}:{}),lines});if(S.rcv.length>300)S.rcv=S.rcv.slice(-300);
+  const inv=RC.inv||(qd&&qd.inv);S.rcv=S.rcv||[];S.rcv.push({at:Date.now(),loc:RC.loc,by:qd?qd.by:cashier||'',...(qd?{ok:cashier||'',emp:1}:{}),...(inv?{inv}:{}),lines});if(S.rcv.length>300)S.rcv=S.rcv.slice(-300);
   cart.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p)l.price=p.price});
   const u=lines.reduce((a,l)=>a+l.qty,0),where=locName(RC.loc);RC=null;save();closeM();render();toast('Added '+u+' unit'+(u===1?'':'s')+' to '+where)}
 // Employees only add stock: no cost or price changes, and no costs in the log.
 function rcSaveEmp(){const lines=RC.rows.filter(r=>r.qty>0&&S.products.some(p=>p.id===r.id)).map(r=>({id:r.id,qty:r.qty}));
   if(!lines.length){toast('Nothing to receive');return}
-  const at=Date.now(),k=at.toString(36)+Math.random().toString(36).slice(2,6);RQ()[k]={at,loc:RC.loc,by:cashier||'',lines};
+  const at=Date.now(),k=at.toString(36)+Math.random().toString(36).slice(2,6);RQ()[k]={at,loc:RC.loc,by:cashier||'',lines,...(RC.inv?{inv:RC.inv}:{})};
   const u=lines.reduce((a,l)=>a+l.qty,0);RC=null;save();closeM();render();toast(u+' unit'+(u===1?'':'s')+' sent to an admin for approval')}
 // Admin: open a delivery an employee entered, check it, add costs, then approve (adds the stock) or reject.
 function rcvReview(k){const d=RQ()[k];if(!d){toast('Already handled');render();return}
