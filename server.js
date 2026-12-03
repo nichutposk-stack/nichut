@@ -22,7 +22,7 @@ const PUBLIC_FILES = {
   '/icons/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
   '/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
 };
-const DOC_ID = /^pos_(g|cust|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2})$/;
+const DOC_ID = /^pos_(g|cust|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2})$/;
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = o => JSON.parse(JSON.stringify(o));
 const hashPin = (pin, salt) => crypto.createHash('sha256').update(salt + ':' + pin).digest('hex');
@@ -34,6 +34,7 @@ async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_docs (id text PRIMARY KEY, data jsonb NOT NULL, seq bigint NOT NULL)`);
   await pool.query(`CREATE SEQUENCE IF NOT EXISTS pos_seq`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_img (id integer PRIMARY KEY, mime text NOT NULL, data bytea NOT NULL, ver text NOT NULL)`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS pos_sig (id text PRIMARY KEY, name text NOT NULL, data text NOT NULL, at bigint NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sessions (token text PRIMARY KEY, name text NOT NULL, exp bigint NOT NULL)`);
   await pool.query(`DELETE FROM pos_sessions WHERE exp < $1`, [Date.now()]);
   // One-time clean-up: warehouse stock was removed, so add any warehouse numbers into the store's stock.
@@ -79,6 +80,7 @@ const noCost = a => (Array.isArray(a) ? a : []).map(x => isObj(x) ? (({ cost, ol
 // What a signed-in person receives. Employees don't get unit costs unless an admin allows it.
 function docFor(who, id, data, g) {
   data = publicDoc(id, data);
+  if (data && id.startsWith('pos_T_') && who.role !== 'admin') return { ...data, sh: Object.fromEntries(Object.entries(data.sh || {}).filter(([k, v]) => v && v.by === who.n)) };
   if (!data || !hideCost(who, g)) return data;
   if (id === 'pos_g') return { ...data, products: noCost(data.products), rcv: (data.rcv || []).map(r => isObj(r) ? { ...r, lines: noCost(r.lines) } : r) };
   if (id.startsWith('pos_L_')) return { ...data, pos: (data.pos || []).map(o => isObj(o) ? { ...o, lines: noCost(o.lines) } : o) };
@@ -110,6 +112,37 @@ function dmerge(t, p) {
 }
 const pick = (o, ks) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => ks.includes(k)));
 
+// Time clock (pos_T_<day>.sh): employees only touch their own shifts, and the server clock sets every time:
+// clock in, break start/end, clock out. After clocking out they sign; a signed shift can no longer be changed by them.
+const KEY = /^[a-z0-9]{4,24}$/;
+function empShift(who, id, cur, sh) {
+  if (!isObj(sh)) return {};
+  const old = cur && isObj(cur.sh) ? cur.sh : {}, out = {}, now = Date.now(), day = Date.parse(id.slice(6) + 'T12:00:00Z');
+  for (const k of Object.keys(sh).slice(0, 10)) {
+    const v = sh[k], o = old[k];
+    if (!isObj(v)) continue;
+    if (!o) { // clock in
+      if (!KEY.test(k) || !(Math.abs(day - now) < 2.5 * 864e5)) continue;
+      if (Object.values(old).some(x => x && x.by === who.n && (!x.out || !x.sig))) continue; // already in, or last shift not signed
+      out[k] = { by: who.n, loc: String(v.loc || '').slice(0, 60), in: now };
+      continue;
+    }
+    if (o.by !== who.n || o.sig) continue;
+    const u = {}, ob = isObj(o.b) ? o.b : {}, open = Object.keys(ob).find(bk => isObj(ob[bk]) && !ob[bk].e);
+    if (!o.out && isObj(v.b)) for (const bk of Object.keys(v.b).slice(0, 5)) {
+      const bv = v.b[bk];
+      if (!isObj(bv)) continue;
+      if (!ob[bk] && !open && !u.b && KEY.test(bk) && Object.keys(ob).length < 20) u.b = { [bk]: { s: now } };
+      else if (bk === open && bv.e) u.b = { [bk]: { e: now } };
+    }
+    if (v.out && !o.out) { u.out = now; if (open) u.b = { ...(u.b || {}), [open]: { e: now } }; }
+    if (typeof v.note === 'string') u.note = v.note.slice(0, 300);
+    if ((o.out || u.out) && typeof v.sig === 'string') { u.sig = v.sig; u.sa = now; }
+    if (Object.keys(u).length) out[k] = u;
+  }
+  return out;
+}
+
 // What each role may change. Admins: everything except staff/PINs (those use /api/users).
 // Employees: put orders on hold, record new sales, customer points, stock going down/up from sales, drawer counts.
 function allowed(who, id, cur, op) {
@@ -124,12 +157,26 @@ function allowed(who, id, cur, op) {
   }
   if (id === 'pos_cust') return { merge, inc: {} };
   if (id.startsWith('pos_L_')) return { merge: pick(merge, ['dl']), inc: pick(inc, ['stock']) };
+  if (id.startsWith('pos_T_')) return { merge: { sh: empShift(who, id, cur, merge.sh) }, inc: {} };
   if (id.startsWith('pos_S_')) {
     const s = isObj(merge.sales) ? merge.sales : {}, ex = (cur && cur.sales) || {}, ok = {};
     for (const k in s) if (!(k in ex) && isObj(s[k])) ok[k] = s[k]; // new sales only: no editing or refunding
     return { merge: { sales: ok }, inc: {} };
   }
   return null;
+}
+
+// Signatures are stored in their own table so the shift documents stay small; the shift keeps sig: 1.
+async function keepSigs(q, cur, sh, who) {
+  for (const k in sh) {
+    const v = sh[k];
+    if (!isObj(v) || !('sig' in v) || v.sig === null || v.sig === 1) continue;
+    const by = (cur && cur.sh && cur.sh[k] && cur.sh[k].by) || v.by || who.n;
+    if (typeof v.sig === 'string' && v.sig.length < 300000 && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v.sig)) {
+      await q(`INSERT INTO pos_sig (id,name,data,at) VALUES ($1,$2,$3,$4) ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name,data=EXCLUDED.data,at=EXCLUDED.at`, [k, by, v.sig, Date.now()]);
+      v.sig = 1;
+    } else delete v.sig;
+  }
 }
 
 // ---------- WooCommerce sync ----------
@@ -283,6 +330,7 @@ const routes = {
         if (!op || !DOC_ID.test(op.id)) continue;
         const cur = await getDoc(q, op.id), p = allowed(who, op.id, cur, op);
         if (!p) continue;
+        if (op.id.startsWith('pos_T_') && isObj(p.merge.sh)) await keepSigs(q, cur, p.merge.sh, who);
         const t = cur ? clone(cur) : {};
         dmerge(t, p.merge);
         for (const f in p.inc) {
@@ -331,6 +379,16 @@ const routes = {
       return null;
     });
     return r ? [400, { error: r }] : { ok: true };
+  },
+
+  // A shift signature, for admins or the person who signed it.
+  'GET /api/sig': async (req, b, who, url) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    const r = await pool.query('SELECT name,data FROM pos_sig WHERE id=$1', [String(url.searchParams.get('id') || '')]);
+    const row = r.rows[0];
+    if (!row || (who.role !== 'admin' && row.name !== who.n)) return [404, { error: 'Not found' }];
+    const m = /^data:image\/png;base64,(.+)$/.exec(row.data);
+    return ['raw', Buffer.from(m ? m[1] : '', 'base64')];
   },
 
   'GET /api/woo': async (req, b, who) => {
@@ -392,6 +450,7 @@ const server = http.createServer(async (req, res) => {
     const body = req.method === 'POST' ? await readBody(req) : {};
     const who = url.pathname === '/api/status' || url.pathname === '/api/setup' || url.pathname === '/api/login' ? null : await whoIs(req);
     const out = await h(req, body, who, url);
+    if (Array.isArray(out) && out[0] === 'raw') { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600' }); return res.end(out[1]); }
     if (Array.isArray(out)) return send(res, out[0], out[1], out[2]);
     return send(res, 200, out);
   } catch (e) {
