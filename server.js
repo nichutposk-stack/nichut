@@ -22,7 +22,7 @@ const PUBLIC_FILES = {
   '/icons/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
   '/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
 };
-const DOC_ID = /^pos_(g|cust|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2})$/;
+const DOC_ID = /^pos_(g|cust|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2}|K_\d{4}-\d{2}-\d{2})$/;
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = o => JSON.parse(JSON.stringify(o));
 const hashPin = (pin, salt) => crypto.createHash('sha256').update(salt + ':' + pin).digest('hex');
@@ -80,6 +80,7 @@ const noCost = a => (Array.isArray(a) ? a : []).map(x => isObj(x) ? (({ cost, ol
 // What a signed-in person receives. Employees don't get unit costs unless an admin allows it.
 function docFor(who, id, data, g) {
   data = publicDoc(id, data);
+  if (data && id.startsWith('pos_K_') && who.role !== 'admin') return { c: {} }; // stock count reports are for admins
   if (data && id.startsWith('pos_T_') && who.role !== 'admin') return { ...data, sh: Object.fromEntries(Object.entries(data.sh || {}).filter(([k, v]) => v && v.by === who.n)) };
   if (!data || !hideCost(who, g)) return data;
   if (id === 'pos_g') return { ...data, products: noCost(data.products), rcv: (data.rcv || []).map(r => isObj(r) ? { ...r, lines: noCost(r.lines) } : r) };
@@ -111,6 +112,22 @@ function dmerge(t, p) {
   return t;
 }
 const pick = (o, ks) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => ks.includes(k)));
+
+// Employees ticked "Can count stock" may send stock counts for approval (pos_g.cntq). Lines are
+// {id, n: counted, s: stock shown when counted}. Only new entries; stock changes only when an admin applies it.
+function empCnt(who, cur, q) {
+  if (!rsHas(cur, 'ct', who.n) || !isObj(q)) return null;
+  const old = isObj(cur.cntq) ? cur.cntq : {}, add = {};
+  if (Object.keys(old).length >= 50) return null;
+  const int = v => Number.isInteger(v) && Math.abs(v) < 1e7;
+  for (const k of Object.keys(q).slice(0, 5)) {
+    const r = q[k];
+    if (!/^[a-z0-9]{4,24}$/.test(k) || k in old || !isObj(r)) continue;
+    const lines = (Array.isArray(r.lines) ? r.lines : []).slice(0, 3000).filter(l => isObj(l) && Number.isInteger(l.id) && int(l.n) && l.n >= 0 && int(l.s)).map(l => ({ id: l.id, n: l.n, s: l.s }));
+    if (lines.length) add[k] = { at: Date.now(), loc: String(r.loc || '').slice(0, 60), by: who.n, lines };
+  }
+  return Object.keys(add).length ? add : null;
+}
 
 // Time clock (pos_T_<day>.sh): employees only touch their own shifts, and the server clock sets every time:
 // clock in, break start/end, clock out. After clocking out they sign; a signed shift can no longer be changed by them.
@@ -153,6 +170,8 @@ function allowed(who, id, cur, op) {
   if (id === 'pos_g') {
     const m = pick(merge, ['held']), q = empRcv(who, cur, merge.rcvq);
     if (q) m.rcvq = q;
+    const c = empCnt(who, cur, merge.cntq);
+    if (c) m.cntq = c;
     return { merge: m, inc: {} };
   }
   if (id === 'pos_cust') return { merge, inc: {} };
