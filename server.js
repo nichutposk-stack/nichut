@@ -12,7 +12,8 @@ if (!process.env.DATABASE_URL) { console.error('DATABASE_URL is not set'); proce
 const local = /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL) || process.env.PGSSL === 'off';
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: local ? false : { rejectUnauthorized: false }, max: 5 });
 
-const INDEX = path.join(__dirname, 'index.html');
+const INDEX = path.join(__dirname, 'index.html'); // the till (POS), served at /pos
+const SITE = path.join(__dirname, 'site.html'); // the public website, served at /
 const PUBLIC_FILES = {
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
   '/sw.js': ['sw.js', 'text/javascript; charset=utf-8'],
@@ -471,8 +472,18 @@ const routes = {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
-    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+    if (req.method === 'GET' && url.pathname === '/') {
+      return send(res, 200, fs.readFileSync(SITE, 'utf8'), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    }
+    if (req.method === 'GET' && (url.pathname === '/pos' || url.pathname === '/pos/' || url.pathname === '/index.html')) {
       return send(res, 200, fs.readFileSync(INDEX, 'utf8'), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    }
+    const si = req.method === 'GET' && /^\/site\/([a-z0-9-]+)\.webp$/.exec(url.pathname);
+    if (si) { // website pictures
+      const fp = path.join(__dirname, 'public', 'site', si[1] + '.webp');
+      if (!fs.existsSync(fp)) return send(res, 404, 'Not found');
+      res.writeHead(200, { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=86400' });
+      return res.end(fs.readFileSync(fp));
     }
     if (req.method === 'GET' && url.pathname === '/healthz') return send(res, 200, 'ok');
     // Phone app (installable web app) files

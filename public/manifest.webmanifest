@@ -3,7 +3,7 @@
   "short_name": "Bill Bex",
   "description": "Bill Bex point of sale",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/pos",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
