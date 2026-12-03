@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bill Bex: point of sale for independent shops</title>
+<meta name="description" content="Bill Bex is the point of sale for independent shops: ring up sales, take cash, card and EBT, receive deliveries, count stock, run the time clock and close the day across every store you run.">
+<meta property="og:title" content="Bill Bex: point of sale for independent shops">
+<meta property="og:description" content="Sell, restock, manage staff and close the day across every store, in one till.">
+<meta property="og:image" content="/site/register.webp">
+<meta name="theme-color" content="#0d2421">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>
+  // The till installed as an app (or opened from the home screen) goes straight to the POS.
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) location.replace('/pos');
+</script>
+<style>
+:root{--paper:#fff;--fog:#eef2f1;--counter:#0d2421;--counter2:#14332e;--mint:#2dd4bf;--bex:#ff5a1f;--ink:#13201d;--ink2:#4a5b57;--line:#d8e1de;
+  --display:'Bricolage Grotesque',system-ui,sans-serif;--body:'Instrument Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace;--wrap:1180px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}section[id]{scroll-margin-top:84px}a{color:inherit}
+:focus-visible{outline:3px solid var(--bex);outline-offset:3px;border-radius:6px}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 28px}
+h1,h2,h3{font-family:var(--display);color:var(--ink);margin:0;font-optical-sizing:auto}
+h1{font-size:clamp(46px,6.4vw,88px);font-weight:800;line-height:.98;letter-spacing:-.035em}
+h2{font-size:clamp(34px,4.2vw,56px);font-weight:700;line-height:1.02;letter-spacing:-.03em}
+h3{font-size:22px;font-weight:700;line-height:1.2;letter-spacing:-.01em}
+p{margin:0;max-width:62ch}.lede{font-size:21px;line-height:1.55;color:var(--ink2);max-width:52ch}
+.btn{display:inline-flex;align-items:center;gap:10px;font:600 17px/1 var(--body);padding:16px 24px;border-radius:14px;text-decoration:none;border:2px solid transparent;cursor:pointer;transition:transform .15s ease,background .15s ease}
+.btn:active{transform:translateY(1px)}
+.btn-bex{background:var(--bex);color:var(--ink)}.btn-bex:hover{background:#ff7340}
+.btn-line{border-color:var(--ink);color:var(--ink)}.btn-line:hover{background:var(--ink);color:#fff}
+.btn-sm{padding:11px 18px;font-size:15px;border-radius:11px}
+/* nav */
+.nav{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.88);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid transparent;transition:border-color .2s}
+.nav.scrolled{border-bottom-color:var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:28px;height:76px}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;font:800 22px/1 var(--display);letter-spacing:-.02em}
+.brand svg{width:38px;height:38px}
+.nav nav{display:flex;gap:26px;margin-right:auto}.nav nav a{text-decoration:none;font-weight:500;font-size:16px;color:var(--ink2)}.nav nav a:hover{color:var(--ink)}
+.login{margin-left:auto}
+/* hero */
+.hero{padding:64px 0 90px}
+.hero .wrap{display:grid;grid-template-columns:1.08fr .92fr;gap:56px;align-items:center}
+.hero h1{margin-bottom:26px}.hero .lede{margin-bottom:34px}
+.cta{display:flex;gap:14px;flex-wrap:wrap}
+.hint{margin-top:22px;font-size:15px;color:var(--ink2)}
+/* the till that prints */
+.till{justify-self:center;width:min(400px,100%);position:relative;padding-top:6px}
+.till-head{background:var(--counter);border-radius:26px 26px 16px 16px;padding:22px 24px 30px;color:#cfe9e3;position:relative;box-shadow:0 30px 60px -30px rgba(13,36,33,.55)}
+.till-row{display:flex;align-items:center;justify-content:space-between}
+.till-b{width:46px;height:46px}
+.till-screen{background:var(--counter2);border-radius:12px;padding:12px 14px;font:600 15px/1.3 var(--mono);color:var(--mint);min-width:170px;text-align:right}
+.till-screen small{display:block;font-weight:400;font-size:11px;color:#7fb5aa}
+.till-slot{position:absolute;left:34px;right:34px;bottom:12px;height:8px;border-radius:8px;background:#061412}
+.receipt{margin:-12px 46px 0;background:#fff;color:#1d2422;font:400 13.5px/1.55 var(--mono);padding:22px 20px 30px;position:relative;
+  -webkit-mask:linear-gradient(#000,#000) top/100% calc(100% - 10px) no-repeat,conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) bottom/14px 10px repeat-x;
+          mask:linear-gradient(#000,#000) top/100% calc(100% - 10px) no-repeat,conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) bottom/14px 10px repeat-x;
+  box-shadow:0 18px 40px -22px rgba(13,36,33,.35);border:1px solid var(--line);border-top:0}
+.receipt .c{text-align:center}.receipt .l{display:flex;justify-content:space-between;gap:10px}.receipt hr{border:0;border-top:1px dashed #b9c4c1;margin:10px 0}
+.receipt b{font-weight:600}.receipt .s{color:#6b7774;font-size:12px}
+.receipt .ln{transition:background .5s ease}.receipt .ln.hit{background:#d7f7f0}
+@media (prefers-reduced-motion:no-preference){
+  .js .receipt .ln{opacity:0;transform:translateY(-6px)}
+  .js .receipt .ln.on{opacity:1;transform:none;transition:opacity .25s ease,transform .25s ease,background .6s ease}
+}
+/* made for */
+.made{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:26px 0}
+.made p{max-width:none;font-family:var(--display);font-size:clamp(20px,2.3vw,28px);font-weight:500;letter-spacing:-.015em;color:var(--ink2)}
+.made strong{color:var(--ink);font-weight:700}
+/* features */
+.feat{padding:110px 0}
+.feat .wrap{display:grid;grid-template-columns:.85fr 1.15fr;gap:64px;align-items:center}
+.feat.flip .wrap{grid-template-columns:1.15fr .85fr}.feat.flip .copy{order:2}
+.feat.fog{background:var(--fog)}
+.copy h2{margin-bottom:20px}.copy .lede{margin-bottom:28px}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.list li{padding-left:30px;position:relative;font-size:17px;line-height:1.5}
+.list li::before{content:"";position:absolute;left:0;top:.42em;width:14px;height:14px;border-radius:4px;background:var(--mint);box-shadow:inset 0 0 0 3px #bff3e8}
+.list b{font-weight:600}
+.shot{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#f4eeea;box-shadow:0 40px 80px -40px rgba(13,36,33,.45)}
+.shot img{width:100%;height:auto}
+.stack{position:relative}.stack .shot+.shot{position:absolute;width:56%;right:-18px;bottom:-40px;box-shadow:0 30px 60px -28px rgba(13,36,33,.55)}
+/* wide insights band */
+.band{background:var(--counter);color:#d6ebe6;padding:110px 0 0;overflow:hidden}
+.band h2{color:#fff}.band .lede{color:#a9cbc4}
+.band-top{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:end;margin-bottom:56px}
+.band .list li{color:#d6ebe6}.band .list li::before{background:var(--bex);box-shadow:inset 0 0 0 3px #ffb08f}
+.band .shot{border-color:#24463f;border-radius:18px 18px 0 0;border-bottom:0;box-shadow:none}
+/* a day */
+.day{padding:110px 0}
+.day h2{margin-bottom:14px}.day .lede{margin-bottom:56px}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:0;counter-reset:s;border-top:2px solid var(--ink)}
+.steps li{padding:26px 26px 0 0;counter-increment:s}
+.steps li::before{content:counter(s);display:block;font:800 56px/1 var(--display);color:var(--bex);margin-bottom:18px;letter-spacing:-.04em}
+.steps h3{margin-bottom:8px}.steps p{font-size:16px;color:var(--ink2)}
+/* facts */
+.facts{padding:0 0 110px}
+.facts .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:40px}
+.facts .wrap>div{border-top:1px solid var(--line);padding-top:22px}.facts h3{margin-bottom:8px;font-size:20px}.facts p{font-size:16px;color:var(--ink2)}
+/* closing */
+.close{background:var(--fog);padding:96px 0}
+.close .wrap{display:flex;align-items:center;justify-content:space-between;gap:40px;flex-wrap:wrap}
+.close h2{max-width:16ch}
+.foot{padding:30px 0;font-size:15px;color:var(--ink2)}
+.foot .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
+.foot a{text-decoration:none;font-weight:600;color:var(--ink)}
+@media (max-width:960px){
+  .nav nav{display:none}.hero .wrap,.feat .wrap,.feat.flip .wrap,.band-top{grid-template-columns:1fr;gap:44px}.feat.flip .copy{order:0}
+  .hero{padding:36px 0 70px}.feat,.day{padding:80px 0}.band{padding-top:80px}
+  .steps{grid-template-columns:1fr 1fr;row-gap:30px}.facts .wrap{grid-template-columns:1fr;gap:26px}
+  .stack .shot+.shot{width:62%;right:-8px;bottom:-28px}
+}
+@media (max-width:560px){.wrap{padding:0 20px}.steps{grid-template-columns:1fr}.receipt{margin:-12px 24px 0}.nav .wrap{height:66px}.btn{padding:15px 20px}}
+</style>
+</head>
+<body>
+<header class="nav" id="top">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Bill Bex home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M20 15h14.5a9 9 0 0 1 6.3 15.5A10 10 0 0 1 36 49H20Z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg>Bill Bex</a>
+    <nav aria-label="Sections"><a href="#selling">Selling</a><a href="#stock">Stock</a><a href="#numbers">Reports</a><a href="#staff">Staff</a></nav>
+    <a class="btn btn-bex btn-sm login" href="/pos">POS login</a>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Every sale, shelf and shift in one&nbsp;till.</h1>
+      <p class="lede">Bill Bex is the point of sale for independent shops. Ring up sales, take cash, card and EBT, receive deliveries, count stock and close the day, across every store you run.</p>
+      <div class="cta"><a class="btn btn-line" href="#selling">See what it does</a><a class="btn btn-bex" href="/pos">POS login</a></div>
+      <p class="hint">Runs on any tablet, computer or phone, and installs like an app.</p>
+    </div>
+    <div class="till" aria-label="A Bill Bex till printing a receipt">
+      <div class="till-head">
+        <div class="till-row">
+          <svg class="till-b" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M20 15h14.5a9 9 0 0 1 6.3 15.5A10 10 0 0 1 36 49H20Z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg>
+          <div class="till-screen" aria-live="off"><small id="scr-l">Total</small><span id="scr">$65.60</span></div>
+        </div>
+        <div class="till-slot"></div>
+      </div>
+      <div class="receipt" id="rc">
+        <div class="ln c"><b>BILL BEX</b><br>Main Street<br>Receipt #1868</div>
+        <hr class="ln">
+        <div class="ln l" data-scr="$29.98"><span>2 × Mango Ice 30ml</span><span>29.98 F</span></div>
+        <div class="ln l" data-scr="$45.97"><span>1 × Strawberry Salt</span><span>15.99</span></div>
+        <div class="ln l" data-scr="$62.96"><span>1 × Mesh coil 5-pack</span><span>16.99</span></div>
+        <hr class="ln">
+        <div class="ln l"><span>Subtotal</span><span>62.96</span></div>
+        <div class="ln l"><span>Tax 8%</span><span>2.64</span></div>
+        <div class="ln l" data-scr="$65.60"><b>Total</b><b>65.60</b></div>
+        <div class="ln l"><span>Paid by EBT</span><span>29.98</span></div>
+        <div class="ln l"><span>Paid by card</span><span>35.62</span></div>
+        <div class="ln s c" style="margin-top:8px">F = EBT eligible. No tax on items paid with EBT.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="made" aria-label="Who it is for">
+  <div class="wrap"><p>Made for <strong>vape and smoke shops</strong>, <strong>convenience stores</strong> and <strong>corner grocers</strong>, from one counter to several locations.</p></div>
+</section>
+
+<section class="feat" id="selling">
+  <div class="wrap">
+    <div class="copy">
+      <h2>Fast at the counter.</h2>
+      <p class="lede">Scan, tap or search, then take payment. The till handles the details a busy counter forgets.</p>
+      <ul class="list">
+        <li><b>Barcodes and pack barcodes.</b> One scan of a carton adds the whole pack.</li>
+        <li><b>Cash, card and EBT,</b> including splitting a sale between EBT and another payment, with no tax on the EBT part.</li>
+        <li><b>Tax-exempt items</b> are left out of tax automatically.</li>
+        <li><b>ID check prompts</b> for age-restricted items, before the sale can finish.</li>
+        <li><b>Rewards by phone number,</b> held orders, discounts and refunds.</li>
+      </ul>
+    </div>
+    <div class="shot"><img src="/site/register.webp" width="1200" height="750" alt="The Bill Bex register with three items on a receipt, product tiles by category, and a total of $68.00" loading="lazy"></div>
+  </div>
+</section>
+
+<section class="feat fog flip" id="stock">
+  <div class="wrap">
+    <div class="copy">
+      <h2>Stock that tells you when to reorder.</h2>
+      <p class="lede">Bill Bex learns how fast each item sells at each store and suggests what to carry, before the shelf runs empty.</p>
+      <ul class="list">
+        <li><b>Suggested order quantities</b> per store, from recent sales and your delivery time.</li>
+        <li><b>Purchase orders by supplier,</b> made from the low-stock list in one tap.</li>
+        <li><b>Receive deliveries</b> and photograph the invoice. The pages become one PDF kept with the delivery.</li>
+        <li><b>Stock counts</b> that show what is short or over and what it is worth.</li>
+        <li><b>Clean product photos.</b> The background is removed for your online shop.</li>
+      </ul>
+    </div>
+    <div class="stack">
+      <div class="shot"><img src="/site/receive.webp" width="1200" height="750" alt="Receiving a delivery: two invoice pages attached as one PDF and three items with quantities and costs" loading="lazy"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="numbers">
+  <div class="wrap">
+    <div class="band-top">
+      <div><h2>Know how today is going before it’s over.</h2></div>
+      <div>
+        <p class="lede" style="margin-bottom:24px">Today’s sales against a typical day, your busiest hours, and the products that earn their shelf space, for every store.</p>
+        <ul class="list">
+          <li><b>Dashboard</b> with sales through the day, top sellers and the top store.</li>
+          <li><b>Z-count validation:</b> every drawer counted, cash balanced, day closed.</li>
+          <li><b>Insights</b> on margins, dead stock, pricing and refunds that need a second look.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="shot"><img src="/site/insights.webp" width="1200" height="750" alt="Insights page with sales, profit, orders and units, a revenue trend chart and a profit breakdown" loading="lazy"></div>
+  </div>
+</section>
+
+<section class="feat" id="staff">
+  <div class="wrap">
+    <div class="copy">
+      <h2>Your team, with the right access.</h2>
+      <p class="lede">Everyone signs in with their own PIN. You decide what each person can see and do.</p>
+      <ul class="list">
+        <li><b>Time clock</b> with breaks, and a signature at the end of each shift.</li>
+        <li><b>Access per employee:</b> back-office pages, receiving, stock counts and costs.</li>
+        <li><b>Approvals.</b> Deliveries and counts from staff change stock only after you approve them.</li>
+        <li><b>Costs stay private.</b> Without permission, cost and profit never reach an employee’s device.</li>
+      </ul>
+    </div>
+    <div class="stack">
+      <div class="shot"><img src="/site/settings.webp" width="1200" height="750" alt="Settings page with an employee access table: pages, actions and costs per employee" loading="lazy"></div>
+      <div class="shot"><img src="/site/time.webp" width="1200" height="750" alt="Time clock showing a clocked-in employee with break and clock-out buttons" loading="lazy"></div>
+    </div>
+  </div>
+</section>
+
+<section class="day" aria-labelledby="day-h">
+  <div class="wrap">
+    <h2 id="day-h">A day at the counter, open to close.</h2>
+    <p class="lede">One system from the first customer to the last count.</p>
+    <ol class="steps">
+      <li><h3>Open</h3><p>Clock in and set the float in your drawer.</p></li>
+      <li><h3>Sell</h3><p>Scan and take cash, card or EBT. Rewards and ID checks happen as you go.</p></li>
+      <li><h3>Restock</h3><p>Receive the delivery, photograph the invoice, reorder what’s running low.</p></li>
+      <li><h3>Close</h3><p>Count the drawers, check the Z report, and sign the shift.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="facts" aria-label="Good to know">
+  <div class="wrap">
+    <div><h3>Every store in one place</h3><p>Prices, tax rates and stock per location, with transfers between stores and an all-stores dashboard.</p></div>
+    <div><h3>Keeps working on a bad connection</h3><p>The till opens even when the internet drops, and saves sales when it’s back.</p></div>
+    <div><h3>Your data, your backups</h3><p>Everything is kept in your own database, and you can download a full backup at any time.</p></div>
+  </div>
+</section>
+
+<section class="close">
+  <div class="wrap">
+    <h2>Opening the shop? Sign in to your till.</h2>
+    <a class="btn btn-bex" href="/pos">POS login</a>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap"><span>© <span id="yr">2026</span> Bill Bex</span><a href="/pos">POS login</a></div>
+</footer>
+
+<script>
+document.documentElement.classList.add('js');
+document.getElementById('yr').textContent=new Date().getFullYear();
+const nav=document.querySelector('.nav');addEventListener('scroll',()=>nav.classList.toggle('scrolled',scrollY>8),{passive:true});
+// The receipt prints once: each line appears, scanned items flash and update the till screen.
+(function(){
+  const lines=[...document.querySelectorAll('#rc .ln')],scr=document.getElementById('scr'),lab=document.getElementById('scr-l');
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){lines.forEach(l=>l.classList.add('on'));return}
+  scr.textContent='$0.00';lab.textContent='Scanning';
+  let t=500;lines.forEach(l=>{const v=l.dataset.scr;setTimeout(()=>{l.classList.add('on');if(v){scr.textContent=v;l.classList.add('hit');setTimeout(()=>l.classList.remove('hit'),700)}
+    if(l.textContent.includes('Total')){lab.textContent='Total'}},t);t+=v?520:170});
+})();
+</script>
+</body>
+</html>
