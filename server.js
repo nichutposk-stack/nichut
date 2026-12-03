@@ -59,6 +59,30 @@ async function initDb() {
     await putDoc((s, a) => pool.query(s, a), r.id, d);
   }
 }
+// Owner PIN recovery. Only someone who can edit the Render settings can use it:
+// set BILLBEX_RESET_PIN to "Name:NEWPIN" (an existing admin, 6 to 8 digits) and redeploy.
+// Each value is used once, that admin's devices are signed out, and the PIN is never logged.
+async function applyPinReset() {
+  const v = String(process.env.BILLBEX_RESET_PIN || '').trim();
+  if (!v) return;
+  const i = v.lastIndexOf(':'), name = v.slice(0, i).trim(), pin = v.slice(i + 1).trim();
+  if (i < 1 || !/^\d{6,8}$/.test(pin)) { console.error('BILLBEX_RESET_PIN must look like Name:123456 (6 to 8 digits)'); return; }
+  const mark = crypto.createHash('sha256').update('reset:' + v).digest('hex');
+  const done = await tx(async q => {
+    const g = await getDoc(q, 'pos_g');
+    if (!g || !Array.isArray(g.users)) return 'no staff yet';
+    if (g.pinReset === mark) return 'already used';
+    const u = g.users.find(x => x && typeof x.n === 'string' && x.n.toLowerCase() === name.toLowerCase());
+    if (!u) return 'no staff member named ' + name;
+    if (u.role !== 'admin') return name + ' is not an admin';
+    setPin(u, pin); g.pinReset = mark;
+    await putDoc(q, 'pos_g', g);
+    await q('DELETE FROM pos_sessions WHERE name=$1', [u.n]);
+    return 'ok:' + u.n;
+  });
+  if (done.startsWith('ok:')) { console.log('PIN reset for ' + done.slice(3) + '. Remove BILLBEX_RESET_PIN from Render now.'); await audit('pin-reset', done.slice(3), 'render', 'owner recovery'); }
+  else console.error('BILLBEX_RESET_PIN not applied: ' + done);
+}
 async function tx(fn) {
   const c = await pool.connect();
   try {
@@ -795,5 +819,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.requestTimeout = 60000; server.headersTimeout = 20000; // slow or stuck connections are closed
-initDb().then(() => server.listen(PORT, () => console.log('Till POS on port ' + PORT)))
+initDb().then(applyPinReset).then(() => server.listen(PORT, () => console.log('Till POS on port ' + PORT)))
   .catch(e => { console.error('Database setup failed', e); process.exit(1); });
