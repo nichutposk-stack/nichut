@@ -168,14 +168,16 @@ function parts(X){
   X.locs.forEach(l=>{const stock={},price={};X.products.forEach(p=>{const o=p.L[l.id]||{};stock[p.id]=o.stock||0;if(o.price!=null)price[p.id]=o.price});
     P['pos_L_'+l.id]={stock,price,dl:(X.dl||{})[l.id]||{},pos:X.pos.filter(o=>(o.loc||L0)===l.id)}});
   X.sales.forEach(s=>{const d='pos_S_'+(s.loc||L0)+'_'+dkey(s.at);(P[d]=P[d]||{sales:{}}).sales[s.id]=s});
+  Object.entries(X.tc||{}).forEach(([k,s])=>{const{d,...r}=s,id='pos_T_'+(d||dkey(s.in));(P[id]=P[id]||{sh:{}}).sh[k]=r});
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),tc:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price),wh=nn(d.wh);
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id]});
     X.dl[l.id]=nn(d.dl);(d.pos||[]).forEach(o=>X.pos.push({...o,loc:l.id}))});
+  for(const id in D){const t=id.match(/^pos_T_(\d{4}-\d{2}-\d{2})$/);if(t)Object.entries(nn(D[id].sh)).forEach(([k,v])=>{if(v&&v.by)X.tc[k]={...v,d:t[1]}})}
   for(const id in D){const m=id.match(/^pos_S_(.+)_(\d{4}-\d{2}-\d{2})$/);if(m&&X.locs.find(l=>l.id===m[1]))Object.values(nn(D[id].sales)).forEach(s=>X.sales.push({...s,loc:m[1]}))}
   X.sales.sort((a,b)=>a.at-b.at);X.receiptNo=Math.max(1000,...X.sales.map(s=>s.no||0));
   return cp(X)}
@@ -231,7 +233,7 @@ async function cloudInit(){
 let view='sell',cat='All',q='',cart=[],disc={type:'%',val:0},repDays=1,cust='',cashier=S.staff[0];
 /* ---- Staff access: admin / employee with PIN sign-in ---- */
 const ROLES={admin:'Admin',employee:'Employee'};
-const EMP_VIEWS=['sell','drawer'];
+const EMP_VIEWS=['sell','time','drawer'];
 const IDLE_MIN=10;
 let me=null;try{me=JSON.parse(sessionStorage.getItem('till-me'))}catch(e){}
 let lk={u:null,pin:'',msg:''},fails=0,waitTil=0,idleT=0;
@@ -328,6 +330,121 @@ async function uPin2(i){const u=users()[i],p=$('#np0').value.trim();if(!u)return
   if(!okPin(p)){toast('PIN must be 4 to 8 digits');return}if(p!==$('#np1').value.trim()){toast('The PINs do not match');return}
   if(srvOn()){if(await srvUsers({op:'pin',n:u.n,pin:p})){staffModal();toast('PIN saved for '+u.n)}return}
   await setPin(u,p);save();staffModal();toast('PIN saved for '+u.n)}
+/* ---- Time clock: clock in, breaks, clock out, then the employee signs the shift ---- */
+// Shifts live in S.tc keyed by id: {by, loc, in, out, b:{id:{s,e}}, note, sig, sa, bm, ed, d}. d = day doc (pos_T_<d>).
+// On the server, clock times are set by the server clock and signatures are stored apart (pos_sig).
+const TC=()=>S.tc=S.tc||{};
+const myShifts=n=>Object.entries(TC()).filter(([k,s])=>s.by===n).sort((a,b)=>b[1].in-a[1].in);
+const openShift=n=>myShifts(n).find(([k,s])=>!s.out);
+const unsigned=n=>myShifts(n).find(([k,s])=>s.out&&!s.sig);
+const onBreak=s=>Object.values(s.b||{}).find(b=>!b.e);
+const brkMs=s=>s.bm!=null?s.bm*6e4:Object.values(s.b||{}).reduce((a,b)=>a+Math.max(0,(b.e||s.out||Date.now())-b.s),0);
+const workMs=s=>Math.max(0,((s.out||Date.now())-s.in)-brkMs(s));
+const hm=ms=>{const m=Math.round(ms/6e4);return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'};
+const hrs=ms=>(Math.round(ms/36e3)/100).toFixed(2);
+const tm=t=>t?new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'–';
+const dt=t=>new Date(t).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+const tkey=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const tStatus=s=>!s.out?(onBreak(s)?'On break':'Working'):s.sig?(s.ed?'Signed · edited by '+esc(s.ed.by):'Signed ✓'):'Not signed';
+function clockIn(){if(!me)return;if(unsigned(me.n)){toast('Sign your last shift first');render();return}if(openShift(me.n))return;
+  const t=Date.now();TC()[tkey()]={by:me.n,loc:CUR,in:t,d:dkey(t)};save();render();toast('Clocked in at '+tm(t))}
+function brkStart(){const o=me&&openShift(me.n);if(!o||onBreak(o[1]))return;const s=o[1];s.b=s.b||{};s.b[tkey()]={s:Date.now()};save();render();toast('Break started')}
+function brkEnd(){const o=me&&openShift(me.n),b=o&&onBreak(o[1]);if(!b)return;b.e=Date.now();save();render();toast('Back from break')}
+function clockOut(){const o=me&&openShift(me.n);if(!o)return;if(!confirm('Clock out now? You will sign your shift next.'))return;
+  const s=o[1],t=Date.now();Object.values(s.b||{}).forEach(b=>{if(!b.e)b.e=t});s.out=t;SIG=[];save();view='time';render()}
+// Signature pad. Strokes are kept in SIG so a screen refresh does not lose the signature.
+let SIG=[];
+function sigInit(){const c=$('#sigc');if(!c||c.dataset.on)return;c.dataset.on=1;const x=c.getContext('2d');
+  const draw=()=>{x.clearRect(0,0,c.width,c.height);x.lineWidth=2.5;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#1d1d1f';
+    SIG.forEach(st=>{x.beginPath();st.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));if(st.length===1)x.lineTo(st[0][0]+.1,st[0][1]);x.stroke()})};
+  const pt=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
+  let on=false;
+  c.onpointerdown=e=>{e.preventDefault();on=true;c.setPointerCapture(e.pointerId);SIG.push([pt(e)]);draw()};
+  c.onpointermove=e=>{if(!on)return;e.preventDefault();SIG[SIG.length-1].push(pt(e));draw()};
+  c.onpointerup=c.onpointercancel=()=>{on=false;const b=$('#sigok');if(b)b.disabled=false};
+  draw()}
+function sigClear(){SIG=[];const c=$('#sigc');if(c){delete c.dataset.on;sigInit()}const b=$('#sigok');if(b)b.disabled=true}
+function signShift(k){const s=TC()[k];if(!s||!me||s.by!==me.n||s.sig)return;
+  if(!SIG.some(st=>st.length>2)){toast('Sign in the box with your finger or mouse');return}
+  if(!$('#sigck').checked){toast('Tick the box to confirm your times');return}
+  const c=$('#sigc'),n=$('#signote').value.trim();
+  // white background so the signature shows on dark screens and in print
+  const o=document.createElement('canvas');o.width=c.width;o.height=c.height;const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.drawImage(c,0,0);
+  s.sig=o.toDataURL('image/png');s.sa=Date.now();if(n)s.note=n.slice(0,300);SIG=[];save();render();toast('Shift signed. Thank you!')}
+function clockCard(){
+  const o=openShift(me.n),u=unsigned(me.n),s=o&&o[1],br=s&&onBreak(s);
+  if(u){const [k,x]=u;return`<div class='panel' style='max-width:560px;display:flex;flex-direction:column;gap:10px'>
+    <b style='font-size:18px'>Sign your shift</b>
+    <div class='mute'>${dt(x.in)} · ${esc(locName(x.loc))}</div>
+    <div class='two'><div><span class='mute'>Clocked in</span><br><b>${tm(x.in)}</b></div><div><span class='mute'>Clocked out</span><br><b>${tm(x.out)}</b></div>
+    <div><span class='mute'>Breaks</span><br><b>${hm(brkMs(x))}</b></div><div><span class='mute'>Hours worked</span><br><b style='font-size:20px'>${hm(workMs(x))}</b></div></div>
+    ${x.ed?`<div class='low' style='font-size:13px'>Times changed by ${esc(x.ed.by)}.</div>`:''}
+    <label class='mute' for='sigc'>Sign below with your finger or mouse</label>
+    <canvas id='sigc' width='520' height='170' style='width:100%;height:170px;background:#fff;border:1px dashed var(--line);border-radius:12px;touch-action:none;cursor:crosshair' aria-label='Signature pad'></canvas>
+    <div class='row'><button onclick='sigClear()'>Clear signature</button><span></span></div>
+    <label class='chk'><input type='checkbox' id='sigck'> I confirm these times are correct.</label>
+    <input id='signote' maxlength='300' placeholder='Anything wrong? Leave a note for your manager (optional)' aria-label='Note for your manager'>
+    <button class='pri big' id='sigok' ${SIG.some(st=>st.length>2)?'':'disabled'} onclick='signShift("${k}")'>Sign shift</button>
+    <span class='mute' style='font-size:13px'>You can clock in again after this shift is signed.</span></div>`}
+  if(!s)return`<div class='panel' style='max-width:560px;display:flex;flex-direction:column;gap:10px'><b style='font-size:18px'>You are clocked out</b>
+    <span class='mute'>Clock in when you start work at ${esc(locName())}.</span><button class='pri big' onclick='clockIn()'>Clock in</button></div>`;
+  return`<div class='panel' style='max-width:560px;display:flex;flex-direction:column;gap:10px'>
+    <b style='font-size:18px'>${br?'On break since '+tm(br.s):'Working since '+tm(s.in)}</b>
+    <div class='mute'>${esc(locName(s.loc))} · worked ${hm(workMs(s))} so far${brkMs(s)?' · breaks '+hm(brkMs(s)):''}</div>
+    <div class='two'>${br?`<button class='pri big' onclick='brkEnd()'>End break</button>`:`<button class='big' onclick='brkStart()'>Start break</button>`}<button class='pri big' onclick='clockOut()'>Clock out</button></div></div>`}
+function myRecent(){const L=myShifts(me.n).filter(([k,s])=>s.out).slice(0,14);if(!L.length)return'';
+  return`<div class='panel' style='max-width:560px;margin-top:12px'><b>My recent shifts</b><table><thead><tr><th>Day</th><th>In</th><th>Out</th><th class='num'>Hours</th><th>Status</th></tr></thead><tbody>
+  ${L.map(([k,s])=>`<tr><td>${dt(s.in)}</td><td>${tm(s.in)}</td><td>${tm(s.out)}</td><td class='num'>${hm(workMs(s))}</td><td class='${s.sig?'':'low'}'>${tStatus(s)}</td></tr>`).join('')}</tbody></table></div>`}
+// Admin timesheets, a week at a time (Monday to Sunday).
+let TW=0;
+const wkStart=off=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7)+off*7);return d.getTime()};
+function weekShifts(){const a=wkStart(TW),b=wkStart(TW+1);return Object.entries(TC()).filter(([k,s])=>s.in>=a&&s.in<b).sort((x,y)=>x[1].in-y[1].in)}
+function timesheets(){
+  const a=wkStart(TW),days=[...Array(7)].map((_,i)=>{const d=new Date(a);d.setDate(d.getDate()+i);return d.getTime()}),W=weekShifts();
+  const names=[...new Set([...users().map(u=>u.n),...W.map(([k,s])=>s.by)])].filter(n=>W.some(([k,s])=>s.by===n));
+  const now=Object.entries(TC()).filter(([k,s])=>!s.out).sort((x,y)=>x[1].in-y[1].in);
+  const per=(n,d)=>W.filter(([k,s])=>s.by===n&&dkey(s.in)===dkey(d)).reduce((t,[k,s])=>t+workMs(s),0);
+  const wl=new Date(a).toLocaleDateString([],{month:'short',day:'numeric'})+' – '+new Date(days[6]).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'});
+  return`<div class='panel' style='margin-top:12px;display:flex;flex-direction:column;gap:8px'><b>On the clock now</b>
+    ${now.map(([k,s])=>`<div class='row' style='align-items:center'><span><b>${esc(s.by)}</b> · ${esc(locName(s.loc))} · ${onBreak(s)?'on break':'working'} since ${tm(onBreak(s)?onBreak(s).s:s.in)} · ${hm(workMs(s))}</span><button onclick='tsOut("${k}")'>Clock out for them</button></div>`).join('')||'<span class="mute">Nobody is clocked in.</span>'}</div>
+  <div class='panel' style='margin-top:12px'>
+    <div class='row' style='align-items:center;margin-bottom:8px'><span><button onclick='TW--;render()' aria-label='Previous week'>←</button> <b>${wl}</b> <button onclick='TW++;render()' aria-label='Next week' ${TW>=0?'disabled':''}>→</button>${TW?` <button onclick='TW=0;render()'>This week</button>`:''}</span><button onclick='tsCsv()' ${W.length?'':'disabled'}>Export CSV</button></div>
+    <div style='overflow-x:auto'><table><thead><tr><th>Employee</th>${days.map(d=>`<th class='num'>${new Date(d).toLocaleDateString([],{weekday:'short',day:'numeric'})}</th>`).join('')}<th class='num'>Total</th><th>Not signed</th></tr></thead><tbody>
+    ${names.map(n=>{const ss=W.filter(([k,s])=>s.by===n),uns=ss.filter(([k,s])=>s.out&&!s.sig).length;return`<tr><td><b>${esc(n)}</b></td>${days.map(d=>{const v=per(n,d);return`<td class='num ${v?'':'mute'}'>${v?hrs(v):'–'}</td>`}).join('')}<td class='num'><b>${hrs(ss.reduce((t,[k,s])=>t+workMs(s),0))}</b></td><td class='${uns?'low':'mute'}'>${uns||'–'}</td></tr>`}).join('')||`<tr><td colspan='10' class='empty'>No shifts this week.</td></tr>`}
+    </tbody></table></div><span class='mute' style='font-size:13px'>Hours are after unpaid breaks.</span></div>
+  ${W.length?`<div class='panel' style='margin-top:12px'><b>Shifts</b><div style='overflow-x:auto'><table><thead><tr><th>Day</th><th>Employee</th><th>Store</th><th>In</th><th>Out</th><th class='num'>Breaks</th><th class='num'>Hours</th><th>Status</th><th></th></tr></thead><tbody>
+    ${W.map(([k,s])=>`<tr><td>${dt(s.in)}</td><td>${esc(s.by)}${s.note?`<div class='low' style='font-size:12px'>Note: ${esc(s.note)}</div>`:''}</td><td class='mute'>${esc(locName(s.loc))}</td><td>${tm(s.in)}</td><td>${tm(s.out)}</td><td class='num'>${hm(brkMs(s))}</td><td class='num'>${hm(workMs(s))}</td><td class='${s.out&&!s.sig?'low':''}'>${tStatus(s)}</td><td><button onclick='tsEdit("${k}")'>View</button></td></tr>`).join('')}
+    </tbody></table></div></div>`:''}`}
+function timeV(){return`<div class='top'><div><div class='mute'>${new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})} · ${esc(me.n)}</div><h2>${isAdmin()?'Time clock':'My time clock'}</h2></div></div>
+  ${clockCard()}${isAdmin()?timesheets():myRecent()}`}
+const lin=t=>t?new Date(t-new Date(t).getTimezoneOffset()*6e4).toISOString().slice(0,16):'';
+const lout=v=>v?new Date(v).getTime():null;
+async function tsEdit(k){const s=TC()[k];if(!s)return;
+  modal(`<b>${esc(s.by)} · ${dt(s.in)}</b><span class='mute'>${esc(locName(s.loc))} · ${tStatus(s)}${s.sa?' on '+new Date(s.sa).toLocaleString():''}</span>
+  ${s.note?`<div class='low'>Note from ${esc(s.by)}: ${esc(s.note)}</div>`:''}
+  <div id='tsig'>${s.sig?'<span class="mute">Loading signature…</span>':'<span class="mute">Not signed yet.</span>'}</div>
+  <label class='mute' for='tin'>Clocked in</label><input id='tin' type='datetime-local' value='${lin(s.in)}'>
+  <label class='mute' for='tout'>Clocked out</label><input id='tout' type='datetime-local' value='${lin(s.out)}'>
+  <label class='mute' for='tbm'>Unpaid break minutes</label><input id='tbm' type='number' min='0' step='1' value='${Math.round(brkMs(s)/6e4)}'>
+  <span class='mute' style='font-size:13px'>Hours worked: <b>${hm(workMs(s))}</b>.${s.sig?' Changing a signed shift marks it as edited by you.':''}</span>
+  <button class='pri big' onclick='tsSave("${k}")'>Save changes</button><button onclick='tsDel("${k}")' style='color:var(--warn)'>Delete shift</button><button onclick='closeM()'>Close</button>`);
+  if(!s.sig)return;const box=$('#tsig');
+  let src=typeof s.sig==='string'&&s.sig.startsWith('data:')?s.sig:null;
+  if(!src&&srvOn()){try{const r=await fetch('/api/sig?id='+encodeURIComponent(k),{headers:{Authorization:'Bearer '+stok}});if(r.ok)src=URL.createObjectURL(await r.blob())}catch(e){}}
+  if(box)box.innerHTML=src?`<img src='${src}' alt='Signature of ${esc(s.by)}' style='width:100%;max-height:150px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px'>`:'<span class="mute">Signature could not be loaded.</span>'}
+function tsSave(k){const s=TC()[k];if(!s)return;const i=lout($('#tin').value),o=lout($('#tout').value),bm=parseInt($('#tbm').value);
+  if(!i){toast('Enter the clock-in time');return}if(o&&o<=i){toast('Clock-out must be after clock-in');return}
+  const ch=i!==s.in||(o||null)!==(s.out||null)||(!isNaN(bm)&&bm!==Math.round(brkMs(s)/6e4));if(!ch){closeM();return}
+  s.in=i;if(o){s.out=o;Object.values(s.b||{}).forEach(b=>{if(!b.e)b.e=o})}else delete s.out;if(!isNaN(bm))s.bm=Math.max(0,bm);
+  s.ed={by:me.n,at:Date.now()};save();closeM();render();toast('Shift updated')}
+function tsDel(k){const s=TC()[k];if(!s||!confirm('Delete this shift for '+s.by+'? This cannot be undone.'))return;delete TC()[k];save();closeM();render();toast('Shift deleted')}
+function tsOut(k){const s=TC()[k];if(!s||s.out||!confirm('Clock out '+s.by+' now? They will sign the shift next time they open the time clock.'))return;
+  const t=Date.now();Object.values(s.b||{}).forEach(b=>{if(!b.e)b.e=t});s.out=t;s.ed={by:me.n,at:t};save();render();toast(s.by+' clocked out')}
+function tsCsv(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const rows=[['date','employee','store','clock_in','clock_out','break_minutes','hours','signed','signed_at','edited_by','note']];
+  weekShifts().forEach(([k,s])=>rows.push([dkey(s.in),q(s.by),q(locName(s.loc)),new Date(s.in).toLocaleString(),s.out?new Date(s.out).toLocaleString():'',Math.round(brkMs(s)/6e4),hrs(workMs(s)),s.sig?'yes':'no',s.sa?new Date(s.sa).toLocaleString():'',q(s.ed?s.ed.by:''),q(s.note||'')].map(v=>typeof v==='string'&&v.includes(',')&&!v.startsWith('"')?q(v):v)));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='timesheet-'+dkey(wkStart(TW))+'.csv';a.click()}
+/* ---- end time clock ---- */
 function drawerV(){
   const k=dkey(Date.now()),cl=DY()[k]||{},c=((cl.tills||{})[me.n])||{},lock=!!cl.closed,done=c.counted!=null;
   return`<div class='top'><div><div class='mute'>${new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})} · ${esc(locName())}</div><h2>My cash drawer</h2></div></div>
@@ -422,14 +539,15 @@ function chg(id,n){
 function setView(v){if(!canSee(v)){toast('Admin access needed');return}if($('#layer .ipage'))closeM();view=v;render()}
 
 function render(){
-  const IC={sell:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',inventory:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',insights:'<path d="M12 3a6 6 0 00-3 11.2V17h6v-2.8A6 6 0 0012 3zM9.5 21h5"/>',orders:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',daily:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',dashboard:'<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>',drawer:'<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="2.5"/><path d="M6 10v6M18 10v6"/>'};
+  const IC={sell:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',inventory:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',insights:'<path d="M12 3a6 6 0 00-3 11.2V17h6v-2.8A6 6 0 0012 3zM9.5 21h5"/>',orders:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',daily:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',dashboard:'<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>',time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',drawer:'<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="2.5"/><path d="M6 10v6M18 10v6"/>'};
   checkMe();drawLock();
   if(!me||srvState==='checking'){$('#nav').innerHTML='';$('#app').innerHTML='';return}
   if(!canSee(view))view='sell';
   $('#nav').innerHTML=Object.keys(IC).filter(canSee).map(v=>`<button class="${view===v?'on':''}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}${v==='inventory'&&isAdmin()&&Object.keys(RQ()).length?' ('+Object.keys(RQ()).length+')':''}</button>`).join('')
     +(empRcv()?`<button onclick="rcvOpen()" title="Receive a delivery of stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive</button>`:'')
     +`<button onclick="lockNow()" title="Signed in as ${esc(me.n)} (${ROLES[me.role]}). Tap to lock."><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Lock</button>`;
-  $('#app').innerHTML=(view==='dashboard'?'':locBar())+(view==='dashboard'?dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():view==='drawer'?drawerV():repV());
+  $('#app').innerHTML=(view==='dashboard'?'':locBar())+(view==='dashboard'?dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():view==='drawer'?drawerV():view==='time'?timeV():repV());
+  if(view==='time')sigInit();
   const s=$('#search');if(s&&document.activeElement===document.body&&q){s.focus();s.setSelectionRange(q.length,q.length)}
 }
 function sellV(){
@@ -1233,7 +1351,7 @@ document.addEventListener('keydown',e=>{
   if(e.key.length===1)scB+=e.key});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 syncStaff();checkMe();poke();
 render();
