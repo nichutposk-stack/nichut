@@ -1085,6 +1085,7 @@ function prodModal(id){
     <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th>Price</th><th>Stock</th></tr></thead><tbody>${S.locs.map(row).join('')}</tbody></table></div>
     ${S.locs.length<2?`<span class="mute" style="font-size:13px">To set a different price for another store, add the store under <b>Manage → Locations</b>.</span>`:''}
     ${S.locs.length>1?`<button onclick="samePrice()">Use the first price at every store</button>`:''}
+    <button type="button" onclick="priceCheck()">Price check online</button><div id="pcx"></div>
   </div>
   <div class="panel"><h3>Barcodes</h3>
     <label class="f" for="pbc">Single barcodes (each scan adds 1)</label><input id="pbc" placeholder="Scan each one here, separated by commas" value="${esc((p.bc||[]).join(', '))}" onkeydown="if(event.key==='Enter'){event.preventDefault();if(this.value&&!/,\s*$/.test(this.value))this.value+=', '}">
@@ -1094,9 +1095,13 @@ function prodModal(id){
   </div>
   <div class="panel"><h3>Selling online</h3>
     <label class="f">Picture (shown on your online shop)</label>
-    <div style="display:flex;gap:12px;align-items:center"><div id="pimgv" style="width:110px;height:110px;flex:none;border:1px dashed var(--line);border-radius:12px;display:grid;place-items:center;overflow:hidden;background:var(--bg)">${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}" alt="" style="width:100%;height:100%;object-fit:cover">`:'<span class="mute" style="font-size:12px">No picture</span>'}</div>
+    <div style="display:flex;gap:12px;align-items:center"><div id="pimgv" style="width:150px;height:150px;flex:none;border:1px dashed var(--line);border-radius:12px;display:grid;place-items:center;overflow:hidden;background:var(--bg)">${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}" alt="" style="width:100%;height:100%;object-fit:contain;background:#fff">`:'<span class="mute" style="font-size:12px">No picture</span>'}</div>
     <div style="display:flex;flex-direction:column;gap:6px"><label class="btn" style="display:inline-block"><input id="pimgf" type="file" accept="image/*" style="display:none" onchange="imgPick(this)"><span style="display:inline-block;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;background:var(--surf)">${p.img?'Change picture':'Add picture'}</span></label>
+    <label class="btn" style="display:inline-block"><input type="file" accept="image/*" capture="environment" style="display:none" onchange="imgPick(this)"><span style="display:inline-block;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;background:var(--surf)">Take photo</span></label>
     <button type="button" onclick="imgClear()">Remove picture</button></div></div>
+    <div id="pbgbox" style="display:none;flex-direction:column;gap:6px"><label class="chk"><input id="pbg" type="checkbox" checked onchange="imgProcess()"> Remove background (white, item centred)</label>
+     <label class="mute" style="font-size:13px;display:flex;gap:8px;align-items:center">Strength <input id="pbgs" type="range" min="0" max="100" value="50" style="flex:1" onchange="imgProcess()" aria-label="Background removal strength"></label>
+     <span id="pbgm" class="mute" style="font-size:13px"></span><span class="mute" style="font-size:12px">Works best with the item on a plain background. If part of the item disappears, lower the strength. The picture is saved when you save the item and goes to your online shop on the next sync.</span></div>
     <label class="chk"><input id="pweb" type="checkbox" ${p.web?'checked':''} onchange="$('#chans').classList.toggle('off',!this.checked);$('#chans').querySelectorAll('input,textarea').forEach(e=>e.disabled=!this.checked)"> Sell this item online</label>
     <div id="chans" class="chans ${p.web?'':'off'}"><span class="mute" style="font-size:13px">Where to sell it:</span>
       ${CHANS.map(([k,n])=>`<label class="chk"><input class="pch" type="checkbox" value="${k}" ${ch.includes(k)?'checked':''} ${p.web?'':'disabled'}> ${n}</label>`).join('')}
@@ -1127,11 +1132,47 @@ async function onlineModal(){
   <button onclick="closeM()">Close</button>`)}
 async function wooSyncNow(){toast('Syncing with WooCommerce…');const r=await api('POST','/api/woo/sync').catch(()=>null);
   if(!r||!r.ok){toast((r&&r.j.error)||'Cannot reach the server');return}const l=r.j.last;toast(l.ok?'WooCommerce synced: '+l.created+' new, '+l.updated+' updated':'Sync failed: '+l.error);onlineModal()}
+/* ---- Item pictures: background removal ---- */
+// Runs in the browser, no outside service. Starts from the picture's edges and removes connected areas that look like
+// background (similar colour, allowing soft shadows and gradients). The item is then centred on a square white picture.
+let PSRC=null; // canvas with the original picture
+function cutBg(src,strength){const W=src.width,H=src.height,d=src.getContext('2d').getImageData(0,0,W,H).data,N=W*H;
+  const T=8+strength*0.5,T2=30+strength*1.6; // step tolerance between neighbours, and overall tolerance from the edge colour
+  const px=i=>[d[i*4],d[i*4+1],d[i*4+2]],dist=(a,b)=>Math.sqrt((a[0]-b[0])**2*.3+(a[1]-b[1])**2*.59+(a[2]-b[2])**2*.11)*1.7;
+  // edge colour: median of the border pixels
+  const B=[];for(let x=0;x<W;x+=2){B.push(px(x),px((H-1)*W+x))}for(let y=0;y<H;y+=2){B.push(px(y*W),px(y*W+W-1))}
+  const med=k=>B.map(c=>c[k]).sort((a,b)=>a-b)[B.length>>1],ref=[med(0),med(1),med(2)];
+  const bg=new Uint8Array(N),q=new Int32Array(N);let h=0,t=0;
+  const seed=i=>{if(!bg[i]&&dist(px(i),ref)<T2){bg[i]=1;q[t++]=i}};
+  for(let x=0;x<W;x++){seed(x);seed((H-1)*W+x)}for(let y=0;y<H;y++){seed(y*W);seed(y*W+W-1)}
+  while(h<t){const i=q[h++],c=px(i),x=i%W,y=(i/W)|0;
+    for(const j of[x>0?i-1:-1,x<W-1?i+1:-1,y>0?i-W:-1,y<H-1?i+W:-1]){if(j<0||bg[j])continue;const cj=px(j);if(dist(cj,c)<T&&dist(cj,ref)<T2){bg[j]=1;q[t++]=j}}}
+  const share=t/N;
+  // soft edge: alpha = share of foreground in a 3x3 box
+  const a=new Float32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let s=0,n=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;n++;s+=bg[yy*W+xx]?0:1}a[y*W+x]=s/n}
+  let x0=W,y0=H,x1=-1,y1=-1;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(a[y*W+x]>.5){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  if(x1<0)return{share:1};
+  const o=document.createElement('canvas');o.width=W;o.height=H;const ox=o.getContext('2d'),od=ox.createImageData(W,H);
+  for(let i=0;i<N;i++){const k=a[i];od.data[i*4]=d[i*4]*k+255*(1-k);od.data[i*4+1]=d[i*4+1]*k+255*(1-k);od.data[i*4+2]=d[i*4+2]*k+255*(1-k);od.data[i*4+3]=255}
+  ox.putImageData(od,0,0);return{share,canvas:o,box:[x0,y0,x1-x0+1,y1-y0+1]}}
+function squareOn(c,box){const S2=1000,[x,y,w,h]=box||[0,0,c.width,c.height],k=Math.min(S2*.86/w,S2*.86/h,4),o=document.createElement('canvas');o.width=o.height=S2;
+  const g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,S2,S2);g.imageSmoothingQuality='high';g.drawImage(c,x,y,w,h,(S2-w*k)/2,(S2-h*k)/2,w*k,h*k);return o}
+function imgProcess(){if(!PSRC)return;const on=$('#pbg')&&$('#pbg').checked,st=+(($('#pbgs')||{}).value||50);let out=PSRC,msg='';
+  if(on){const r=cutBg(PSRC,st);if(!r.canvas||r.share<.03||r.share>.97){msg=r.share>.97?'Could not find the item. Try a lower strength.':'Could not find a plain background. Kept the original.';out=PSRC}else out=squareOn(r.canvas,r.box)}
+  PIMG=out.toDataURL('image/jpeg',.88);$('#pimgv').innerHTML=`<img src="${PIMG}" alt="Item picture preview" style="width:100%;height:100%;object-fit:contain;background:#fff">`;
+  const m=$('#pbgm');if(m)m.textContent=msg||(on?'Background removed. Check the preview.':'Original picture.')}
+/* ---- end background removal ---- */
+// Price check: open searches for this item on shopping sites in new tabs (uses the name and first barcode on the page).
+function priceCheck(){const n=(($('#pn')||{}).value||'').trim(),bc=splitBC(($('#pbc')||{}).value)[0]||'',el=$('#pcx');if(!el)return;
+  if(!n&&!bc){toast('Enter the item name or a barcode first');return}
+  const q=encodeURIComponent(n),qb=encodeURIComponent(bc||n),L=[['Google Shopping','https://www.google.com/search?tbm=shop&q='+q],...(bc?[['Google by barcode','https://www.google.com/search?q='+qb]]:[]),['Amazon','https://www.amazon.com/s?k='+q],['eBay','https://www.ebay.com/sch/i.html?_nkw='+q],['Walmart','https://www.walmart.com/search?q='+q]];
+  const pr=(document.querySelector('.lp')||{}).value;
+  el.innerHTML=`<div class="mute" style="font-size:13px">Your price: <b>${pr?money(+pr):'not set'}</b>. Open a site to compare (opens in a new tab):</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${L.map(([t,u])=>`<a class="btn" href="${u}" target="_blank" rel="noopener" style="border:1px solid var(--line);border-radius:10px;padding:6px 10px;text-decoration:none;color:inherit;background:var(--surf)">${t} ↗</a>`).join('')}</div>`}
 function imgPick(inp){const f=inp.files&&inp.files[0];if(!f)return;if(!/^image\//.test(f.type)){toast('Choose a picture file');return}
-  const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');
+  const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');
     c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
-    PIMG=c.toDataURL('image/jpeg',.85);$('#pimgv').innerHTML=`<img src="${PIMG}" alt="" style="width:100%;height:100%;object-fit:cover">`};im.onerror=()=>toast('Could not read that picture');im.src=r.result};r.readAsDataURL(f)}
-function imgClear(){PIMG=null;$('#pimgv').innerHTML='<span class="mute" style="font-size:12px">No picture</span>';const f=$('#pimgf');if(f)f.value=''}
+    PSRC=c;const b=$('#pbgbox');if(b)b.style.display='';imgProcess()};im.onerror=()=>toast('Could not read that picture');im.src=r.result};r.readAsDataURL(f)}
+function imgClear(){PIMG=null;PSRC=null;{const b=$('#pbgbox');if(b)b.style.display='none'}$('#pimgv').innerHTML='<span class="mute" style="font-size:12px">No picture</span>';const f=$('#pimgf');if(f)f.value=''}
 async function imgSave(p,data){const r=await api('POST','/api/img',{id:p.id,data}).catch(()=>null);
   if(!r||!r.ok){toast((r&&r.j.error)||'Picture not saved: cannot reach the server');return}p.img=r.j.ver;save();render()}
 function samePrice(){const e=document.querySelectorAll('.lp'),v=e[0].value;e.forEach(x=>x.value=v)}
