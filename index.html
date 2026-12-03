@@ -155,7 +155,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 <script>
 const $=s=>document.querySelector(s);
 const money=n=>n==null||Number.isNaN(n)?'–':'$'+(Math.round(n*100)/100).toFixed(2); // '–' when a cost is hidden
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s).replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c])); // safe in any HTML attribute
 const hue=c=>{let h=0;for(const ch of c)h=(h*31+ch.charCodeAt(0))%360;return h};
 const KEY='till-vape-v1';
 const seed=()=>({
@@ -263,6 +263,7 @@ function syncStaff(){S.staff=users().map(u=>u.n)}
 const isAdmin=()=>!!me&&me.role==='admin';
 const canSee=v=>v==='drawer'?!!me&&!isAdmin():v==='settings'?isAdmin():isAdmin()||EMP_VIEWS.includes(v)||(!!me&&rsHas('v_'+v,me.n));
 const okPin=p=>/^\d{4,8}$/.test(p);
+const okAdminPin=p=>/^\d{6,8}$/.test(p); // admins can do everything, so their PIN is 6 to 8 digits
 // Receiving by employees, chosen person by person: S.rset.rc = names who can receive stock,
 // S.rset.cs = names who can see unit costs. What employees enter waits in S.rcvq until an admin approves it.
 const RS=()=>S.rset||{};
@@ -291,7 +292,7 @@ function lockV(){
   if(srvOn()?!SRV.setup:!admins().length)return`<div class="card"><div class="logo"><svg viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg></div><h2 style="margin:0">Set up the owner account</h2>
     <span class="mute">This is an admin account. Admins can use every page, change prices and stock, refund sales and manage staff. Employees you add later can only use the Register and count their own cash drawer.</span>
     <input id="sn0" placeholder="Your name" autocomplete="off" aria-label="Your name">
-    <input id="sp0" type="password" inputmode="numeric" autocomplete="new-password" placeholder="PIN, 4 to 8 digits" aria-label="PIN">
+    <input id="sp0" type="password" inputmode="numeric" autocomplete="new-password" placeholder="PIN, 6 to 8 digits" aria-label="PIN">
     <input id="sp1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Repeat PIN" aria-label="Repeat PIN">
     <button class="pri big" onclick="setupAdmin()">Create admin account</button></div>`;
   if(!lk.u)return`<div class="card"><div class="logo"><svg viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg></div><h2 style="margin:0">Who is working?</h2><span class="mute">Tap your name to sign in.</span>
@@ -316,7 +317,7 @@ async function lkGo(){const u=lk.u;if(!u)return;
   signIn(u)}
 async function setupAdmin(){if(srvOn()?SRV.setup:admins().length)return;
   const n=$('#sn0').value.trim(),p=$('#sp0').value.trim(),p2=$('#sp1').value.trim();
-  if(!n){toast('Enter your name');return}if(!okPin(p)){toast('PIN must be 4 to 8 digits');return}if(p!==p2){toast('The PINs do not match');return}
+  if(!n){toast('Enter your name');return}if(!okAdminPin(p)){toast('Your admin PIN must be 6 to 8 digits');return}if(p!==p2){toast('The PINs do not match');return}
   if(srvOn()){const r=await api('POST','/api/setup',{name:n,pin:p,docs:parts()}).catch(()=>null);
     if(!r){toast('Cannot reach the server');return}if(!r.ok){toast(r.j.error||'Setup failed');await srvStatus();drawLock();return}
     SRV.setup=true;await srvSignIn(r.j);toast('Admin account created. Your data now saves to Render.');return}
@@ -332,7 +333,7 @@ function staffModal(){const U=users();modal(`<b>Staff and access</b>
   <button class='pri big' onclick='uAdd()'>Add person</button>${srvOn()?`<button onclick='srvExport()'>Download backup of all data</button>`:''}<button onclick='closeM()'>Close</button>`)}
 async function uAdd(){const n=$('#un').value.trim(),r=$('#ur').value,p=$('#up').value.trim();
   if(!n){toast('Enter a name');return}if(users().some(u=>u.n.toLowerCase()===n.toLowerCase())){toast('That name is already used');return}
-  if(!okPin(p)){toast('PIN must be 4 to 8 digits');return}
+  if(r==='admin'?!okAdminPin(p):!okPin(p)){toast(r==='admin'?'Admin PINs must be 6 to 8 digits':'PIN must be 4 to 8 digits');return}
   if(srvOn()){if(await srvUsers({op:'add',n,role:r,pin:p})){staffModal();toast(n+' added as '+ROLES[r])}return}
   const u={n,role:r};await setPin(u,p);users().push(u);syncStaff();save();staffModal();render();toast(n+' added as '+ROLES[r])}
 async function uRole(i,r){const u=users()[i];if(!u)return;
@@ -344,11 +345,11 @@ async function uDel(i){const u=users()[i];if(!u||(me&&u.n===me.n))return;
   if(!confirm('Remove '+u.n+'? They will no longer be able to sign in. Their past sales stay in reports.'))return;
   if(srvOn()){if(await srvUsers({op:'del',n:u.n}))staffModal();return}
   users().splice(i,1);syncStaff();save();staffModal();render()}
-function uPin(i){const u=users()[i];if(!u)return;modal(`<b>${u.h?'Change':'Set'} PIN for ${esc(u.n)}</b><span class='mute'>4 to 8 digits. Share it only with ${esc(u.n)}.</span>
+function uPin(i){const u=users()[i];if(!u)return;modal(`<b>${u.h?'Change':'Set'} PIN for ${esc(u.n)}</b><span class='mute'>${u.role==='admin'?'6 to 8 digits for admins':'4 to 8 digits'}. Share it only with ${esc(u.n)}.</span>
   <input id='np0' type='password' inputmode='numeric' autocomplete='new-password' placeholder='New PIN' aria-label='New PIN'><input id='np1' type='password' inputmode='numeric' autocomplete='new-password' placeholder='Repeat PIN' aria-label='Repeat PIN'>
   <button class='pri big' onclick='uPin2(${i})'>Save PIN</button><button onclick='staffModal()'>Back</button>`);$('#np0').focus()}
 async function uPin2(i){const u=users()[i],p=$('#np0').value.trim();if(!u)return;
-  if(!okPin(p)){toast('PIN must be 4 to 8 digits');return}if(p!==$('#np1').value.trim()){toast('The PINs do not match');return}
+  if(u.role==='admin'?!okAdminPin(p):!okPin(p)){toast(u.role==='admin'?'Admin PINs must be 6 to 8 digits':'PIN must be 4 to 8 digits');return}if(p!==$('#np1').value.trim()){toast('The PINs do not match');return}
   if(srvOn()){if(await srvUsers({op:'pin',n:u.n,pin:p})){staffModal();toast('PIN saved for '+u.n)}return}
   await setPin(u,p);save();staffModal();toast('PIN saved for '+u.n)}
 /* ---- Time clock: clock in, breaks, clock out, then the employee signs the shift ---- */
@@ -563,7 +564,7 @@ function chg(id,n){
   if(!p.nt&&l.qty+n>p.stock){toast('Only '+p.stock+' in stock');return}
   l.qty+=n;if(l.qty<=0)cart=cart.filter(x=>x!==l);render();
 }
-function setView(v){if(!canSee(v)){toast('Admin access needed');return}if($('#layer .ipage'))closeM();view=v;render()}
+function setView(v){if(v==='settings')SEC=null;if(!canSee(v)){toast('Admin access needed');return}if($('#layer .ipage'))closeM();view=v;render()}
 
 function render(){
   const IC0={sell:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',inventory:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',insights:'<path d="M12 3a6 6 0 00-3 11.2V17h6v-2.8A6 6 0 0012 3zM9.5 21h5"/>',orders:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',daily:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',dashboard:'<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>',time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',drawer:'<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="2.5"/><path d="M6 10v6M18 10v6"/>'};const IC={...IC0,settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'};
@@ -1039,6 +1040,20 @@ function cntHistory(){const L=Object.entries(CH()).sort((a,b)=>b[1].at-a[1].at).
 const BO_PAGES=[['inventory','Inventory'],['orders','Orders'],['reports','Reports'],['daily','Daily'],['insights','Insights'],['dashboard','Dashboard']];
 const ACC_COLS=[...BO_PAGES.map(([v,t])=>['v_'+v,t,'Pages']),['st','Item stats','Pages'],['rc','Receive stock','Actions'],['ct','Count stock','Actions'],['cs','See costs','Costs']];
 function rsAll(k,on){const emp=users().filter(u=>u.role!=='admin').map(u=>u.n);S.rset={...RS(),[k]:on?emp:[]};save();render()}
+// Security: weak admin PINs, recent sign-ins and blocked attempts, and signing out every other device.
+let SEC=null;
+async function secLoad(){const r=await api('GET','/api/audit').catch(()=>null);SEC=r&&r.ok?r.j:{events:[],sessions:[],err:1};if(view==='settings')render()}
+async function secOut(){if(!confirm('Sign out every other device? Staff will need to enter their PIN again. This device stays signed in.'))return;
+  const r=await api('POST','/api/logout-all').catch(()=>null);if(r&&r.ok){toast(r.j.n+' device'+(r.j.n===1?'':'s')+' signed out');secLoad()}else toast('Could not sign out other devices')}
+function secPanel(){if(!SEC){secLoad();return'<div class="panel" style="margin-top:14px"><h3>Security</h3><span class="mute">Loading…</span></div>'}
+  const weak=users().filter(u=>u.wk),E=SEC.events||[],bad=E.filter(e=>/fail|lock|block|upload-blocked/.test(e.kind)&&e.at>Date.now()-7*864e5);
+  const lab={login:'Signed in',fail:'Wrong PIN',lock:'Name locked',block:'Device blocked',setup:'Set up','logout-all':'Signed out all devices',export:'Downloaded backup','upload-blocked':'Unsafe file refused','staff-add':'Added staff','staff-del':'Removed staff','staff-pin':'Changed PIN','staff-role':'Changed role'};
+  return`<div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:10px"><div class="row" style="align-items:center"><h3 style="margin:0">Security</h3><button onclick="secOut()">Sign out all other devices</button></div>
+   ${weak.length?`<div class="low" style="font-size:14px"><b>Use a 6-digit PIN for admins:</b> ${weak.map(u=>esc(u.n)).join(', ')} still ${weak.length>1?'have':'has'} a short PIN. Change it in <a href="#" onclick="staffModal();return false" style="color:var(--acc)">Staff</a>.</div>`:''}
+   <div class="kpis" style="margin:0">${kpi('Signed-in devices',(SEC.sessions||[]).length,'<span class="mute" style="font-size:12px">sessions end after 12 hours</span>')}${kpi('Failed or blocked, 7 days',bad.length,bad.length?'<span class="dl b">check below</span>':'<span class="dl g">all clear</span>')}</div>
+   <div style="max-height:320px;overflow:auto"><table><thead><tr><th>When</th><th>What</th><th>Who</th><th>Device address</th></tr></thead><tbody>
+   ${E.slice(0,60).map(e=>`<tr><td class="mute" style="white-space:nowrap">${new Date(e.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</td><td class="${/fail|lock|block|blocked/.test(e.kind)?'low':''}">${esc(lab[e.kind]||e.kind)}${e.info?` <span class="mute">${esc(e.info)}</span>`:''}</td><td>${esc(e.name||'')}</td><td class="mute">${esc(e.ip||'')}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No events yet.</td></tr>'}</tbody></table></div>
+   <span class="mute" style="font-size:13px">After 5 wrong PINs a name is locked, for longer each time (up to an hour). A device with 15 wrong PINs in 15 minutes is blocked for 30 minutes. Events are kept for 90 days.</span></div>`}
 function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().filter(u=>u.role==='admin');
   const grp=[...new Set(ACC_COLS.map(c=>c[2]))];
   return`<div class="top"><div><div class="mute">Back office</div><h2>Settings</h2></div></div>
@@ -1056,6 +1071,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
     <span><b>Receive stock</b> and <b>Count stock</b> add a button to their menu. What they enter waits for an admin to approve it under Inventory before stock changes.</span>
     <span><b>See costs</b>: without it, unit costs are never sent to their device, and cost, profit and margin show as "–" on any page they can open.</span>
     <span>Changes apply right away. An employee who is signed in sees them within a few seconds.</span></div></div>
+  ${srvOn()?secPanel():''}
   <div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:8px"><h3 style="margin:0">Store settings</h3>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="locModal()">Locations and tax by store</button><button onclick="taxModal()">Default tax rate</button><button onclick="supModal()">Suppliers</button><button onclick="onlineModal()">Online selling</button>${srvOn()?'<button onclick="srvExport()">Download a backup</button>':''}</div></div>`}
 /* ---- end settings ---- */
@@ -1852,7 +1868,7 @@ document.addEventListener('keydown',e=>{
   if(e.key.length===1)scB+=e.key});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 syncStaff();checkMe();poke();
 render();

@@ -26,9 +26,16 @@ const PUBLIC_FILES = {
 const DOC_ID = /^pos_(g|cust|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2}|K_\d{4}-\d{2}-\d{2})$/;
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = o => JSON.parse(JSON.stringify(o));
-const hashPin = (pin, salt) => crypto.createHash('sha256').update(salt + ':' + pin).digest('hex');
+const oldHash = (pin, salt) => crypto.createHash('sha256').update(salt + ':' + pin).digest('hex'); // before Dec 2026
+// PINs are short, so they are stored with scrypt, which makes guessing from a stolen database slow.
+const hashPin = (pin, salt) => 's2$' + crypto.scryptSync(String(pin), 'billbex:' + salt, 32, { N: 16384, r: 8, p: 1 }).toString('hex');
+const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const pinMatches = (u, pin) => !!(u && u.h && u.s) && (u.h.startsWith('s2$') ? same(hashPin(pin, u.s), u.h) : same(oldHash(pin, u.s), u.h));
 const okPin = p => typeof p === 'string' && /^\d{4,8}$/.test(p);
-const newSalt = () => crypto.randomBytes(6).toString('hex') + Date.now().toString(36);
+const okAdminPin = p => typeof p === 'string' && /^\d{6,8}$/.test(p); // admins can do everything, so they need 6 to 8 digits
+const setPin = (u, pin) => { u.s = newSalt(); u.h = hashPin(pin, u.s); u.pl = pin.length; };
+const newSalt = () => crypto.randomBytes(16).toString('hex');
+const tokHash = t => crypto.createHash('sha256').update(t).digest('hex'); // sessions are stored hashed
 
 // ---------- database ----------
 async function initDb() {
@@ -38,7 +45,9 @@ async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_inv (id text PRIMARY KEY, name text NOT NULL, pages integer NOT NULL, at bigint NOT NULL, data bytea NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sig (id text PRIMARY KEY, name text NOT NULL, data text NOT NULL, at bigint NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sessions (token text PRIMARY KEY, name text NOT NULL, exp bigint NOT NULL)`);
-  await pool.query(`DELETE FROM pos_sessions WHERE exp < $1`, [Date.now()]);
+  await pool.query(`DELETE FROM pos_sessions WHERE exp < $1 OR length(token) <> 64`, [Date.now()]); // drop expired and old unhashed sessions
+  await pool.query(`CREATE TABLE IF NOT EXISTS pos_audit (at bigint NOT NULL, kind text NOT NULL, name text, ip text, info text)`);
+  await pool.query(`DELETE FROM pos_audit WHERE at < $1`, [Date.now() - 90 * 864e5]);
   // One-time clean-up: warehouse stock was removed, so add any warehouse numbers into the store's stock.
   for (const r of (await pool.query(`SELECT id,data FROM pos_docs WHERE id LIKE 'pos_L_%'`)).rows) {
     const wh = r.data && r.data.wh;
@@ -71,7 +80,7 @@ const hasAdmin = us => us.some(u => u.role === 'admin' && u.h && u.s);
 function publicDoc(id, data) {
   if (id !== 'pos_g' || !data) return data;
   const d = { ...data };
-  d.users = (data.users || []).map(u => ({ n: u.n, role: u.role, h: !!u.h }));
+  d.users = (data.users || []).map(u => ({ n: u.n, role: u.role, h: !!u.h, ...(u.role === 'admin' && u.h && !(u.pl >= 6) ? { wk: 1 } : {}) }));
   return d;
 }
 // Admin settings, person by person: pos_g.rset.rc = employees who may receive stock,
@@ -163,11 +172,33 @@ function empShift(who, id, cur, sh) {
   return out;
 }
 
+// Every text value written to the database loses '<', '>' and control characters, so stored text can never
+// turn into code on a screen. Item descriptions for the online shop (desc) may keep simple formatting.
+function clean(v, k, depth = 0) {
+  if (depth > 12) return null;
+  if (typeof v === 'string') return k === 'desc' ? v.slice(0, 20000) : v.replace(/[<>\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').slice(0, 5000);
+  if (Array.isArray(v)) return v.slice(0, 5000).map(x => clean(x, k, depth + 1));
+  if (isObj(v)) { const o = {}; for (const key of Object.keys(v).slice(0, 20000)) o[key] = clean(v[key], key, depth + 1); return o; }
+  return typeof v === 'number' ? (Number.isFinite(v) ? v : 0) : v;
+}
+// Employees may update loyalty customers only with sane numbers: points 0 to 1 million, visits and spend never going down.
+function empCust(cur, merge) {
+  const out = {}, old = cur || {};
+  for (const k of Object.keys(merge).slice(0, 50)) {
+    const v = merge[k], o = isObj(old[k]) ? old[k] : {};
+    if (!/^[0-9+()\-\s.]{3,24}$/.test(k) || !isObj(v)) continue;
+    const n = x => Number.isFinite(x) ? x : 0, pts = n(v.pts), spent = n(v.spent), visits = n(v.visits);
+    if (pts < 0 || pts > 1e6 || spent < n(o.spent) - .01 || visits < n(o.visits) || visits > n(o.visits) + 5 || spent > n(o.spent) + 1e5) continue;
+    out[k] = { pts, spent, visits };
+  }
+  return out;
+}
+
 // What each role may change. Admins: everything except staff/PINs (those use /api/users).
 // Employees: put orders on hold, record new sales, customer points, stock going down/up from sales, drawer counts.
 function allowed(who, id, cur, op) {
   const role = who.role;
-  const merge = isObj(op.merge) ? { ...op.merge } : {}, inc = isObj(op.inc) ? op.inc : {};
+  const merge = isObj(op.merge) ? clean({ ...op.merge }) : {}, inc = isObj(op.inc) ? op.inc : {};
   if (id === 'pos_g') delete merge.users;
   if (role === 'admin') return { merge, inc };
   if (id === 'pos_g') {
@@ -177,7 +208,7 @@ function allowed(who, id, cur, op) {
     if (c) m.cntq = c;
     return { merge: m, inc: {} };
   }
-  if (id === 'pos_cust') return { merge, inc: {} };
+  if (id === 'pos_cust') return { merge: empCust(cur, merge), inc: {} };
   if (id.startsWith('pos_L_')) return { merge: pick(merge, ['dl']), inc: pick(inc, ['stock']) };
   if (id.startsWith('pos_T_')) return { merge: { sh: empShift(who, id, cur, merge.sh) }, inc: {} };
   if (id.startsWith('pos_S_')) {
@@ -263,19 +294,31 @@ async function wooSync() {
 const wooSoon = () => { if (!wooOn()) return; clearTimeout(wooTimer); wooTimer = setTimeout(() => wooSync().catch(e => console.error('woo', e)), 20000); };
 
 // ---------- sessions & sign-in ----------
-const tries = new Map(); // name -> {n, until}
+// ---------- sign-in protection ----------
+// Wrong PINs: each name gets 5 tries, then a lock that doubles each time (1 min, 2, 4 ... up to 1 hour).
+// Each network address gets 15 wrong PINs per 15 minutes (any names), then it is blocked for 30 minutes.
+// Every address is limited to 600 requests a minute. All of this is in memory and resets on restart.
+const tries = new Map(), ipFails = new Map(), ipHits = new Map();
+const ipOf = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim().slice(0, 64);
+setInterval(() => { const t = Date.now();
+  for (const [k, v] of tries) if (v.until < t && v.at < t - 864e5) tries.delete(k);
+  for (const [k, v] of ipFails) if (v.until < t && v.at < t - 15 * 6e4) ipFails.delete(k);
+  for (const [k, v] of ipHits) if (v.at < t - 6e4) ipHits.delete(k); }, 6e4).unref();
+function tooMany(req) { const ip = ipOf(req), t = Date.now(), h = ipHits.get(ip) || { at: t, n: 0 };
+  if (t - h.at > 6e4) { h.at = t; h.n = 0 } h.n++; ipHits.set(ip, h); return h.n > 600; }
+async function audit(kind, name, ip, info) { try { await pool.query('INSERT INTO pos_audit (at,kind,name,ip,info) VALUES ($1,$2,$3,$4,$5)', [Date.now(), kind, name ? String(name).slice(0, 60) : null, ip || null, info ? String(info).slice(0, 200) : null]); } catch (e) { console.error('audit', e.message); } }
 async function newSession(name) {
-  const token = crypto.randomBytes(24).toString('hex');
-  await pool.query('INSERT INTO pos_sessions (token,name,exp) VALUES ($1,$2,$3)', [token, name, Date.now() + SESSION_HOURS * 36e5]);
+  const token = crypto.randomBytes(32).toString('hex');
+  await pool.query('INSERT INTO pos_sessions (token,name,exp) VALUES ($1,$2,$3)', [tokHash(token), name, Date.now() + SESSION_HOURS * 36e5]);
   return token;
 }
 async function whoIs(req) {
-  const m = /^Bearer ([a-f0-9]{48})$/.exec(req.headers.authorization || '');
+  const m = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization || '');
   if (!m) return null;
-  const r = await pool.query('SELECT name,exp FROM pos_sessions WHERE token=$1', [m[1]]);
+  const r = await pool.query('SELECT name,exp FROM pos_sessions WHERE token=$1', [tokHash(m[1])]);
   if (!r.rows[0] || Number(r.rows[0].exp) < Date.now()) return null;
   const u = (await users()).find(x => x.n === r.rows[0].name && x.h);
-  return u ? { n: u.n, role: u.role, token: m[1] } : null; // role is always read fresh
+  return u ? { n: u.n, role: u.role, token: tokHash(m[1]) } : null; // role is always read fresh
 }
 
 // ---------- http ----------
@@ -302,7 +345,7 @@ const routes = {
   // First run only: create the owner (admin) and upload this device's existing data.
   'POST /api/setup': async (req, b) => {
     const name = String(b.name || '').trim().slice(0, 40);
-    if (!name || !okPin(b.pin)) return [400, { error: 'Enter a name and a 4 to 8 digit PIN' }];
+    if (!name || !okAdminPin(b.pin)) return [400, { error: 'Enter a name and a 6 to 8 digit PIN' }];
     const docs = isObj(b.docs) ? b.docs : {};
     const res = await tx(async q => {
       if (hasAdmin(await users(q))) return null;
@@ -312,25 +355,52 @@ const routes = {
         .map(u => ({ n: u.n, role: u.role === 'admin' ? 'admin' : 'employee', ...(typeof u.h === 'string' && typeof u.s === 'string' ? { h: u.h, s: u.s } : {}) }));
       let u = g.users.find(x => x.n.toLowerCase() === name.toLowerCase());
       if (!u) { u = { n: name }; g.users.unshift(u); }
-      u.role = 'admin'; u.s = newSalt(); u.h = hashPin(b.pin, u.s);
+      u.role = 'admin'; setPin(u, b.pin);
       g.staff = g.users.map(x => x.n);
       await putDoc(q, 'pos_g', g);
       return u.n;
     });
     if (!res) return [409, { error: 'This POS is already set up. Sign in instead.' }];
+    await audit('setup', res, ipOf(req));
     return { token: await newSession(res), me: { n: res, role: 'admin' } };
   },
 
   'POST /api/login': async (req, b) => {
-    const name = String(b.name || ''), t = tries.get(name) || { n: 0, until: 0 };
-    if (Date.now() < t.until) return [429, { error: 'Too many wrong tries. Wait ' + Math.ceil((t.until - Date.now()) / 1000) + ' seconds.' }];
+    const name = String(b.name || '').slice(0, 60), ip = ipOf(req), now = Date.now();
+    const f = ipFails.get(ip) || { n: 0, at: now, until: 0 };
+    if (now < f.until) return [429, { error: 'Too many wrong PINs from this device. Try again in ' + Math.ceil((f.until - now) / 6e4) + ' minutes.' }];
+    const t = tries.get(name) || { n: 0, locks: 0, until: 0, at: now };
+    if (now < t.until) { const w = Math.ceil((t.until - now) / 1000); return [429, { error: 'Too many wrong tries. Wait ' + (w > 90 ? Math.ceil(w / 60) + ' minutes.' : w + ' seconds.') }]; }
     const u = (await users()).find(x => x.n === name && x.h && x.s);
-    if (!u || !okPin(b.pin) || hashPin(b.pin, u.s) !== u.h) {
-      t.n++; if (t.n >= 5) { t.n = 0; t.until = Date.now() + 30000; } tries.set(name, t);
+    if (!u || !okPin(b.pin) || !pinMatches(u, b.pin)) {
+      t.n++; t.at = now;
+      if (t.n >= 5) { t.n = 0; t.locks++; t.until = now + Math.min(36e5, 6e4 * Math.pow(2, t.locks - 1)); await audit('lock', name, ip, 'locked ' + Math.round((t.until - now) / 6e4) + ' min'); }
+      tries.set(name, t);
+      if (now - f.at > 15 * 6e4) { f.n = 0; f.at = now; } f.n++;
+      if (f.n >= 15) { f.n = 0; f.until = now + 30 * 6e4; await audit('block', name, ip, 'device blocked 30 min'); }
+      ipFails.set(ip, f);
+      await audit('fail', u ? name : '(unknown) ' + name, ip);
       return [401, { error: 'Wrong PIN' }];
     }
     tries.delete(name);
+    if (!u.h.startsWith('s2$')) await tx(async q => { const g = await getDoc(q, 'pos_g'), x = g && (g.users || []).find(y => y.n === u.n); if (x && pinMatches(x, b.pin)) { x.h = hashPin(b.pin, x.s); x.pl = b.pin.length; await putDoc(q, 'pos_g', g); } });
+    await audit('login', u.n, ip);
     return { token: await newSession(u.n), me: { n: u.n, role: u.role } };
+  },
+
+  // Admin: sign-in history and security events, newest first.
+  'GET /api/audit': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const r = await pool.query('SELECT at,kind,name,ip,info FROM pos_audit ORDER BY at DESC LIMIT 200');
+    const s = await pool.query('SELECT name,exp FROM pos_sessions WHERE exp > $1 ORDER BY exp DESC', [Date.now()]);
+    return { events: r.rows.map(x => ({ ...x, at: Number(x.at) })), sessions: s.rows.map(x => ({ n: x.name, exp: Number(x.exp) })) };
+  },
+  // Admin: sign out every device except this one (for a lost tablet or a PIN someone saw).
+  'POST /api/logout-all': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const r = await pool.query('DELETE FROM pos_sessions WHERE token <> $1', [who.token]);
+    await audit('logout-all', who.n, ipOf(req), r.rowCount + ' devices signed out');
+    return { ok: true, n: r.rowCount };
   },
 
   'POST /api/logout': async (req, b, who) => { if (who) await pool.query('DELETE FROM pos_sessions WHERE token=$1', [who.token]); return { ok: true }; },
@@ -379,16 +449,17 @@ const routes = {
       if (b.op === 'add') {
         if (!n) return 'Enter a name';
         if (g.users.some(x => x.n.toLowerCase() === n.toLowerCase())) return 'That name is already used';
-        if (!okPin(b.pin)) return 'PIN must be 4 to 8 digits';
-        const s = newSalt(); g.users.push({ n, role, s, h: hashPin(b.pin, s) });
+        if (role === 'admin' ? !okAdminPin(b.pin) : !okPin(b.pin)) return role === 'admin' ? 'Admin PINs must be 6 to 8 digits' : 'PIN must be 4 to 8 digits';
+        const nu = { n, role }; setPin(nu, b.pin); g.users.push(nu);
       } else if (!u) return 'Person not found';
       else if (b.op === 'role') {
         if (u.n === who.n) return 'You cannot change your own role';
         if (u.role === 'admin' && role !== 'admin' && u.h && admins() < 2) return 'Keep at least one admin with a PIN';
+        if (role === 'admin' && u.role !== 'admin' && u.h && !(u.pl >= 6)) return 'Give ' + u.n + ' a 6 to 8 digit PIN first, then make them an admin';
         u.role = role;
       } else if (b.op === 'pin') {
-        if (!okPin(b.pin)) return 'PIN must be 4 to 8 digits';
-        u.s = newSalt(); u.h = hashPin(b.pin, u.s);
+        if (u.role === 'admin' ? !okAdminPin(b.pin) : !okPin(b.pin)) return u.role === 'admin' ? 'Admin PINs must be 6 to 8 digits' : 'PIN must be 4 to 8 digits';
+        setPin(u, b.pin);
         await q('DELETE FROM pos_sessions WHERE name=$1 AND name<>$2', [u.n, who.n]);
       } else if (b.op === 'del') {
         if (u.n === who.n) return 'You cannot remove yourself';
@@ -400,6 +471,7 @@ const routes = {
       await putDoc(q, 'pos_g', g);
       return null;
     });
+    if (!r) await audit('staff-' + b.op, who.n, ipOf(req), String(b.n || '').slice(0, 40) + (b.op === 'role' ? ' → ' + b.role : ''));
     return r ? [400, { error: r }] : { ok: true };
   },
 
@@ -433,6 +505,8 @@ const routes = {
     if (!m) return [400, { error: 'Use a JPG, PNG or WebP picture' }];
     const buf = Buffer.from(m[3], 'base64');
     if (buf.length > 3 * 1024 * 1024) return [413, { error: 'Picture is too large (max 3 MB)' }];
+    const sig = { jpeg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47] }[m[2]], isWebp = m[2] === 'webp' && buf.subarray(0, 4).toString() === 'RIFF' && buf.subarray(8, 12).toString() === 'WEBP';
+    if (!(isWebp || (sig && sig.every((x, i) => buf[i] === x)))) return [400, { error: 'That file is not a real picture' }];
     const ver = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 10);
     await pool.query(`INSERT INTO pos_img (id,mime,data,ver) VALUES ($1,$2,$3,$4) ON CONFLICT (id) DO UPDATE SET mime=EXCLUDED.mime,data=EXCLUDED.data,ver=EXCLUDED.ver`, [id, m[1], buf, ver]);
     return { ver };
@@ -448,6 +522,11 @@ const routes = {
     const buf = Buffer.from(m[1], 'base64');
     if (buf.length > 20 * 1024 * 1024) return [413, { error: 'Invoice is too large (max 20 MB)' }];
     if (buf.subarray(0, 5).toString() !== '%PDF-') return [400, { error: 'Not a PDF' }];
+    // Invoices are pictures of paper. A PDF that can run scripts, open files or carry attachments is refused.
+    if (/\/(JavaScript|JS|Launch|EmbeddedFile|RichMedia|XFA|SubmitForm|ImportData|GoToE)\b/.test(buf.toString('latin1'))) {
+      await audit('upload-blocked', who.n, ipOf(req), 'PDF with active content');
+      return [400, { error: 'This PDF contains scripts or attachments, so it was not saved. Photograph the paper invoice instead.' }];
+    }
     const id = crypto.randomBytes(12).toString('hex'), pages = Math.max(0, Math.min(500, parseInt(b.pages) || 0));
     await pool.query('INSERT INTO pos_inv (id,name,pages,at,data) VALUES ($1,$2,$3,$4,$5)', [id, who.n, pages, Date.now(), buf]);
     return { id, pages };
@@ -464,13 +543,31 @@ const routes = {
   'GET /api/export': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
     const r = await pool.query('SELECT id,data FROM pos_docs ORDER BY id');
+    await audit('export', who.n, ipOf(req));
     const out = { exported: new Date().toISOString(), docs: Object.fromEntries(r.rows.map(x => [x.id, x.id === 'pos_g' ? publicDoc(x.id, x.data) : x.data])) };
     return [200, out, { 'Content-Disposition': 'attachment; filename="till-backup-' + new Date().toISOString().slice(0, 10) + '.json"' }];
   },
 };
 
+// Security headers on every response. The pages may only talk to this server (connect-src 'self'), cannot be shown
+// inside another site (clickjacking), and browsers must use HTTPS. Inline code is allowed because the till is one file.
+const CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data: blob:", "connect-src 'self'", "frame-src 'self' blob:", "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
+function secure(res) {
+  res.setHeader('Content-Security-Policy', CSP);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  secure(res);
+  if (url.pathname.startsWith('/img/')) res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); // product pictures are shown on your online shop
   try {
     if (req.method === 'GET' && url.pathname === '/') {
       return send(res, 200, fs.readFileSync(SITE, 'utf8'), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
@@ -501,10 +598,13 @@ const server = http.createServer(async (req, res) => {
     }
     const h = routes[req.method + ' ' + url.pathname];
     if (!h) return send(res, 404, 'Not found');
-    const body = req.method === 'POST' ? await readBody(req, url.pathname === '/api/invoice' ? 28 * 1024 * 1024 : undefined) : {};
+    if (tooMany(req)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' }, { 'Retry-After': '60' });
+    if (url.pathname === '/api/setup' && hasAdmin(await users())) return send(res, 409, { error: 'This POS is already set up. Sign in instead.' });
+    const lim = { '/api/invoice': 28 * 1024 * 1024, '/api/login': 4096, '/api/logout': 4096, '/api/logout-all': 4096, '/api/users': 8192 }[url.pathname];
+    const body = req.method === 'POST' ? await readBody(req, lim) : {};
     const who = url.pathname === '/api/status' || url.pathname === '/api/setup' || url.pathname === '/api/login' ? null : await whoIs(req);
     const out = await h(req, body, who, url);
-    if (Array.isArray(out) && out[0] === 'raw') { res.writeHead(200, { 'Content-Type': out[2] || 'application/octet-stream', 'Cache-Control': 'private, max-age=3600' }); return res.end(out[1]); }
+    if (Array.isArray(out) && out[0] === 'raw') { res.writeHead(200, { 'Content-Type': out[2] || 'application/octet-stream', 'Cache-Control': 'private, max-age=3600', 'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'", 'Content-Disposition': 'inline' }); return res.end(out[1]); }
     if (Array.isArray(out)) return send(res, out[0], out[1], out[2]);
     return send(res, 200, out);
   } catch (e) {
@@ -513,5 +613,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+server.requestTimeout = 60000; server.headersTimeout = 20000; // slow or stuck connections are closed
 initDb().then(() => server.listen(PORT, () => console.log('Till POS on port ' + PORT)))
   .catch(e => { console.error('Database setup failed', e); process.exit(1); });
