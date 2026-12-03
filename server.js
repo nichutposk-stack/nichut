@@ -46,6 +46,7 @@ async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sig (id text PRIMARY KEY, name text NOT NULL, data text NOT NULL, at bigint NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sessions (token text PRIMARY KEY, name text NOT NULL, exp bigint NOT NULL)`);
   await pool.query(`DELETE FROM pos_sessions WHERE exp < $1 OR length(token) <> 64`, [Date.now()]); // drop expired and old unhashed sessions
+  await pool.query(`CREATE TABLE IF NOT EXISTS pos_esl (loc text PRIMARY KEY, brand text NOT NULL, cfg text NOT NULL, sent jsonb NOT NULL DEFAULT '{}', last jsonb)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_audit (at bigint NOT NULL, kind text NOT NULL, name text, ip text, info text)`);
   await pool.query(`DELETE FROM pos_audit WHERE at < $1`, [Date.now() - 90 * 864e5]);
   // One-time clean-up: warehouse stock was removed, so add any warehouse numbers into the store's stock.
@@ -232,6 +233,133 @@ async function keepSigs(q, cur, sh, who) {
   }
 }
 
+// ---------- Electronic shelf labels (ESL) ----------
+// One standard item format for every brand, and a small translator per brand that turns it into that brand's API.
+// Standard item: { id, sku, barcode, name, price (dollars, number), category, taxExempt, ebt }
+// Label-system passwords and keys are encrypted in the database and never sent to any browser.
+const SECRET_KEY = crypto.createHash('sha256').update(process.env.SECRET_KEY || process.env.DATABASE_URL || 'billbex').digest();
+const seal = o => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', SECRET_KEY, iv); const e = Buffer.concat([c.update(JSON.stringify(o)), c.final()]); return Buffer.concat([iv, c.getAuthTag(), e]).toString('base64'); };
+const unseal = s => { try { const b = Buffer.from(String(s), 'base64'), d = crypto.createDecipheriv('aes-256-gcm', SECRET_KEY, b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28)); return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString()); } catch (e) { return null; } };
+// Only HTTPS addresses on the public internet: the server will not call into private networks (no SSRF).
+const dns = require('dns').promises, net = require('net');
+const privateIp = ip => { if (net.isIPv4(ip)) { const [a, b] = ip.split('.').map(Number); return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224; }
+  const x = ip.toLowerCase(); return x === '::1' || x === '::' || x.startsWith('fc') || x.startsWith('fd') || x.startsWith('fe80') || x.startsWith('::ffff:') && privateIp(x.slice(7)); };
+async function safeUrl(u) {
+  let url; try { url = new URL(String(u)); } catch (e) { throw new Error('Enter a full web address starting with https://'); }
+  if (process.env.ESL_ALLOW_LOCAL === '1' && process.env.NODE_ENV !== 'production' && /^https?:$/.test(url.protocol)) return url; // automated tests only; never set on Render
+  if (url.protocol !== 'https:') throw new Error('The address must start with https:// so prices travel encrypted');
+  const addrs = await dns.lookup(url.hostname, { all: true }).catch(() => { throw new Error('Cannot find ' + url.hostname); });
+  if (!addrs.length || addrs.some(a => privateIp(a.address))) throw new Error('That address points to a private network, which is not allowed');
+  return url;
+}
+async function eslFetch(u, opts = {}) {
+  const url = await safeUrl(u), ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(url, { ...opts, redirect: 'error', signal: ctl.signal });
+    const text = await r.text(); let j = null; try { j = JSON.parse(text); } catch (e) {}
+    return { status: r.status, ok: r.ok, j, text: text.slice(0, 500) };
+  } catch (e) { throw new Error(e.name === 'AbortError' ? 'The label system did not answer within 20 seconds' : 'Could not reach the label system: ' + (e.cause && e.cause.code || e.message)); }
+  finally { clearTimeout(t); }
+}
+const chunks = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
+
+// Integration link (used for Hanshow, Minew and any other brand): Bill Bex POSTs the standard format as JSON,
+// signed with HMAC-SHA256 so the receiver can prove it came from Bill Bex and was not changed on the way.
+function hookPush(cfg, store, items, event = 'prices') {
+  const body = JSON.stringify({ event, source: 'Bill Bex', store: { id: store.id, name: store.name }, sentAt: new Date().toISOString(), items }), ts = String(Math.floor(Date.now() / 1000));
+  const sig = crypto.createHmac('sha256', cfg.secret || '').update(ts + '.' + body).digest('hex');
+  return eslFetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BillBex-Timestamp': ts, 'X-BillBex-Signature': 'sha256=' + sig }, body }).then(r => { if (!r.ok) throw new Error('The integration link answered ' + r.status + (r.text ? ': ' + r.text.slice(0, 120) : '')); return r; });
+}
+const HOOK_FIELDS = [{ k: 'url', label: 'Integration link (https://…)', ph: 'https://' }, { k: 'secret', label: 'Signing secret (shared with your installer)', secret: 1 }];
+const zkTokens = new Map(); // cache key -> {token, at}
+async function zkLogin(cfg, fresh) {
+  const key = cfg.server + '|' + cfg.account, c = zkTokens.get(key);
+  if (!fresh && c && Date.now() - c.at < 6 * 864e5) return c.token;
+  const base = cfg.server.replace(/\/+$/, '');
+  const k = await eslFetch(base + '/zk/user/getErpPublicKey');
+  if (!k.j || !k.j.success || !k.j.data) throw new Error('ZKONG did not give a login key (' + (k.j && k.j.message || k.status) + ')');
+  const pem = '-----BEGIN PUBLIC KEY-----\n' + String(k.j.data).trim().match(/.{1,64}/g).join('\n') + '\n-----END PUBLIC KEY-----';
+  const pw = crypto.publicEncrypt({ key: pem, padding: crypto.constants.RSA_PKCS1_PADDING }, Buffer.from(cfg.password || '', 'utf8')).toString('base64');
+  const r = await eslFetch(base + '/zk/user/login', { method: 'POST', headers: { 'Content-Type': 'application/json;charset=utf-8' }, body: JSON.stringify({ account: cfg.account, password: pw, loginType: 3 }) });
+  if (!r.j || !r.j.success || !r.j.data || !r.j.data.token) throw new Error('ZKONG sign-in failed: ' + (r.j && r.j.message || r.status));
+  zkTokens.set(key, { token: r.j.data.token, at: Date.now() });
+  return r.j.data.token;
+}
+const ESL_BRANDS = {
+  zkong: {
+    label: 'ZKONG (direct)', direct: 1,
+    note: 'Connects straight to your ZKONG cloud. Use the merchant admin account. Labels are matched to items by barcode.',
+    fields: [{ k: 'server', label: 'ZKONG server', ph: 'https://esl-eu.zkong.com' }, { k: 'account', label: 'Account' }, { k: 'password', label: 'Password', secret: 1 },
+      { k: 'merchantId', label: 'Merchant ID' }, { k: 'agencyId', label: 'Agency ID (if you have one)' }, { k: 'storeId', label: 'Store ID in ZKONG' }],
+    need: ['server', 'account', 'password', 'merchantId', 'storeId'],
+    async test(cfg) { await zkLogin(cfg, true); return 'Signed in to ZKONG'; },
+    async push(cfg, store, items) {
+      const base = cfg.server.replace(/\/+$/, '');
+      for (const part of chunks(items, 200)) {
+        const body = JSON.stringify({ merchantId: cfg.merchantId, agencyId: cfg.agencyId || '', storeId: cfg.storeId, unitName: 1,
+          itemList: part.map(i => ({ barCode: i.barcode, itemTitle: i.name, price: i.price.toFixed(2), attrCategory: i.category || 'default', attrName: 'default', productCode: i.sku, productSku: i.sku })) });
+        let r;
+        for (let tryNo = 0; tryNo < 2; tryNo++) {
+          r = await eslFetch(base + '/zk/item/batchImportItem', { method: 'POST', headers: { 'Content-Type': 'application/json;charset=utf-8', Authorization: await zkLogin(cfg, tryNo > 0) }, body });
+          if (r.status !== 401) break;
+        }
+        if (!r.j || !r.j.success) throw new Error('ZKONG refused the update: ' + (r.j && r.j.message || r.status));
+      }
+    },
+  },
+  hanshow: { label: 'Hanshow (integration link)', note: 'Hanshow runs its own integration server. Give your Hanshow installer the link details below; Bill Bex sends signed price updates to it in the standard format. A direct Hanshow translator can be added once you have the Hanshow API document.', fields: HOOK_FIELDS, need: ['url', 'secret'], test: async cfg => { await hookPush(cfg, { id: 'test', name: 'Test' }, [], 'test'); return 'The integration link answered'; }, push: (cfg, store, items) => hookPush(cfg, store, items) },
+  minew: { label: 'Minew (integration link)', note: 'Minew gives its API to customers on request. Until then, send prices through an integration link set up by your installer, or import the price file into the Minew cloud. A direct Minew translator can be added once you have the Minew API document.', fields: HOOK_FIELDS, need: ['url', 'secret'], test: async cfg => { await hookPush(cfg, { id: 'test', name: 'Test' }, [], 'test'); return 'The integration link answered'; }, push: (cfg, store, items) => hookPush(cfg, store, items) },
+  webhook: { label: 'Other brand (integration link)', note: 'For any label system that accepts web updates. Bill Bex sends signed JSON price updates to the link.', fields: HOOK_FIELDS, need: ['url', 'secret'], test: async cfg => { await hookPush(cfg, { id: 'test', name: 'Test' }, [], 'test'); return 'The integration link answered'; }, push: (cfg, store, items) => hookPush(cfg, store, items) },
+  file: { label: 'Price file only', note: 'No automatic sending. Download the price file (CSV) and import it into your label software.', fields: [], need: [] },
+};
+// What a store's labels should show, built from the saved data.
+async function eslItems(loc) {
+  const q = (s, a) => pool.query(s, a), g = (await getDoc(q, 'pos_g')) || {}, L = (await getDoc(q, 'pos_L_' + loc)) || {}, pr = L.price || {};
+  return (g.products || []).filter(p => p && Number.isInteger(p.id)).map(p => {
+    const price = Number(pr[p.id] ?? p.base) || 0, bc = (p.bc || []).find(Boolean);
+    return { id: p.id, sku: 'BB-' + p.id, barcode: String(bc || 'BB-' + p.id), name: String(p.name || ''), price: Math.round(price * 100) / 100, category: String(p.cat || ''), taxExempt: !!p.tx, ebt: !!p.ebt };
+  });
+}
+const itemHash = i => crypto.createHash('sha1').update(JSON.stringify([i.barcode, i.name, i.price, i.category, i.taxExempt, i.ebt])).digest('hex').slice(0, 16);
+async function eslRow(loc) { const r = await pool.query('SELECT brand,cfg,sent,last FROM pos_esl WHERE loc=$1', [loc]); return r.rows[0] || null; }
+const eslBusy = new Map(), eslWant = new Map();
+// Send what changed since the last successful send (or everything when all = true). One run per store at a time.
+async function eslSync(loc, all = false) {
+  if (eslBusy.get(loc)) { eslWant.set(loc, eslWant.get(loc) || all); return eslBusy.get(loc); }
+  const run = (async () => {
+    const row = await eslRow(loc), b = row && ESL_BRANDS[row.brand];
+    if (!b || !b.push) return { skipped: 1 };
+    const cfg = unseal(row.cfg) || {}, g = (await getDoc((s, a) => pool.query(s, a), 'pos_g')) || {}, store = { id: loc, name: ((g.locs || []).find(l => l.id === loc) || {}).name || loc };
+    const items = await eslItems(loc), sent = all ? {} : (row.sent || {}), changed = items.filter(i => sent[i.id] !== itemHash(i));
+    let last;
+    if (!changed.length) last = { at: Date.now(), ok: true, n: 0, msg: 'Everything was already up to date' };
+    else try {
+      await b.push(cfg, store, changed);
+      const next = { ...(all ? {} : sent) }; changed.forEach(i => next[i.id] = itemHash(i));
+      await pool.query('UPDATE pos_esl SET sent=$2 WHERE loc=$1', [loc, JSON.stringify(next)]);
+      last = { at: Date.now(), ok: true, n: changed.length, msg: 'Sent ' + changed.length + ' item' + (changed.length > 1 ? 's' : '') };
+    } catch (e) { last = { at: Date.now(), ok: false, n: changed.length, msg: String(e.message || e).slice(0, 300) }; await audit('esl-error', null, null, store.name + ': ' + last.msg); }
+    await pool.query('UPDATE pos_esl SET last=$2 WHERE loc=$1', [loc, JSON.stringify(last)]);
+    return last;
+  })().finally(() => { eslBusy.delete(loc); if (eslWant.has(loc)) { const a = eslWant.get(loc); eslWant.delete(loc); setTimeout(() => eslSync(loc, a).catch(e => console.error('esl', e.message)), 1000); } });
+  eslBusy.set(loc, run);
+  return run;
+}
+// After prices change, send to the labels a few seconds later (changes are grouped).
+const eslTimers = new Map();
+function eslSoon(locs) { for (const loc of locs) { clearTimeout(eslTimers.get(loc)); eslTimers.set(loc, setTimeout(() => { eslTimers.delete(loc); eslSync(loc).catch(e => console.error('esl', e.message)); }, 4000)); } }
+async function eslAfterPush(ids) {
+  try {
+    const r = await pool.query('SELECT loc FROM pos_esl WHERE brand <> $1', ['file']);
+    if (!r.rows.length) return;
+    const all = ids.includes('pos_g'), locs = r.rows.map(x => x.loc).filter(l => all || ids.includes('pos_L_' + l));
+    if (locs.length) eslSoon(locs);
+  } catch (e) { console.error('esl', e.message); }
+}
+// Retry failed stores every 10 minutes.
+setInterval(async () => { try { const r = await pool.query('SELECT loc,last FROM pos_esl WHERE brand <> $1', ['file']); r.rows.filter(x => x.last && x.last.ok === false).forEach(x => eslSync(x.loc).catch(() => {})); } catch (e) {} }, 10 * 6e4).unref();
+const csvCell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + (/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"' : s; }; // also stops spreadsheet formula tricks
+
 // ---------- WooCommerce sync ----------
 // Set WOO_URL (https://yourshop.com), WOO_KEY (ck_...), WOO_SECRET (cs_...) in Render > Environment.
 // Optional WOO_LOC: which till location's stock/price to publish (default: the first location).
@@ -416,7 +544,7 @@ const routes = {
   // Save changes. ops: [{id, merge:{...deep patch, null deletes}, inc:{stock:{productId:+/-n}}}]
   'POST /api/push': async (req, b, who) => {
     if (!who) return [401, { error: 'Sign in' }];
-    const ops = Array.isArray(b.ops) ? b.ops.slice(0, 500) : [];
+    const ops = Array.isArray(b.ops) ? b.ops.slice(0, 500) : [], priceDocs = [];
     const seq = await tx(async q => {
       for (const op of ops) {
         if (!op || !DOC_ID.test(op.id)) continue;
@@ -430,11 +558,15 @@ const routes = {
           t[f] = isObj(t[f]) ? t[f] : {};
           for (const k in p.inc[f]) { const d = Number(p.inc[f][k]); if (Number.isFinite(d) && d) t[f][k] = (Number(t[f][k]) || 0) + d; }
         }
-        if (JSON.stringify(t) !== JSON.stringify(cur)) await putDoc(q, op.id, t);
+        if (JSON.stringify(t) !== JSON.stringify(cur)) {
+          await putDoc(q, op.id, t);
+          if ((op.id === 'pos_g' && 'products' in p.merge) || (op.id.startsWith('pos_L_') && 'price' in p.merge)) priceDocs.push(op.id);
+        }
       }
       return maxSeq(q);
     });
     wooSoon(); // keep WooCommerce prices and stock up to date after changes
+    if (priceDocs.length) eslAfterPush(priceDocs); // and the shelf labels
     return { ok: true, seq };
   },
 
@@ -537,6 +669,55 @@ const routes = {
     const row = r.rows[0];
     if (!row || (who.role !== 'admin' && row.name !== who.n)) return [404, { error: 'Not found' }];
     return ['raw', row.data, 'application/pdf'];
+  },
+
+  // Admin: shelf labels. Settings per store; secrets are never returned, only whether they are saved.
+  'GET /api/esl': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const g = (await getDoc((s, a) => pool.query(s, a), 'pos_g')) || {}, rows = (await pool.query('SELECT loc,brand,cfg,last FROM pos_esl')).rows;
+    const brands = Object.entries(ESL_BRANDS).map(([id, x]) => ({ id, label: x.label, note: x.note, direct: !!x.direct, fields: x.fields.map(f => ({ k: f.k, label: f.label, ph: f.ph || '', secret: !!f.secret })) }));
+    const stores = await Promise.all((g.locs || []).map(async l => {
+      const r = rows.find(x => x.loc === l.id), cfg = r ? unseal(r.cfg) || {} : {}, br = r && ESL_BRANDS[r.brand], vals = {}, has = {};
+      if (br) br.fields.forEach(f => { if (f.secret) has[f.k] = !!cfg[f.k]; else vals[f.k] = cfg[f.k] || ''; });
+      const items = await eslItems(l.id);
+      return { loc: l.id, name: l.name, brand: r ? r.brand : '', vals, has, last: r ? r.last : null, items: items.length, noBarcode: items.filter(i => i.barcode.startsWith('BB-')).length, busy: eslBusy.has(l.id) };
+    }));
+    return { brands, stores };
+  },
+  'POST /api/esl/save': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const loc = String(b.loc || ''), g = (await getDoc((s, a) => pool.query(s, a), 'pos_g')) || {};
+    if (!(g.locs || []).some(l => l.id === loc)) return [400, { error: 'Unknown store' }];
+    if (!b.brand) { await pool.query('DELETE FROM pos_esl WHERE loc=$1', [loc]); await audit('esl-off', who.n, ipOf(req), loc); return { ok: true }; }
+    const br = ESL_BRANDS[b.brand]; if (!br) return [400, { error: 'Unknown label system' }];
+    const old = await eslRow(loc), prev = old && old.brand === b.brand ? unseal(old.cfg) || {} : {}, cfg = {}, v = isObj(b.vals) ? b.vals : {};
+    for (const f of br.fields) { const x = String(v[f.k] ?? '').trim().slice(0, 500); cfg[f.k] = f.secret && !x ? prev[f.k] || '' : x; }
+    for (const k of br.need) if (!cfg[k]) return [400, { error: 'Fill in: ' + br.fields.find(f => f.k === k).label }];
+    try { for (const f of br.fields) if (/url|server/.test(f.k) && cfg[f.k]) await safeUrl(cfg[f.k]); } catch (e) { return [400, { error: e.message }]; }
+    const same = old && old.brand === b.brand && JSON.stringify(unseal(old.cfg)) === JSON.stringify(cfg);
+    await pool.query(`INSERT INTO pos_esl (loc,brand,cfg,sent,last) VALUES ($1,$2,$3,'{}',NULL) ON CONFLICT (loc) DO UPDATE SET brand=EXCLUDED.brand,cfg=EXCLUDED.cfg${same ? '' : ",sent='{}',last=NULL"}`, [loc, b.brand, seal(cfg)]);
+    await audit('esl-setup', who.n, ipOf(req), loc + ' → ' + br.label);
+    return { ok: true };
+  },
+  'POST /api/esl/test': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const row = await eslRow(String(b.loc || '')), br = row && ESL_BRANDS[row.brand];
+    if (!br || !br.test) return [400, { error: 'Set up a label system for this store first' }];
+    try { return { ok: true, msg: await br.test(unseal(row.cfg) || {}) }; } catch (e) { return [400, { error: String(e.message || e).slice(0, 300) }]; }
+  },
+  'POST /api/esl/sync': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const row = await eslRow(String(b.loc || ''));
+    if (!row || !ESL_BRANDS[row.brand] || !ESL_BRANDS[row.brand].push) return [400, { error: 'This store has no automatic label system set up' }];
+    const last = await eslSync(String(b.loc), !!b.all);
+    if (b.all) await audit('esl-sendall', who.n, ipOf(req), String(b.loc) + ': ' + last.msg);
+    return last.ok === false ? [502, { error: last.msg }] : { ok: true, ...last };
+  },
+  'GET /api/esl/csv': async (req, b, who, url) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const loc = String(url.searchParams.get('loc') || ''), items = await eslItems(loc);
+    const rows = [['barcode', 'sku', 'name', 'price', 'category', 'tax_exempt', 'ebt']].concat(items.map(i => [i.barcode, i.sku, i.name, i.price.toFixed(2), i.category, i.taxExempt ? 'yes' : 'no', i.ebt ? 'yes' : 'no']));
+    return ['raw', Buffer.from('\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'utf8'), 'text/csv; charset=utf-8'];
   },
 
   // Admin: download everything as one JSON file (keep it safe; free databases expire).
