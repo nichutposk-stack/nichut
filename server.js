@@ -23,7 +23,8 @@ const PUBLIC_FILES = {
   '/icons/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
   '/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
 };
-const DOC_ID = /^pos_(g|cust|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2}|K_\d{4}-\d{2}-\d{2})$/;
+const DOC_ID = /^pos_(g|cust|gc|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2}|K_\d{4}-\d{2}-\d{2})$/;
+let rcptHits = [];
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = o => JSON.parse(JSON.stringify(o));
 const oldHash = (pin, salt) => crypto.createHash('sha256').update(salt + ':' + pin).digest('hex'); // before Dec 2026
@@ -194,6 +195,22 @@ function empCust(cur, merge) {
   return out;
 }
 
+// Gift cards and store credit (pos_gc.cards, keyed by card number). Employees sell gift cards and take them as payment,
+// so they may add cards and change balances, within limits. Only admins can delete a card.
+function empGc(cur, m) {
+  const out = {}, old = isObj(cur) ? cur : {};
+  if (!isObj(m)) return out;
+  for (const k of Object.keys(m).slice(0, 50)) {
+    const v = m[k];
+    if (!/^[A-Z0-9-]{4,40}$/.test(k) || !isObj(v)) continue;
+    const bal = Number(v.bal);
+    if (!Number.isFinite(bal) || bal < -0.005 || bal > 10000) continue;
+    const o = isObj(old[k]) ? old[k] : {};
+    out[k] = { bal: Math.round(bal * 100) / 100, at: Number(o.at || v.at) || Date.now(), kind: v.kind === 'credit' ? 'credit' : (o.kind || 'gift'), log: Array.isArray(v.log) ? v.log.slice(-200) : (o.log || []) };
+  }
+  return out;
+}
+
 // What each role may change. Admins: everything except staff/PINs (those use /api/users).
 // Employees: put orders on hold, record new sales, customer points, stock going down/up from sales, drawer counts.
 function allowed(who, id, cur, op) {
@@ -209,6 +226,7 @@ function allowed(who, id, cur, op) {
     return { merge: m, inc: {} };
   }
   if (id === 'pos_cust') return { merge: empCust(cur, merge), inc: {} };
+  if (id === 'pos_gc') return { merge: { cards: empGc(cur && cur.cards, merge.cards) }, inc: {} };
   if (id.startsWith('pos_L_')) return { merge: pick(merge, ['dl']), inc: pick(inc, ['stock']) };
   if (id.startsWith('pos_T_')) return { merge: { sh: empShift(who, id, cur, merge.sh) }, inc: {} };
   if (id.startsWith('pos_S_')) {
@@ -537,6 +555,30 @@ const routes = {
     const row = r.rows[0];
     if (!row || (who.role !== 'admin' && row.name !== who.n)) return [404, { error: 'Not found' }];
     return ['raw', row.data, 'application/pdf'];
+  },
+
+  // Email or text a receipt. Email uses Resend (RESEND_API_KEY, RECEIPT_FROM); text uses Twilio (TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM).
+  'POST /api/receipt': async (req, b, who) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    const via = b.via === 'sms' ? 'sms' : 'email', to = String(b.to || '').trim(), text = String(b.text || '').slice(0, 6000);
+    if (!text) return [400, { error: 'Nothing to send' }];
+    const now = Date.now(); rcptHits = rcptHits.filter(t => now - t < 36e5); if (rcptHits.length >= 300) return [429, { error: 'Too many receipts sent this hour' }]; rcptHits.push(now);
+    if (via === 'email') {
+      if (!/^[^\s@<>,;]{1,64}@[^\s@<>,;]{1,190}\.[a-z]{2,}$/i.test(to)) return [400, { error: 'Check the email address' }];
+      if (!process.env.RESEND_API_KEY || !process.env.RECEIPT_FROM) return [400, { error: 'Email receipts are not set up yet. In Render add RESEND_API_KEY and RECEIPT_FROM (for example Bill Bex <receipts@billbex.com>).' }];
+      const html = '<pre style="font:14px/1.4 ui-monospace,Menlo,Consolas,monospace">' + text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</pre>';
+      const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: process.env.RECEIPT_FROM, to: [to], subject: 'Your receipt' + (b.no ? ' #' + String(b.no).slice(0, 12) : ''), text, html }) });
+      if (!r.ok) return [502, { error: 'The email service refused it (' + r.status + ')' }];
+    } else {
+      let ph = to.replace(/[^\d+]/g, ''); if (/^\d{10}$/.test(ph)) ph = '+1' + ph; else if (/^1\d{10}$/.test(ph)) ph = '+' + ph;
+      if (!/^\+\d{8,15}$/.test(ph)) return [400, { error: 'Check the mobile number' }];
+      const { TWILIO_SID: sid, TWILIO_TOKEN: tok, TWILIO_FROM: from } = process.env;
+      if (!sid || !tok || !from) return [400, { error: 'Text receipts are not set up yet. In Render add TWILIO_SID, TWILIO_TOKEN and TWILIO_FROM.' }];
+      const r = await fetch('https://api.twilio.com/2010-04-01/Accounts/' + encodeURIComponent(sid) + '/Messages.json', { method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(sid + ':' + tok).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ To: ph, From: from, Body: text.slice(0, 1500) }) });
+      if (!r.ok) return [502, { error: 'The text service refused it (' + r.status + ')' }];
+    }
+    await audit('receipt', who.n, ipOf(req), via);
+    return [200, { ok: true }];
   },
 
   // Admin: download everything as one JSON file (keep it safe; free databases expire).

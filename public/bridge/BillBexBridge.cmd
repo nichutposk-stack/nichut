@@ -12,7 +12,8 @@ goto :EOF
 # ---------------------------------------------------------------------------------------------
 # Bill Bex Bridge
 # Lets Bill Bex (https://billbex.com/pos) send card amounts to a PAX terminal
-# (S300, A35 and other PAX semi-integrated terminals) on the store network, by IP address.
+# (S300, A35 and other PAX semi-integrated terminals) on the store network, by IP address,
+# print receipts on a receipt printer on this computer and open the cash drawer plugged into it.
 #
 # - Listens only on this computer (127.0.0.1, port 17890). Nothing else on the network can use it.
 # - Only accepts requests from Bill Bex.
@@ -22,7 +23,7 @@ goto :EOF
 # Needs Windows 10 or 11. Nothing to install: double-click this file. It also starts with Windows.
 # ---------------------------------------------------------------------------------------------
 $ErrorActionPreference = 'Stop'
-$Ver  = '1.0'
+$Ver  = '1.1'
 $Port = 17890
 $Dir  = Join-Path $env:APPDATA 'BillBexBridge'
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
@@ -147,6 +148,39 @@ function PaxCredit([string]$type, [int]$cents, [string]$ref) {
   return $res
 }
 
+# ---------------- receipt printer and cash drawer ----------------
+# Sends raw ESC/POS bytes (made by Bill Bex) straight to a Windows printer.
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class BBRaw {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public class DOCINFO { public string pDocName; public string pOutputFile; public string pDataType; }
+  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool OpenPrinter(string n, out IntPtr h, IntPtr d);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool ClosePrinter(IntPtr h);
+  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern int StartDocPrinter(IntPtr h, int level, DOCINFO di);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool EndDocPrinter(IntPtr h);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool StartPagePrinter(IntPtr h);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool EndPagePrinter(IntPtr h);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool WritePrinter(IntPtr h, byte[] b, int n, out int w);
+  public static string Send(string printer, byte[] data) {
+    IntPtr h; if (!OpenPrinter(printer, out h, IntPtr.Zero)) return "Can't open printer " + printer + " (error " + Marshal.GetLastWin32Error() + ")";
+    try {
+      DOCINFO di = new DOCINFO(); di.pDocName = "Bill Bex receipt"; di.pDataType = "RAW";
+      if (StartDocPrinter(h, 1, di) == 0) return "Printer did not start (error " + Marshal.GetLastWin32Error() + ")";
+      StartPagePrinter(h); int w; bool ok = WritePrinter(h, data, data.Length, out w); EndPagePrinter(h); EndDocPrinter(h);
+      return ok && w == data.Length ? "" : "Printer did not take all the data (error " + Marshal.GetLastWin32Error() + ")";
+    } finally { ClosePrinter(h); }
+  }
+}
+'@
+function Printers {
+  Add-Type -AssemblyName System.Drawing
+  return ,([string[]]([System.Drawing.Printing.PrinterSettings]::InstalledPrinters | ForEach-Object { [string]$_ }))
+}
+function RawPrint([string]$printer, [byte[]]$data) {
+  if (-not $printer) { throw 'Choose a receipt printer in Bill Bex: Settings > Receipt printer.' }
+  $e = [BBRaw]::Send($printer, $data); if ($e) { throw $e }
+}
+
 # ---------------- tiny web server on 127.0.0.1 ----------------
 function AllowedOrigin([string]$o) {
   return ($o -match '^https://([a-z0-9-]+\.)*billbex\.com$' -or $o -match '^https://[a-z0-9-]+\.onrender\.com$' -or $o -match '^http://(localhost|127\.0\.0\.1)(:\d+)?$')
@@ -187,6 +221,15 @@ function Handle($client) {
       if ([string]$body.ver -match '^\d\.\d{1,3}$') { $Cfg.ver = [string]$body.ver }
       SaveCfg; Log ('Card terminal set to ' + $Cfg.ip + ':' + $Cfg.port + ' (' + $Cfg.mode + ')')
       Reply $st 200 @{ ok = $true } $o; return
+    }
+    if ($method -eq 'GET' -and $path -eq '/printers') { Reply $st 200 @{ ok = $true; printers = (Printers) } $o; return }
+    if ($method -eq 'POST' -and $path -eq '/print') {
+      $b = $null; try { $b = [Convert]::FromBase64String([string]$body.data) } catch {}
+      if (-not $b -or $b.Length -gt 60000) { Reply $st 200 @{ ok = $false; error = 'Nothing to print' } $o; return }
+      RawPrint ([string]$body.printer) $b; Reply $st 200 @{ ok = $true } $o; return
+    }
+    if ($method -eq 'POST' -and $path -eq '/drawer') {
+      RawPrint ([string]$body.printer) ([byte[]](0x1B, 0x70, 0x00, 0x19, 0xFA)); Log 'Cash drawer opened'; Reply $st 200 @{ ok = $true } $o; return
     }
     if ($method -eq 'POST' -and $path -eq '/pax/init') { Reply $st 200 (PaxInit) $o; return }
     if ($method -eq 'POST' -and $path -eq '/pax/sale') {
