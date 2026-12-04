@@ -619,7 +619,7 @@ function setView(v){if(v==='settings')SEC=null;if(!canSee(v)){toast('Admin acces
 
 function render(){
   const IC0={sell:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',inventory:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',insights:'<path d="M12 3a6 6 0 00-3 11.2V17h6v-2.8A6 6 0 0012 3zM9.5 21h5"/>',orders:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',daily:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',dashboard:'<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>',time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',drawer:'<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="2.5"/><path d="M6 10v6M18 10v6"/>'};const IC={...IC0,settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'};
-  checkMe();drawLock();if(!cart.length){splits=[];idOk=null;idErr=''}
+  checkMe();drawLock();if(!cart.length)splits=[];
   if(!me||srvState==='checking'){$('#nav').innerHTML='';$('#app').innerHTML='';return}
   if(!canSee(view))view='sell';
   $('#nav').innerHTML=Object.keys(IC).filter(canSee).map(v=>`<button class="${view===v?'on':''}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}${v==='inventory'&&isAdmin()&&Object.keys(RQ()).length+Object.keys(CQ()).length?' ('+(Object.keys(RQ()).length+Object.keys(CQ()).length)+')':''}</button>`).join('')
@@ -659,16 +659,17 @@ function sellV(){
     <button class="pri big" onclick="payModal()" ${cart.length?'':'disabled'}>Charge ${money(c.total)}</button>
   </aside></div>`;
 }
-function hold(){S.held.push({cart,disc:{...disc},at:Date.now()});cart=[];disc={type:'%',val:0};save();toast('Order put on hold');render()}
+function hold(){idOk=null;S.held.push({cart,disc:{...disc},at:Date.now()});cart=[];disc={type:'%',val:0};save();toast('Order put on hold');render()}
 function heldModal(){
   modal(`<b>Orders on hold</b>${S.held.map((h,i)=>`<div class="row"><span>${h.cart.reduce((a,l)=>a+l.qty,0)} items · ${new Date(h.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>
     <span><button onclick="resume(${i})">Resume</button></span></div>`).join('')}<button onclick="closeM()">Close</button>`);
 }
-function resume(i){if(cart.length)hold();const h=S.held.splice(i,1)[0];cart=h.cart;disc=h.disc;save();closeM();render()}
+function resume(i){idOk=null;if(cart.length)hold();const h=S.held.splice(i,1)[0];cart=h.cart;disc=h.disc;save();closeM();render()}
 
 function modal(h){$('#layer').innerHTML=`<div class="modal" onclick="if(event.target===this)closeM()"><div role="dialog">${h}</div></div>`}
 function closeM(){camStop();$('#layer').innerHTML=''}
 
+const idValid=()=>!!idOk&&Date.now()-idOk.at<6e5;
 let method='cash',ebtAmt=null,ebtRest='cash',splits=[],idOk=null,idErr='',idT=0,camS=null,camT=0;
 const curEbt=()=>method==='ebt'?(ebtAmt??calc(0).elig):null;
 const needId=()=>cart.some(l=>{const p=S.products.find(x=>x.id===l.id);return !p||!p.na});
@@ -693,10 +694,10 @@ function payModal(){
   ${SP?splitBox(rest):cashDue?`<input id="tend" type="number" min="0" step="0.01" placeholder="Cash received" oninput="chgDue(${t})">
     <div class="quick"><button onclick="tend(${t})">Exact</button>${[5,10,20,50,100].filter(n=>n>=t).slice(0,3).map(n=>`<button onclick="tend(${n})">$${n}</button>`).join('')}</div>
     <div class="row"><span class="mute">Change due</span><b id="due">${money(0)}</b></div>`:E?'<div class="empty">Run the EBT card'+(rest>.004?' and then the card':'')+' on your reader, then confirm.</div>':method==='split'?'':'<div class="empty">Run the card on your reader, then confirm.</div>'}
-  ${needId()?idBox():''}
+  ${needId()?(idValid()||(idOk=null),idBox()):''}
   <button id="fin" class="pri big" onclick="finish()" disabled>Complete sale</button><button onclick="closeM()">Cancel</button>`);
   chk();
-  if(needId()&&!idOk&&$('#idscan'))$('#idscan').focus();else if($('#tend'))$('#tend').focus();else if($('#spv'))$('#spv').select();
+  if(needId()&&!idValid()&&$('#idscan'))$('#idscan').focus();else if($('#tend'))$('#tend').focus();else if($('#spv'))$('#spv').select();
 }
 function splitBox(due){
   const paid=spPaid(),left=r2(due-paid),chg=splits.reduce((a,p)=>a+(p.t?p.t-p.a:0),0);
@@ -723,13 +724,19 @@ function idBox(){
   return`<div class="panel" style="display:flex;flex-direction:column;gap:8px;padding:12px;border-color:var(--warn)">
   <b>Age-restricted items: scan the customer's photo ID</b>
   <span class="mute" style="font-size:13px">Customer must be ${MIN_AGE} or older. Scan the barcode on the back of their driver's licence or ID card. The sale can't be completed without it.</span>
-  <textarea id="idscan" rows="2" autocomplete="off" spellcheck="false" placeholder="Tap here, then scan the ID" aria-label="ID barcode scan" style="resize:none" oninput="clearTimeout(idT);idT=setTimeout(()=>idRead(this.value),600)"></textarea>
+  <textarea id="idscan" rows="2" autocomplete="off" spellcheck="false" placeholder="Tap here, then scan the ID" aria-label="ID barcode scan" style="resize:none" oninput="idQueue(this.value)" onkeydown="idKey(event)"></textarea>
   ${cam?`<button onclick="idCam()">Scan with camera</button><div id="idcam"></div>`:''}
   ${idErr?`<div class="low">${esc(idErr)}</div>`:''}</div>`}
+// A USB scanner in keyboard mode (e.g. Zebra DS9308) types the line breaks inside an ID barcode as Ctrl+J / Ctrl+M / Ctrl+^ or as F-keys.
+// Turn those into line breaks here so the browser doesn't act on them (Ctrl+J would open Downloads, F5 would reload).
+function idQueue(v){clearTimeout(idT);idT=setTimeout(()=>idRead(v),600)}
+function idKey(e){const t=e.target,k=e.key;
+  if((e.ctrlKey||e.metaKey)&&/^[acvxyz]$/i.test(k))return; // keep copy and paste
+  if((e.ctrlKey&&k!=='Control')||/^F\d+$/.test(k)){e.preventDefault();t.setRangeText('\n',t.selectionStart,t.selectionEnd,'end');idQueue(t.value)}}
 function idDate(s){if(!s)return null;let y,m,d;
   if(/^(19|20)/.test(s)){y=+s.slice(0,4);m=+s.slice(4,6);d=+s.slice(6,8)}else{m=+s.slice(0,2);d=+s.slice(2,4);y=+s.slice(4,8)} // Canada: CCYYMMDD, US: MMDDCCYY
   const t=new Date(y,m-1,d);return t.getFullYear()===y&&t.getMonth()===m-1&&t.getDate()===d?t:null}
-function idRead(raw){
+function idRead(raw,bg){
   raw=String(raw||'');if(!raw.trim())return;
   const f=k=>{const x=new RegExp(k+'\\s*(\\d{8})').exec(raw);return x?x[1]:null};
   const dob=idDate(f('DBB')),exp=idDate(f('DBA')),now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -740,6 +747,7 @@ function idRead(raw){
     else if(exp&&exp<today)idErr='This ID expired on '+exp.toLocaleDateString()+'. Ask for a valid ID.';
     else if(age<MIN_AGE)idErr='Customer is '+age+'. They must be '+MIN_AGE+' or older. Remove the age-restricted items to continue.';
     else idOk={age,at:Date.now()}}
+  if(bg){toast(idOk?'ID scanned: customer is '+idOk.age:idErr);if(!idOk)idErr='';return}
   payModal()}
 async function idCam(){
   const box=$('#idcam');if(!box)return;
@@ -754,7 +762,7 @@ const cashDueNow=()=>{if(isSplit())return 0;const c=calc(curEbt()),rest=r2(c.tot
 function tend(n){$('#tend').value=n;chgDue(cashDueNow())}
 function chgDue(t){const v=+$('#tend').value||0;$('#due').textContent=money(Math.max(0,v-t));chk()}
 function finish(){
-  if(needId()&&!idOk){toast("Scan the customer's ID first");return}
+  if(needId()&&!idValid()){idOk=null;toast("Scan the customer's ID first");return}
   const c=calc(curEbt()),{elig,...cs}=c,rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004;
   if(SP&&Math.abs(rest-spPaid())>.004){toast('The payments must add up to '+money(rest));return}
   const due=cashDueNow(),pays=SP?splits.map(p=>({...p})):null;
@@ -1614,7 +1622,7 @@ function sellV2(){
       <button class="${sxOpen==='disc'||disc.val?'on':''}" onclick="sxToggle('disc')">${IK.tag}Discount</button>
       <button class="${padOn?'on':''}" onclick="padOn=!padOn;render()">${IK.pad}Keypad</button>
       <button onclick="hold()" ${cart.length?'':'disabled'}>${IK.hold}Hold</button>
-      <button onclick="if(cart.length&&!confirm('Clear this sale?'))return;cart=[];sel=null;disc={type:'%',val:0};cust='';render()" ${cart.length?'':'disabled'}>${IK.clear}Clear</button></div>
+      <button onclick="if(cart.length&&!confirm('Clear this sale?'))return;cart=[];sel=null;disc={type:'%',val:0};cust='';idOk=null;render()" ${cart.length?'':'disabled'}>${IK.clear}Clear</button></div>
     ${sxOpen==='cust'?`<div class="sx"><input id="scust" placeholder="Customer phone for rewards" aria-label="Customer phone" inputmode="tel" value="${esc(cust)}" onchange="cust=this.value.trim();disc.r=0;if(cust&&!(pts(cust)>=100))sxOpen='';render()" onkeydown="if(event.key==='Enter')this.blur()">${cust?`<div class="row" style="font-size:14px"><span>${pts(cust)} reward points</span>${pts(cust)>=100&&!disc.r?`<a href="#" style="color:var(--acc);font-weight:600" onclick="disc={type:'$',val:5,r:1};sxOpen='';render();return false">Redeem 100 pts for $5 off</a>`:''}</div>`:''}</div>`:''}
     ${sxOpen==='disc'?`<div class="sx"><div class="two"><select aria-label="Discount type" onchange="disc.type=this.value;render()"><option ${disc.type==='%'?'selected':''}>%</option><option ${disc.type==='$'?'selected':''}>$</option></select><input id="sdisc" type="number" min="0" step="any" placeholder="Discount" aria-label="Discount amount" value="${disc.val||''}" onchange="disc.val=+this.value||0;sxOpen='';render()" onkeydown="if(event.key==='Enter')this.blur()"></div>${disc.val?`<a href="#" style="color:var(--acc);font-size:14px" onclick="disc={type:'%',val:0};render();return false">Remove discount</a>`:''}</div>`:''}
     <div class="slines">${cart.length?cart.map(line).join(''):`<div class="sempty">${IK.cart}<b style="color:var(--ink)">No items yet</b><span>Scan a barcode or tap an item to start a sale.</span></div>`}</div>
@@ -1625,7 +1633,7 @@ function sellV2(){
       <div class="grand"><span>Total</span><span>${money(c.total)}</span></div>
       ${charge}</div>
   </aside></div>`}
-function chk(){const b=$('#fin');if(!b)return;const t=cashDueNow(),d=payDue(),sp=isSplit()&&d>.004;b.disabled=!((!needId()||idOk)&&(sp?Math.abs(d-spPaid())<=.004:(!t||(+($('#tend')||{}).value||0)+0.001>=t)))}
+function chk(){const b=$('#fin');if(!b)return;const t=cashDueNow(),d=payDue(),sp=isSplit()&&d>.004;b.disabled=!((!needId()||idValid())&&(sp?Math.abs(d-spPaid())<=.004:(!t||(+($('#tend')||{}).value||0)+0.001>=t)))}
 const poTotal=o=>o.lines.reduce((a,l)=>a+l.qty*l.cost,0);
 const poNo=()=>Math.max(0,...S.pos.map(p=>p.no))+1;
 const poGet=no=>S.pos.find(p=>p.no===no);
@@ -2004,11 +2012,18 @@ document.addEventListener('keydown',e=>{if(me||!lk.u||/INPUT|TEXTAREA|SELECT/.te
   if(/^\d$/.test(e.key))lkKey(e.key);else if(e.key==='Backspace')lkKey('<');else if(e.key==='Enter')lkGo()});
 ['pointerdown','keydown'].forEach(t=>document.addEventListener(t,poke,true));
 // Barcode scanners type fast and finish with Enter. Catch scans when no text box is focused.
-let scB='',scT=0;
+let scB='',scT=0,idB=null,idBT=0;
+// ID barcodes (AAMVA) always start with '@'. If one arrives while the payment window is open but the ID box isn't focused, send it there.
+document.addEventListener('keydown',e=>{const x=$('#idscan');if(!x||e.target===x||e.key!=='@')return;e.preventDefault();x.focus();x.value+='@';idQueue(x.value)},true);
 document.addEventListener('keydown',e=>{
-  if(!me||$('#layer').innerHTML||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(!me||$('#layer').innerHTML)return;
   if(/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;
-  const t=Date.now();if(t-scT>80)scB='';scT=t;
+  const t=Date.now();
+  // An ID scanned straight onto the register (no window open): collect it all, including the scanner's Ctrl / F-key line breaks
+  if(idB!==null){if(!/^(Shift|Control|Alt|Meta|CapsLock)$/.test(e.key)){e.preventDefault();idB+=e.key.length===1&&!e.ctrlKey?e.key:'\n'}clearTimeout(idBT);idBT=setTimeout(()=>{const r=idB;idB=null;idRead(r,true)},600);scT=t;return}
+  if(e.key==='@'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&(t-scT>80||!scB)){e.preventDefault();idB='@';scB='';scT=t;idBT=setTimeout(()=>{const r=idB;idB=null;idRead(r,true)},600);return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(t-scT>80)scB='';scT=t;
   if(e.key==='Enter'){if(scB.length>=3){e.preventDefault();scan(scB)}scB='';return}
   if(e.key.length===1)scB+=e.key});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
