@@ -112,6 +112,7 @@ function docFor(who, id, data, g) {
   if (data && id.startsWith('pos_T_') && who.role !== 'admin') return { ...data, sh: Object.fromEntries(Object.entries(data.sh || {}).filter(([k, v]) => v && v.by === who.n)) };
   if (!data || !hideCost(who, g)) return data;
   if (id === 'pos_g') return { ...data, products: noCost(data.products), rcv: (data.rcv || []).map(r => isObj(r) ? { ...r, lines: noCost(r.lines) } : r) };
+  if (id.startsWith('pos_S_')) return { ...data, sales: Object.fromEntries(Object.entries(isObj(data.sales) ? data.sales : {}).map(([k, s]) => [k, isObj(s) ? { ...s, lines: noCost(s.lines) } : s])) };
   if (id.startsWith('pos_L_')) return { ...data, pos: (data.pos || []).map(o => isObj(o) ? { ...o, lines: noCost(o.lines) } : o), adj: Object.fromEntries(Object.entries(isObj(data.adj) ? data.adj : {}).map(([k, a]) => [k, isObj(a) ? { ...a, lines: noCost(a.lines) } : a])) };
   return data;
 }
@@ -1216,12 +1217,17 @@ const routes = {
       if (op && op.id === 'pos_g' && isObj(op.merge) && Array.isArray(op.merge.locs) && op.merge.locs.length > bst.stores) delete op.merge.locs; // more stores than the plan: ignored
       if (op && dv && who.role !== 'admin' && ((String(op.id).startsWith('pos_S_') && !String(op.id).startsWith('pos_S_' + dv.loc + '_')) || (String(op.id).startsWith('pos_L_') && op.id !== 'pos_L_' + dv.loc))) op.id = ''; // employees: their till's store only
     }
+    let costs = null;
     const seq = await tx(async q => {
       for (const op of ops) {
         if (!op || !DOC_ID.test(op.id)) continue;
         const cur = await getDoc(q, op.id), p = allowed(who, op.id, cur, op);
         if (!p) continue;
         if (op.id.startsWith('pos_T_') && isObj(p.merge.sh)) await keepSigs(q, cur, p.merge.sh, who);
+        if (op.id.startsWith('pos_S_') && isObj(p.merge.sales)) { // new sales keep each item's unit cost at the time of sale, for profit reports
+          if (!costs) { const g = (await getDoc(q, 'pos_g')) || {}; costs = new Map((Array.isArray(g.products) ? g.products : []).filter(isObj).map(x => [x.id, Number(x.cost)])); }
+          for (const [k, s] of Object.entries(p.merge.sales)) if (isObj(s) && !(cur && isObj(cur.sales) && k in cur.sales) && Array.isArray(s.lines)) s.lines.forEach(l => { if (isObj(l) && !l.gc && Number.isFinite(costs.get(l.id))) l.cost = costs.get(l.id); });
+        }
         const t = cur ? clone(cur) : {};
         dmerge(t, p.merge);
         for (const f in p.inc) {
