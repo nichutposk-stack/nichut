@@ -1,0 +1,214 @@
+<# : batch portion
+@echo off
+setlocal
+title Bill Bex Bridge
+set "BB_SELF=%~f0"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "iex (${%~f0} | Out-String)"
+echo.
+echo Bill Bex Bridge stopped. Press any key to close this window.
+pause >nul
+goto :EOF
+#>
+# ---------------------------------------------------------------------------------------------
+# Bill Bex Bridge
+# Lets the Bill Bex till (https://billbex.com/pos) send card amounts to a PAX terminal
+# (S300, A35 and other PAX semi-integrated terminals) on the store network, by IP address.
+#
+# - Listens only on this computer (127.0.0.1, port 17890). Nothing else on the network can use it.
+# - Only accepts requests from the Bill Bex till.
+# - Card numbers never pass through here: the terminal reads the card. Only the amount goes out,
+#   and approved / declined, the last 4 digits, card type and approval code come back.
+# - Settings and a log are kept in %APPDATA%\BillBexBridge.
+# Needs Windows 10 or 11. Nothing to install: double-click this file. It also starts with Windows.
+# ---------------------------------------------------------------------------------------------
+$ErrorActionPreference = 'Stop'
+$Ver  = '1.0'
+$Port = 17890
+$Dir  = Join-Path $env:APPDATA 'BillBexBridge'
+New-Item -ItemType Directory -Force -Path $Dir | Out-Null
+$CfgFile = Join-Path $Dir 'config.json'
+$LogFile = Join-Path $Dir 'bridge.log'
+
+function Log([string]$m) {
+  $l = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '  ' + $m
+  Write-Host $l
+  try { Add-Content -Path $LogFile -Value $l } catch {}
+}
+
+# Settings (the till sends them; they are saved here so the Bridge remembers after a restart)
+$Cfg = @{ ip = ''; port = 10009; mode = 'http'; ver = '1.28' }
+if (Test-Path $CfgFile) {
+  try {
+    $j = Get-Content -Raw -Path $CfgFile | ConvertFrom-Json
+    foreach ($k in 'ip', 'port', 'mode', 'ver') { if ($j.$k) { $Cfg[$k] = $j.$k } }
+  } catch { Log 'Could not read the saved settings; starting fresh.' }
+}
+function SaveCfg { ($Cfg | ConvertTo-Json -Compress) | Set-Content -Path $CfgFile -Encoding ASCII }
+
+# Keep a copy in %APPDATA%\BillBexBridge and start it with Windows (minimised)
+try {
+  $home2 = Join-Path $Dir 'BillBexBridge.cmd'
+  if ($env:BB_SELF -and ($env:BB_SELF -ne $home2)) { Copy-Item -LiteralPath $env:BB_SELF -Destination $home2 -Force }
+  $startup = [Environment]::GetFolderPath('Startup')
+  $auto = Join-Path $startup 'Bill Bex Bridge.cmd'
+  if ((Test-Path $home2) -and -not (Test-Path $auto)) {
+    Set-Content -Path $auto -Encoding ASCII -Value ('@start "" /min "' + $home2 + '"')
+    Log 'The Bridge will now start by itself when Windows starts.'
+  }
+} catch { Log ('Could not set up automatic start: ' + $_.Exception.Message) }
+
+# ---------------- PAX POSLink messages ----------------
+# <STX> fields separated by <FS> <ETX> <LRC>; LRC = XOR of every byte after STX up to and including ETX.
+$FS = [char]0x1C; $US = [char]0x1F
+function Pack([string[]]$f) {
+  $b = [Text.Encoding]::ASCII.GetBytes((($f -join $FS) + [char]3))
+  $l = 0; foreach ($x in $b) { $l = $l -bxor $x }
+  $o = New-Object byte[] ($b.Length + 2)
+  $o[0] = 2; [Array]::Copy($b, 0, $o, 1, $b.Length); $o[$o.Length - 1] = [byte]$l
+  return ,$o
+}
+function Unpack([byte[]]$r) {
+  $s = [Text.Encoding]::ASCII.GetString($r)
+  $i = $s.IndexOf([char]2)
+  if ($i -lt 0) {   # some terminals answer HTTP requests in base64
+    try { $s = [Text.Encoding]::ASCII.GetString([Convert]::FromBase64String($s.Trim())); $i = $s.IndexOf([char]2) } catch {}
+  }
+  if ($i -lt 0) { throw 'The card terminal sent an answer the Bridge could not read.' }
+  $e = $s.IndexOf([char]3, $i)
+  if ($e -lt 0) { $e = $s.Length }
+  return ,($s.Substring($i + 1, $e - $i - 1).Split($FS))
+}
+function SendPax([byte[]]$pkt, [int]$ms) {
+  if (-not $Cfg.ip) { throw 'The card terminal IP address is not set. Set it in Bill Bex: Settings > Card terminal.' }
+  if ($Cfg.mode -eq 'tcp') {
+    $c = New-Object Net.Sockets.TcpClient
+    try {
+      $ar = $c.BeginConnect($Cfg.ip, [int]$Cfg.port, $null, $null)
+      if (-not $ar.AsyncWaitHandle.WaitOne(5000)) { throw ("Can't reach the card terminal at " + $Cfg.ip + ':' + $Cfg.port + '. Check its IP address and that it is on.') }
+      $c.EndConnect($ar)
+      $st = $c.GetStream(); $st.ReadTimeout = $ms
+      $st.Write($pkt, 0, $pkt.Length)
+      $buf = New-Object System.Collections.Generic.List[byte]
+      $tmp = New-Object byte[] 4096
+      $end = (Get-Date).AddMilliseconds($ms)
+      while ((Get-Date) -lt $end) {
+        $n = 0
+        try { $n = $st.Read($tmp, 0, $tmp.Length) } catch { break }
+        if ($n -le 0) { break }
+        for ($k = 0; $k -lt $n; $k++) { $buf.Add($tmp[$k]) }
+        $a = $buf.ToArray(); $p = [Array]::IndexOf($a, [byte]2)
+        if ($p -ge 0) { $q = [Array]::IndexOf($a, [byte]3, $p); if ($q -ge 0 -and $a.Length -gt $q + 1) { break } }
+      }
+      if ($buf.Count -eq 0) { throw 'No answer from the card terminal.' }
+      return ,$buf.ToArray()
+    } finally { $c.Close() }
+  } else {
+    $u = 'http://' + $Cfg.ip + ':' + $Cfg.port + '/?' + [Convert]::ToBase64String($pkt)
+    $rq = [Net.HttpWebRequest]::Create($u)
+    $rq.Timeout = $ms; $rq.ReadWriteTimeout = $ms; $rq.KeepAlive = $false
+    try { $rs = $rq.GetResponse() }
+    catch { throw ("Can't reach the card terminal at " + $Cfg.ip + ':' + $Cfg.port + '. Check its IP address, that it is on, and that its connection type is HTTP GET. (' + $_.Exception.Message + ')') }
+    $mem = New-Object IO.MemoryStream
+    $rs.GetResponseStream().CopyTo($mem); $rs.Close()
+    return ,$mem.ToArray()
+  }
+}
+function Part($a, [int]$i) { if ($a.Length -gt $i) { return [string]$a[$i] } return '' }
+function Sub([string]$v) { return ,($v.Split($US)) }
+$CardTypes = @{ '01' = 'Visa'; '02' = 'Mastercard'; '03' = 'Amex'; '04' = 'Discover'; '05' = 'Diners'; '06' = 'enRoute'; '07' = 'JCB'; '08' = 'RevolutionCard'; '09' = 'Visa Fleet'; '10' = 'Mastercard Fleet'; '11' = 'Fleetone'; '12' = 'Fleetwide'; '13' = 'Fuelman'; '14' = 'Gascard'; '15' = 'Voyager'; '16' = 'Wright Express'; '17' = 'Interac'; '18' = 'CUP'; '99' = 'Other' }
+$EntryModes = @{ '0' = 'Manual'; '1' = 'Swipe'; '2' = 'Contactless'; '3' = 'Scanner'; '4' = 'Chip'; '5' = 'Chip fallback swipe' }
+
+function PaxInit {
+  $r = Unpack (SendPax (Pack @('A00', $Cfg.ver)) 15000)
+  $ok = (Part $r 2) -eq '000000'
+  return @{ ok = $ok; code = (Part $r 2); message = (Part $r 3); serial = (Part $r 4); model = (Part $r 5) }
+}
+function PaxCredit([string]$type, [int]$cents, [string]$ref) {
+  # T00 DoCredit: command, version, transaction type (01 sale, 02 return), amount in cents,
+  # account info, trace info (ECR reference = Bill Bex receipt number), then empty optional groups.
+  $f = @('T00', $Cfg.ver, $type, [string]$cents, '', $ref, '', '', '', '', '')
+  Log ("Sending " + $(if ($type -eq '02') { 'refund' } else { 'sale' }) + ' of ' + ('{0:N2}' -f ($cents / 100)) + ' (ref ' + $ref + ') to ' + $Cfg.ip)
+  $r = Unpack (SendPax (Pack $f) 180000)
+  $code = Part $r 2; $hi = Sub (Part $r 4); $am = Sub (Part $r 6); $ac = Sub (Part $r 7); $tr = Sub (Part $r 8)
+  $acct = Part $ac 0; $digits = ($acct -replace '[^0-9]', '')
+  $appr = 0; if ((Part $am 0) -match '^\d+$') { $appr = [int](Part $am 0) }
+  $due  = 0; if ((Part $am 1) -match '^\d+$') { $due = [int](Part $am 1) }
+  $ok = ($code -eq '000000')
+  if ($ok -and $appr -eq 0) { $appr = $cents }
+  $res = @{
+    ok = $true; approved = $ok; code = $code; message = (Part $r 3)
+    hostCode = (Part $hi 0); hostMessage = (Part $hi 1); auth = (Part $hi 2); hostRef = (Part $hi 3)
+    approvedCents = $appr; dueCents = $due
+    last4 = $(if ($digits.Length -ge 4) { $digits.Substring($digits.Length - 4) } else { $digits })
+    entry = $EntryModes[(Part $ac 1)]; cardType = $(if ($CardTypes[(Part $ac 6)]) { $CardTypes[(Part $ac 6)] } else { '' })
+    txn = (Part $tr 0); ecrRef = (Part $tr 1)
+  }
+  Log ('Terminal answered: ' + $res.message + ' (' + $code + ')' + $(if ($ok) { ', approved ' + ('{0:N2}' -f ($appr / 100)) } else { '' }))
+  return $res
+}
+
+# ---------------- tiny web server on 127.0.0.1 ----------------
+function AllowedOrigin([string]$o) {
+  return ($o -match '^https://([a-z0-9-]+\.)*billbex\.com$' -or $o -match '^https://[a-z0-9-]+\.onrender\.com$' -or $o -match '^http://(localhost|127\.0\.0\.1)(:\d+)?$')
+}
+function Reply($st, [int]$code, $obj, [string]$origin) {
+  $json = ''; if ($null -ne $obj) { $json = $obj | ConvertTo-Json -Compress -Depth 5 }
+  $b = [Text.Encoding]::UTF8.GetBytes($json)
+  $txt = @{ 200 = 'OK'; 204 = 'No Content'; 400 = 'Bad Request'; 403 = 'Forbidden'; 404 = 'Not Found'; 500 = 'Error' }[$code]
+  $h = "HTTP/1.1 $code $txt`r`nContent-Type: application/json; charset=utf-8`r`nContent-Length: $($b.Length)`r`nConnection: close`r`nCache-Control: no-store`r`n"
+  if ($origin) { $h += "Access-Control-Allow-Origin: $origin`r`nVary: Origin`r`nAccess-Control-Allow-Methods: GET, POST, OPTIONS`r`nAccess-Control-Allow-Headers: Content-Type`r`nAccess-Control-Allow-Private-Network: true`r`nAccess-Control-Max-Age: 600`r`n" }
+  $hb = [Text.Encoding]::ASCII.GetBytes($h + "`r`n")
+  $st.Write($hb, 0, $hb.Length); if ($b.Length) { $st.Write($b, 0, $b.Length) }; $st.Flush()
+}
+function Handle($client) {
+  $st = $client.GetStream(); $st.ReadTimeout = 10000
+  $rd = New-Object IO.StreamReader($st, [Text.Encoding]::UTF8, $false, 4096, $true)
+  $line = $rd.ReadLine(); if (-not $line) { return }
+  $p = $line.Split(' '); $method = $p[0]; $path = ($p[1] -split '\?')[0]
+  $hd = @{}
+  while ($true) { $l = $rd.ReadLine(); if ($l -eq $null -or $l -eq '') { break }; $i = $l.IndexOf(':'); if ($i -gt 0) { $hd[$l.Substring(0, $i).Trim().ToLower()] = $l.Substring($i + 1).Trim() } }
+  $body = $null
+  if ($hd['content-length']) {
+    $n = [Math]::Min([int]$hd['content-length'], 65536); $cb = New-Object char[] $n; $got = 0
+    while ($got -lt $n) { $k = $rd.Read($cb, $got, $n - $got); if ($k -le 0) { break }; $got += $k }
+    if ($got -gt 0) { try { $body = [string]::new($cb, 0, $got) | ConvertFrom-Json } catch { $body = $null } }
+  }
+  $o = [string]$hd['origin']
+  if ($o -and -not (AllowedOrigin $o)) { Log ('Refused a request from ' + $o); Reply $st 403 @{ ok = $false; error = 'Not allowed' } ''; return }
+  if ($method -eq 'OPTIONS') { Reply $st 204 $null $o; return }
+  try {
+    if ($method -eq 'GET' -and $path -eq '/status') { Reply $st 200 @{ ok = $true; bridge = 'Bill Bex Bridge'; version = $Ver; ip = $Cfg.ip; port = $Cfg.port; mode = $Cfg.mode } $o; return }
+    if (-not $o) { Reply $st 403 @{ ok = $false; error = 'Use the Bill Bex till' } ''; return }
+    if ($method -eq 'POST' -and $path -eq '/config') {
+      $ip = [string]$body.ip
+      if ($ip -notmatch '^[A-Za-z0-9.-]{1,100}$') { Reply $st 200 @{ ok = $false; error = 'Enter the terminal IP address, for example 192.168.1.50' } $o; return }
+      $pt = 10009; if ([string]$body.port -match '^\d{1,5}$') { $pt = [int]$body.port }
+      $Cfg.ip = $ip; $Cfg.port = $pt; $Cfg.mode = $(if ($body.mode -eq 'tcp') { 'tcp' } else { 'http' })
+      if ([string]$body.ver -match '^\d\.\d{1,3}$') { $Cfg.ver = [string]$body.ver }
+      SaveCfg; Log ('Card terminal set to ' + $Cfg.ip + ':' + $Cfg.port + ' (' + $Cfg.mode + ')')
+      Reply $st 200 @{ ok = $true } $o; return
+    }
+    if ($method -eq 'POST' -and $path -eq '/pax/init') { Reply $st 200 (PaxInit) $o; return }
+    if ($method -eq 'POST' -and $path -eq '/pax/sale') {
+      $cents = 0; if ([string]$body.cents -match '^\d{1,9}$') { $cents = [int]$body.cents }
+      if ($cents -lt 1) { Reply $st 200 @{ ok = $false; error = 'Invalid amount' } $o; return }
+      $type = $(if ($body.type -eq 'return') { '02' } else { '01' })
+      $ref = ([string]$body.ref) -replace '[^A-Za-z0-9-]', ''; if (-not $ref) { $ref = [string](Get-Date -Format 'HHmmss') }
+      if ($ref.Length -gt 16) { $ref = $ref.Substring(0, 16) }
+      Reply $st 200 (PaxCredit $type $cents $ref) $o; return
+    }
+    Reply $st 404 @{ ok = $false; error = 'Not found' } $o
+  } catch {
+    Log ('Problem: ' + $_.Exception.Message)
+    try { Reply $st 200 @{ ok = $false; error = $_.Exception.Message } $o } catch {}
+  }
+}
+
+$L = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $Port)
+try { $L.Start() } catch { Log ('The Bill Bex Bridge is already running on this computer (port ' + $Port + ' is in use).'); Start-Sleep -Seconds 6; return }
+Log ('Bill Bex Bridge ' + $Ver + ' is running. Keep this window open (you can minimise it).')
+if ($Cfg.ip) { Log ('Card terminal: ' + $Cfg.ip + ':' + $Cfg.port + ' (' + $Cfg.mode + ')') } else { Log 'Card terminal not set yet. In Bill Bex go to Settings > Card terminal.' }
+while ($true) {
+  $cl = $L.AcceptTcpClient()
+  try { Handle $cl } catch { Log ('Problem: ' + $_.Exception.Message) } finally { $cl.Close() }
+}
