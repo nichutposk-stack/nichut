@@ -112,7 +112,7 @@ function docFor(who, id, data, g) {
   if (data && id.startsWith('pos_T_') && who.role !== 'admin') return { ...data, sh: Object.fromEntries(Object.entries(data.sh || {}).filter(([k, v]) => v && v.by === who.n)) };
   if (!data || !hideCost(who, g)) return data;
   if (id === 'pos_g') return { ...data, products: noCost(data.products), rcv: (data.rcv || []).map(r => isObj(r) ? { ...r, lines: noCost(r.lines) } : r) };
-  if (id.startsWith('pos_L_')) return { ...data, pos: (data.pos || []).map(o => isObj(o) ? { ...o, lines: noCost(o.lines) } : o) };
+  if (id.startsWith('pos_L_')) return { ...data, pos: (data.pos || []).map(o => isObj(o) ? { ...o, lines: noCost(o.lines) } : o), adj: Object.fromEntries(Object.entries(isObj(data.adj) ? data.adj : {}).map(([k, a]) => [k, isObj(a) ? { ...a, lines: noCost(a.lines) } : a])) };
   return data;
 }
 // Employees ticked "Can receive stock" may send deliveries for approval (quantities only). They go into
@@ -125,7 +125,7 @@ function empRcv(who, cur, q) {
   for (const k of Object.keys(q).slice(0, 20)) {
     const r = q[k];
     if (!/^[a-z0-9]{4,24}$/.test(k) || k in old || !isObj(r)) continue;
-    const lines = (Array.isArray(r.lines) ? r.lines : []).slice(0, 500).filter(l => isObj(l) && Number.isInteger(l.id) && Number.isInteger(l.qty) && l.qty > 0 && l.qty < 1e6).map(l => ({ id: l.id, qty: l.qty }));
+    const lines = (Array.isArray(r.lines) ? r.lines : []).slice(0, 500).filter(l => isObj(l) && Number.isInteger(l.id) && Number.isInteger(l.qty) && l.qty > 0 && l.qty < 1e6).map(l => ({ id: l.id, qty: l.qty, ...(/^\d{4}-\d{2}-\d{2}$/.test(l.ex || '') ? { ex: l.ex } : {}) }));
     const inv = isObj(r.inv) && /^[a-f0-9]{24}$/.test(String(r.inv.id)) ? { id: r.inv.id, pg: Math.max(0, Math.min(500, parseInt(r.inv.pg) || 0)) } : null;
     if (lines.length) add[k] = { at: Date.now(), loc: String(r.loc || '').slice(0, 60), by: who.n, lines, ...(inv ? { inv } : {}) };
   }
@@ -954,7 +954,51 @@ async function platform(req, res, url) {
 <table style="width:100%;font-size:14px;border-collapse:collapse" border="0" cellpadding="6"><tr><th align=left>Business</th><th align=left>Status</th><th align=left>Stores</th><th align=left>Tills</th><th align=left>Joined</th><th></th></tr>${rows.map(card).join('')}</table>`).replace('max-width:520px', 'max-width:1100px'), H);
 }
 
+
+// ---------- Low-stock email ----------
+// pos_g.lsa = {on, to}. Every hour, per business: items at or below their low-stock level (p.min, default 5) at any store.
+// One email a day at most, and only when something new is low. What was last sent is kept in pos_lsx (server only).
+async function lowList() {
+  const q = (s, a) => pool.query(s, a), g = (await getDoc(q, 'pos_g')) || {}, out = [];
+  const ps = (Array.isArray(g.products) ? g.products : []).filter(p => isObj(p) && !p.nt && Number.isInteger(p.id));
+  for (const l of (Array.isArray(g.locs) ? g.locs : [])) {
+    const d = (await getDoc(q, 'pos_L_' + l.id)) || {}, st = isObj(d.stock) ? d.stock : {};
+    for (const p of ps) { const n = Number(st[p.id]) || 0, m = p.min > 0 ? p.min : 5; if (n <= m) out.push({ k: l.id + ':' + p.id, loc: l.name, name: p.name, n, m, sup: p.sup || '' }); }
+  }
+  return { g, out };
+}
+function lowMail(g, L) {
+  const by = {}; L.forEach(x => (by[x.loc] = by[x.loc] || []).push(x));
+  const name = biz() === LEGACY ? 'Bill Bex' : 'your stores';
+  const text = Object.entries(by).map(([loc, a]) => loc + '\n' + a.map(x => '  ' + x.name + ': ' + x.n + ' left (low at ' + x.m + ')' + (x.sup ? ' · ' + x.sup : '')).join('\n')).join('\n\n');
+  const html = '<div style="font-family:system-ui,sans-serif;font-size:15px;color:#222"><p>These items are running low at ' + escH(name) + ':</p>' + Object.entries(by).map(([loc, a]) => '<h3 style="margin:16px 0 6px">' + escH(loc) + '</h3><table style="border-collapse:collapse">' + a.map(x => '<tr><td style="padding:3px 14px 3px 0">' + escH(x.name) + '</td><td style="padding:3px 14px 3px 0;font-weight:700;color:' + (x.n <= 0 ? '#c62828' : '#222') + '">' + (x.n <= 0 ? 'Sold out' : x.n + ' left') + '</td><td style="color:#777">' + escH(x.sup) + '</td></tr>').join('') + '</table>').join('') + '<p style="margin-top:18px"><a href="' + escH(APP_URL + '/pos') + '">Open Bill Bex</a> to reorder. You can turn these emails off in Inventory › Low-stock email.</p></div>';
+  return { subject: L.length + ' item' + (L.length === 1 ? '' : 's') + ' running low', text: 'These items are running low:\n\n' + text + '\n\nOpen Bill Bex to reorder: ' + APP_URL + '/pos', html };
+}
+async function lowStockJob() {
+  if (!mailOn()) return;
+  const { g, out } = await lowList(), c = isObj(g.lsa) ? g.lsa : {};
+  if (!c.on || !okEmail(c.to)) return;
+  const q = (s, a) => pool.query(s, a), was = (await getDoc(q, 'pos_lsx')) || {}, sent = isObj(was.sent) ? was.sent : {}, now = Date.now();
+  const fresh = out.filter(x => !sent[x.k]);
+  if (fresh.length && now - (was.at || 0) > 20 * 36e5) {
+    const m = lowMail(g, out); await sendMail(c.to, m.subject, m.text, m.html);
+    await putDoc(q, 'pos_lsx', { at: now, sent: Object.fromEntries(out.map(x => [x.k, now])) });
+  } else if (Object.keys(sent).some(k => !out.some(x => x.k === k))) { // items that recovered can alert again later
+    await putDoc(q, 'pos_lsx', { at: was.at || 0, sent: Object.fromEntries(out.filter(x => sent[x.k]).map(x => [x.k, sent[x.k]])) });
+  }
+}
+setTimeout(() => forEachBiz(lowStockJob), 5 * 6e4).unref();
+setInterval(() => forEachBiz(lowStockJob), 60 * 6e4).unref();
 const routes = {
+  'POST /api/lowstock-test': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    if (!mailOn()) return [400, { error: 'Email is not set up on the server yet (RESEND_API_KEY in Render)' }];
+    const { g, out } = await lowList(), c = isObj(g.lsa) ? g.lsa : {};
+    if (!okEmail(c.to)) return [400, { error: 'Enter a valid email address' }];
+    const m = lowMail(g, out.length ? out : []);
+    try { await sendMail(c.to, '[Test] ' + (out.length ? m.subject : 'Nothing is low right now'), out.length ? m.text : 'Your low-stock email works. Nothing is low right now.', out.length ? m.html : '<p>Your low-stock email works. Nothing is low right now.</p>'); } catch (e) { console.error('lowstock test', e.message); return [502, { error: 'The email could not be sent. Check the email settings in Render.' }]; }
+    return { ok: true, n: out.length };
+  },
   'GET /api/status': async () => {
     const st = bctx.getStore() || {};
     if (st.bad === 'unlinked' || st.bad === 'unknown' || (biz() === LEGACY && !st.dev && process.env.LEGACY_OPEN === '0')) return { ok: true, link: 1, signup: 1 };
