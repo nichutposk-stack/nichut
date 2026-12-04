@@ -619,7 +619,7 @@ function setView(v){if(v==='settings')SEC=null;if(!canSee(v)){toast('Admin acces
 
 function render(){
   const IC0={sell:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',inventory:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',insights:'<path d="M12 3a6 6 0 00-3 11.2V17h6v-2.8A6 6 0 0012 3zM9.5 21h5"/>',orders:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',daily:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',dashboard:'<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>',time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',drawer:'<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="2.5"/><path d="M6 10v6M18 10v6"/>'};const IC={...IC0,settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'};
-  checkMe();drawLock();
+  checkMe();drawLock();if(!cart.length){splits=[];idOk=null;idErr=''}
   if(!me||srvState==='checking'){$('#nav').innerHTML='';$('#app').innerHTML='';return}
   if(!canSee(view))view='sell';
   $('#nav').innerHTML=Object.keys(IC).filter(canSee).map(v=>`<button class="${view===v?'on':''}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}${v==='inventory'&&isAdmin()&&Object.keys(RQ()).length+Object.keys(CQ()).length?' ('+(Object.keys(RQ()).length+Object.keys(CQ()).length)+')':''}</button>`).join('')
@@ -667,36 +667,103 @@ function heldModal(){
 function resume(i){if(cart.length)hold();const h=S.held.splice(i,1)[0];cart=h.cart;disc=h.disc;save();closeM();render()}
 
 function modal(h){$('#layer').innerHTML=`<div class="modal" onclick="if(event.target===this)closeM()"><div role="dialog">${h}</div></div>`}
-function closeM(){$('#layer').innerHTML=''}
+function closeM(){camStop();$('#layer').innerHTML=''}
 
-let method='cash',ebtAmt=null,ebtRest='cash';
+let method='cash',ebtAmt=null,ebtRest='cash',splits=[],idOk=null,idErr='',idT=0,camS=null,camT=0;
 const curEbt=()=>method==='ebt'?(ebtAmt??calc(0).elig):null;
 const needId=()=>cart.some(l=>{const p=S.products.find(x=>x.id===l.id);return !p||!p.na});
+const MIN_AGE=21;
+// What the cash/card payments must cover (the whole total, or what is left after EBT)
+const payDue=()=>{const c=calc(curEbt());return r2(c.total-c.ebt)};
+const isSplit=()=>method==='split'||(method==='ebt'&&ebtRest==='split');
+const spPaid=()=>r2(splits.reduce((a,p)=>a+p.a,0));
+// Money a sale took by one method (cash or card), not counting EBT. Works for old sales and split sales.
+const payAmt=(s,m)=>s.pays?s.pays.filter(p=>p.m===m).reduce((a,p)=>a+p.a,0):s.method===m?s.total-(s.ebt||0):0;
 function payModal(){
+  camStop();
   const c0=calc(0);if(method==='ebt'&&!c0.elig)method='cash';
-  const c=calc(curEbt()),E=method==='ebt',rest=r2(c.total-c.ebt),cashDue=E?(rest>.004&&ebtRest==='cash'?rest:0):method==='cash'?c.total:0,t=cashDue;
+  const c=calc(curEbt()),E=method==='ebt',rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004,cashDue=SP?0:E?(rest>.004&&ebtRest==='cash'?rest:0):method==='cash'?c.total:0,t=cashDue;
+  const mb=(m,l)=>`<button class="${method===m?'pri':''}" onclick="method='${m}';${m==='ebt'?'ebtAmt=null;':''}payModal()">${l}</button>`;
   modal(`<b>Take payment</b><div class="tot">${money(c.total)}</div>
-  <div class="${c0.elig?'three':'two'}" style="${c0.elig?'display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px':''}"><button class="${method==='cash'?'pri':''}" onclick="method='cash';payModal()">Cash</button><button class="${method==='card'?'pri':''}" onclick="method='card';payModal()">Card</button>${c0.elig?`<button class="${E?'pri':''}" onclick="method='ebt';ebtAmt=null;payModal()">EBT</button>`:''}</div>
+  <div style="display:grid;grid-template-columns:repeat(${c0.elig?4:3},1fr);gap:8px">${mb('cash','Cash')}${mb('card','Card')}${mb('split','Split')}${c0.elig?mb('ebt','EBT'):''}</div>
   ${E?`<div class="row"><span class="mute">EBT eligible items</span><b>${money(c.elig)}</b></div>
     <label class="mute" for="ebtv">Amount charged to the EBT card</label><input id="ebtv" type="number" min="0" max="${c.elig}" step="0.01" value="${c.ebt.toFixed(2)}" onchange="ebtAmt=Math.max(0,+this.value||0);payModal()">
     ${c0.tax-c.tax>.004?`<div class="row mute"><span>Tax not charged on EBT items</span><span>−${money(c0.tax-c.tax)}</span></div>`:''}
-    ${rest>.004?`<div class="row"><span>Rest to pay</span><b>${money(rest)}</b></div><div class="two"><button class="${ebtRest==='cash'?'pri':''}" onclick="ebtRest='cash';payModal()">Rest in cash</button><button class="${ebtRest==='card'?'pri':''}" onclick="ebtRest='card';payModal()">Rest by card</button></div>`:'<div class="mute">The EBT card covers the whole order.</div>'}`:''}
-  ${cashDue?`<input id="tend" type="number" min="0" step="0.01" placeholder="Cash received" oninput="chgDue(${t})">
+    ${rest>.004?`<div class="row"><span>Rest to pay</span><b>${money(rest)}</b></div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><button class="${ebtRest==='cash'?'pri':''}" onclick="ebtRest='cash';payModal()">Rest in cash</button><button class="${ebtRest==='card'?'pri':''}" onclick="ebtRest='card';payModal()">Rest by card</button><button class="${ebtRest==='split'?'pri':''}" onclick="ebtRest='split';payModal()">Split the rest</button></div>`:'<div class="mute">The EBT card covers the whole order.</div>'}`:''}
+  ${SP?splitBox(rest):cashDue?`<input id="tend" type="number" min="0" step="0.01" placeholder="Cash received" oninput="chgDue(${t})">
     <div class="quick"><button onclick="tend(${t})">Exact</button>${[5,10,20,50,100].filter(n=>n>=t).slice(0,3).map(n=>`<button onclick="tend(${n})">$${n}</button>`).join('')}</div>
-    <div class="row"><span class="mute">Change due</span><b id="due">${money(0)}</b></div>`:E?'<div class="empty">Run the EBT card'+(rest>.004?' and then the card':'')+' on your reader, then confirm.</div>':'<div class="empty">Run the card on your reader, then confirm.</div>'}
-  ${needId()?`<label class="row" style="justify-content:flex-start;gap:10px"><input id="age" type="checkbox" style="width:auto" onchange="chk()">I checked photo ID: customer is 21 or older</label>`:''}
+    <div class="row"><span class="mute">Change due</span><b id="due">${money(0)}</b></div>`:E?'<div class="empty">Run the EBT card'+(rest>.004?' and then the card':'')+' on your reader, then confirm.</div>':method==='split'?'':'<div class="empty">Run the card on your reader, then confirm.</div>'}
+  ${needId()?idBox():''}
   <button id="fin" class="pri big" onclick="finish()" disabled>Complete sale</button><button onclick="closeM()">Cancel</button>`);
-  chk();if($('#tend'))$('#tend').focus();
+  chk();
+  if(needId()&&!idOk&&$('#idscan'))$('#idscan').focus();else if($('#tend'))$('#tend').focus();else if($('#spv'))$('#spv').select();
 }
-const cashDueNow=()=>{const c=calc(curEbt()),rest=r2(c.total-c.ebt);return method==='ebt'?(rest>.004&&ebtRest==='cash'?rest:0):method==='cash'?c.total:0};
+function splitBox(due){
+  const paid=spPaid(),left=r2(due-paid),chg=splits.reduce((a,p)=>a+(p.t?p.t-p.a:0),0);
+  return`<div class="panel" style="display:flex;flex-direction:column;gap:8px;padding:12px">
+  <div class="row"><b>Split payment</b><span class="mute">${money(due)} to pay</span></div>
+  ${splits.map((p,i)=>`<div class="row" style="align-items:center"><span>${i+1}. ${p.m==='cash'?'Cash':'Card'} <b>${money(p.a)}</b>${p.t&&p.t-p.a>.004?` <span class="mute">(received ${money(p.t)}, change ${money(p.t-p.a)})</span>`:''}</span><button class="x" aria-label="Remove payment ${i+1}" onclick="spDel(${i})">✕</button></div>`).join('')||'<span class="mute">Add each payment the customer makes. Any mix of cards and cash works.</span>'}
+  ${left>.004?`<div class="row"><span>Left to pay</span><b>${money(left)}</b></div>
+    <label class="mute" for="spv">Amount for the next payment</label><input id="spv" type="number" min="0" step="0.01" inputmode="decimal" value="${left.toFixed(2)}" onkeydown="if(event.key==='Enter'){event.preventDefault();spAdd('card')}">
+    <div class="two"><button onclick="spAdd('card')">Add card payment</button><button onclick="spAdd('cash')">Add cash payment</button></div>
+    <span class="mute" style="font-size:13px">Charge each card on your reader for its amount first, then tap Add card payment. For cash, type what the customer hands you and the change is worked out.</span>`
+  :left<-.004?`<div class="low">The payments add up to ${money(-left)} more than the total. Remove one to continue.</div>`
+  :`<div class="row" style="color:var(--good)"><b>Fully paid</b>${chg>.004?`<b>Change due ${money(chg)}</b>`:''}</div>`}</div>`}
+function spAdd(m){
+  const due=payDue(),left=r2(due-spPaid()),v=r2(+($('#spv')||{}).value||0);
+  if(!(v>0)){toast('Enter an amount');return}
+  if(left<=.004){toast('This sale is already fully paid');return}
+  if(m==='card'&&v>left+.004){toast('A card payment can\'t be more than what is left: '+money(left));return}
+  splits.push(m==='cash'?{m,a:Math.min(v,left),t:v}:{m,a:v});payModal()}
+function spDel(i){const p=splits[i];if(!p)return;if(p.m==='card'&&!confirm('Remove this '+money(p.a)+' card payment? If the card was already charged, refund it on the card reader.'))return;splits.splice(i,1);payModal()}
+/* Age check: the customer's photo ID must be scanned. Reads the PDF417 barcode on the back of US and Canadian driver's licences and ID cards (AAMVA). */
+function idBox(){
+  if(idOk)return`<div class="row" style="color:var(--good);align-items:center"><b>✓ ID scanned: customer is ${idOk.age}</b><a href="#" style="color:var(--acc)" onclick="idOk=null;idErr='';payModal();return false">Scan again</a></div>`;
+  const cam='BarcodeDetector' in window&&navigator.mediaDevices;
+  return`<div class="panel" style="display:flex;flex-direction:column;gap:8px;padding:12px;border-color:var(--warn)">
+  <b>Age-restricted items: scan the customer's photo ID</b>
+  <span class="mute" style="font-size:13px">Customer must be ${MIN_AGE} or older. Scan the barcode on the back of their driver's licence or ID card. The sale can't be completed without it.</span>
+  <textarea id="idscan" rows="2" autocomplete="off" spellcheck="false" placeholder="Tap here, then scan the ID" aria-label="ID barcode scan" style="resize:none" oninput="clearTimeout(idT);idT=setTimeout(()=>idRead(this.value),600)"></textarea>
+  ${cam?`<button onclick="idCam()">Scan with camera</button><div id="idcam"></div>`:''}
+  ${idErr?`<div class="low">${esc(idErr)}</div>`:''}</div>`}
+function idDate(s){if(!s)return null;let y,m,d;
+  if(/^(19|20)/.test(s)){y=+s.slice(0,4);m=+s.slice(4,6);d=+s.slice(6,8)}else{m=+s.slice(0,2);d=+s.slice(2,4);y=+s.slice(4,8)} // Canada: CCYYMMDD, US: MMDDCCYY
+  const t=new Date(y,m-1,d);return t.getFullYear()===y&&t.getMonth()===m-1&&t.getDate()===d?t:null}
+function idRead(raw){
+  raw=String(raw||'');if(!raw.trim())return;
+  const f=k=>{const x=new RegExp(k+'\\s*(\\d{8})').exec(raw);return x?x[1]:null};
+  const dob=idDate(f('DBB')),exp=idDate(f('DBA')),now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  idErr='';
+  if(!dob)idErr="That isn't an ID barcode. Scan the large flat barcode on the back of the driver's licence or ID card.";
+  else{let age=today.getFullYear()-dob.getFullYear();if(today<new Date(today.getFullYear(),dob.getMonth(),dob.getDate()))age--;
+    if(age<0||age>120)idErr='The date of birth on this ID could not be read. Scan it again.';
+    else if(exp&&exp<today)idErr='This ID expired on '+exp.toLocaleDateString()+'. Ask for a valid ID.';
+    else if(age<MIN_AGE)idErr='Customer is '+age+'. They must be '+MIN_AGE+' or older. Remove the age-restricted items to continue.';
+    else idOk={age,at:Date.now()}}
+  payModal()}
+async function idCam(){
+  const box=$('#idcam');if(!box)return;
+  try{const fm=await BarcodeDetector.getSupportedFormats();if(!fm.includes('pdf417')){toast("This device's camera can't read ID barcodes. Use a 2D barcode scanner.");return}
+    camS=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920}}});
+  }catch(e){toast('Camera not available');return}
+  box.innerHTML='<video autoplay playsinline muted style="width:100%;border-radius:10px;background:#000"></video><span class="mute" style="font-size:13px">Hold the back of the ID up to the camera.</span>';
+  const v=box.querySelector('video'),bd=new BarcodeDetector({formats:['pdf417']});v.srcObject=camS;
+  const loop=async()=>{if(!camS)return;try{const r=await bd.detect(v);if(r[0]){const raw=r[0].rawValue;camStop();idRead(raw);return}}catch(e){}camT=setTimeout(loop,250)};loop()}
+function camStop(){clearTimeout(camT);if(camS){camS.getTracks().forEach(t=>t.stop());camS=null}}
+const cashDueNow=()=>{if(isSplit())return 0;const c=calc(curEbt()),rest=r2(c.total-c.ebt);return method==='ebt'?(rest>.004&&ebtRest==='cash'?rest:0):method==='cash'?c.total:0};
 function tend(n){$('#tend').value=n;chgDue(cashDueNow())}
 function chgDue(t){const v=+$('#tend').value||0;$('#due').textContent=money(Math.max(0,v-t));chk()}
 function finish(){
-  const c=calc(curEbt()),{elig,...cs}=c,rest=r2(c.total-c.ebt),due=cashDueNow();
-  const m=method==='ebt'?(rest>.004?ebtRest:'ebt'):method,tendered=due?+$('#tend').value:rest;
+  if(needId()&&!idOk){toast("Scan the customer's ID first");return}
+  const c=calc(curEbt()),{elig,...cs}=c,rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004;
+  if(SP&&Math.abs(rest-spPaid())>.004){toast('The payments must add up to '+money(rest));return}
+  const due=cashDueNow(),pays=SP?splits.map(p=>({...p})):null;
+  const m=SP?(pays.every(p=>p.m===pays[0].m)?pays[0].m:'split'):method==='ebt'?(rest>.004?ebtRest:'ebt'):method;
+  const tendered=SP?r2(pays.reduce((a,p)=>a+(p.t||p.a),0)):due?+$('#tend').value:rest,change=SP?r2(tendered-rest):Math.max(0,tendered-(due||rest));
   const lines=cart.map(l=>{const p=S.products.find(x=>x.id===l.id)||{};return{...l,...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{})}});
-  if(!cs.ebt)delete cs.ebt;method=method==='ebt'?'cash':method;ebtAmt=null;
-  const sale={no:++S.receiptNo,at:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines,...cs,method:m,tendered,change:Math.max(0,tendered-(due||rest)),cashier,cust,redeemed:!!disc.r,idChecked:!!$('#age'),loc:CUR};
+  if(!cs.ebt)delete cs.ebt;if(method==='ebt'){method='cash';if(ebtRest==='split')ebtRest='cash'}if(method==='split')method='cash';ebtAmt=null;
+  const sale={no:++S.receiptNo,at:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines,...cs,method:m,...(pays?{pays}:{}),tendered,change,cashier,cust,redeemed:!!disc.r,idChecked:needId()?'scan':false,...(needId()?{idAge:idOk.age}:{}),loc:CUR};
+  splits=[];idOk=null;idErr='';
   cart.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p&&!p.nt)p.stock-=l.qty});
   if(cust){const cu=S.cust[cust]=S.cust[cust]||{pts:0,spent:0,visits:0};if(disc.r)cu.pts-=100;cu.pts+=Math.floor(c.total);cu.spent+=c.total;cu.visits++}
   S.sales.push(sale);save();cart=[];disc={type:'%',val:0};cust='';
@@ -709,8 +776,8 @@ function receipt(s,isNew){
   ${s.d?`<div class="row"><span>Discount</span><span>−${money(s.d)}</span></div>`:''}
   <div class="row"><span>Tax</span><span>${money(s.tax)}</span></div>
   <div class="row"><b>Total</b><b>${money(s.total)}</b></div>
-  ${s.ebt?`<div class="row"><span>Paid by EBT</span><span>${money(s.ebt)}</span></div>`:''}${s.method!=='ebt'?`<div class="row"><span>Paid by ${s.method}</span><span>${money(s.tendered)}</span></div>`:''}
-  ${s.change?`<div class="row"><span>Change</span><span>${money(s.change)}</span></div>`:''}${s.lines.some(l=>l.ebt||l.tx)?`<div class="mute" style="font-size:12px;margin-top:6px">F = EBT eligible · N = no sales tax${s.ebt?' · no tax charged on items paid with EBT':''}</div>`:''}</div>
+  ${s.ebt?`<div class="row"><span>Paid by EBT</span><span>${money(s.ebt)}</span></div>`:''}${s.pays?s.pays.map(p=>`<div class="row"><span>Paid by ${p.m}</span><span>${money(p.t||p.a)}</span></div>`).join(''):s.method!=='ebt'?`<div class="row"><span>Paid by ${s.method}</span><span>${money(s.tendered)}</span></div>`:''}
+  ${s.change?`<div class="row"><span>Change</span><span>${money(s.change)}</span></div>`:''}${s.idChecked==='scan'?`<div class="mute" style="font-size:12px;margin-top:6px">Age verified by ID scan</div>`:''}${s.lines.some(l=>l.ebt||l.tx)?`<div class="mute" style="font-size:12px;margin-top:6px">F = EBT eligible · N = no sales tax${s.ebt?' · no tax charged on items paid with EBT':''}</div>`:''}</div>
   ${isAdmin()&&!isNew&&!s.refunded?`<button onclick="refund(${s.no})" style="color:var(--warn)">Refund this sale</button>`:''}${s.refunded?'<div class="low">Refunded</div>':''}<div class="two"><button onclick="window.print()">Print</button><button class="pri" onclick="closeM()">${isNew?'New order':'Close'}</button></div>`);
 }
 
@@ -1316,7 +1383,7 @@ function repV(){
   const rev=ss.reduce((a,s)=>a+s.total,0),tax=ss.reduce((a,s)=>a+s.tax,0);
   const by={};ss.forEach(s=>s.lines.forEach(l=>{by[l.name]=by[l.name]||{q:0,r:0};by[l.name].q+=l.qty;by[l.name].r+=l.qty*l.price}));
   const top=Object.entries(by).sort((a,b)=>b[1].r-a[1].r).slice(0,5);
-  const cash=ss.filter(s=>s.method==='cash').reduce((a,s)=>a+s.total-(s.ebt||0),0);
+  const cash=ss.reduce((a,s)=>a+payAmt(s,'cash'),0);
   const max=top[0]?top[0][1].r:1;
   return`<div class="top"><h2>Reports</h2></div><div class="row" style="margin-bottom:10px"><select style="width:auto" onchange="repDays=+this.value;render()">
     ${[[1,'Today'],[7,'Last 7 days'],[30,'Last 30 days'],[0,'All time']].map(o=>`<option value="${o[0]}" ${repDays===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>
@@ -1330,15 +1397,15 @@ function repV(){
    <td>${s.method}</td><td class="num">${money(s.total)}</td><td class="num"><button onclick='receipt(S.sales.find(x=>x.no==${s.no}))'>View</button></td></tr>`).join('')}</tbody></table></div>`;
 }
 function csv(){
-  const rows=[['receipt','date','method','subtotal','discount','taxable','tax','total','ebt','items']];
-  LS().forEach(s=>rows.push([s.no,new Date(s.at).toISOString(),s.method,s.sub.toFixed(2),s.d.toFixed(2),(s.tb??(s.sub-s.d)).toFixed(2),s.tax.toFixed(2),s.total.toFixed(2),(s.ebt||0).toFixed(2),'"'+s.lines.map(l=>l.qty+'x '+l.name).join('; ')+'"']));
+  const rows=[['receipt','date','method','subtotal','discount','taxable','tax','total','ebt','cash','card','items']];
+  LS().forEach(s=>rows.push([s.no,new Date(s.at).toISOString(),s.method,s.sub.toFixed(2),s.d.toFixed(2),(s.tb??(s.sub-s.d)).toFixed(2),s.tax.toFixed(2),s.total.toFixed(2),(s.ebt||0).toFixed(2),payAmt(s,'cash').toFixed(2),payAmt(s,'card').toFixed(2),'"'+s.lines.map(l=>l.qty+'x '+l.name).join('; ')+'"']));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='sales.csv';a.click();
 }
 const pts=c=>(S.cust[c]||{pts:0}).pts;
 const li=(a,b,c)=>`<div class='row'><span>${a}</span><span class='${c||'mute'}'>${b}</span></div>`;
 let ans='';
 function velocity(days){const since=Date.now()-days*864e5,v={};LS().filter(s=>!s.refunded&&s.at>=since).forEach(s=>s.lines.forEach(l=>v[l.id]=(v[l.id]||0)+l.qty));return v}
-function refund(no){const s=S.sales.find(x=>x.no==no);if(!s||s.refunded||!confirm('Refund '+money(s.total)+'?'))return;s.refunded=true;s.refBy=cashier;s.refAt=Date.now();s.lines.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p&&!p.nt)p.stock+=l.qty});save();closeM();render()}
+function refund(no){const s=S.sales.find(x=>x.no==no);if(!s||s.refunded||!confirm('Refund '+money(s.total)+(s.pays?' ('+s.pays.map(p=>money(p.a)+' '+p.m).join(' + ')+(s.ebt?' + '+money(s.ebt)+' EBT':'')+')':'')+'?'))return;s.refunded=true;s.refBy=cashier;s.refAt=Date.now();s.lines.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p&&!p.nt)p.stock+=l.qty});save();closeM();render()}
 function addExp(){const n=$('#en').value.trim(),a=parseFloat($('#ea').value);if(!n||isNaN(a)){toast('Enter a name and amount');return}S.exp.push({n,a,at:Date.now()});save();render()}
 function askIt(){ans=window.ASK($('#ask').value);render()}
 function demo(){
@@ -1444,7 +1511,7 @@ function insightsV(){
   const cat={};cur.forEach(s=>{const f=s.sub?(s.sub-(s.d||0))/s.sub:1;s.lines.forEach(l=>{const c=(P_(l.id)||{}).cat||'Other';cat[c]=(cat[c]||0)+l.qty*l.price*f})});
   const cats=Object.entries(cat).sort((a,b)=>b[1]-a[1]),catT=cats.reduce((a,c)=>a+c[1],0);
   const hm=[...Array(7)].map(()=>[...Array(24)].map(()=>({v:0,n:0})));cur.forEach(s=>{const d=new Date(s.at),c=hm[(d.getDay()+6)%7][d.getHours()];c.v+=net(s);c.n++});
-  const pay={cash:sum(cur.filter(s=>s.method==='cash'),s=>s.total-(s.ebt||0)),card:sum(cur.filter(s=>s.method==='card'),s=>s.total-(s.ebt||0)),ebt:sum(cur,s=>s.ebt||0)};
+  const pay={cash:sum(cur,s=>payAmt(s,'cash')),card:sum(cur,s=>payAmt(s,'card')),ebt:sum(cur,s=>s.ebt||0)};
   // product matrix
   const pm={};cur.forEach(s=>{const f=s.sub?(s.sub-(s.d||0))/s.sub:1;s.lines.forEach(l=>{const o=pm[l.id]=pm[l.id]||{q:0,r:0};o.q+=l.qty;o.r+=l.qty*l.price*f})});
   const pts=Object.entries(pm).map(([id,o])=>{const p=P_(id);return p&&p.cost!=null&&o.r>0?{x:o.q,y:(o.r-o.q*p.cost)/o.r,label:p.name}:null}).filter(Boolean);
@@ -1558,7 +1625,7 @@ function sellV2(){
       <div class="grand"><span>Total</span><span>${money(c.total)}</span></div>
       ${charge}</div>
   </aside></div>`}
-function chk(){const t=cashDueNow();$('#fin').disabled=!((!$('#age')||$('#age').checked)&&(!t||(+($('#tend')||{}).value||0)+0.001>=t))}
+function chk(){const b=$('#fin');if(!b)return;const t=cashDueNow(),d=payDue(),sp=isSplit()&&d>.004;b.disabled=!((!needId()||idOk)&&(sp?Math.abs(d-spPaid())<=.004:(!t||(+($('#tend')||{}).value||0)+0.001>=t)))}
 const poTotal=o=>o.lines.reduce((a,l)=>a+l.qty*l.cost,0);
 const poNo=()=>Math.max(0,...S.pos.map(p=>p.no))+1;
 const poGet=no=>S.pos.find(p=>p.no===no);
@@ -1605,7 +1672,7 @@ function dayStats(k){
   const sum=(a,f)=>a.reduce((x,s)=>x+f(s),0),cost=id=>(S.products.find(p=>p.id===id)||{cost:0}).cost,m=(a,mt)=>a.filter(s=>s.method===mt);
   const cg=a=>sum(a,s=>s.lines.reduce((b,l)=>b+l.qty*cost(l.id),0));
   return{orders:g.length,sub:sum(g,s=>s.sub),disc:sum(g,s=>s.d),tax:sum(g,s=>s.tax),total:sum(g,s=>s.total),refN:r.length,refT:sum(r,s=>s.total),refNet:sum(r,s=>s.sub-s.d),refTax:sum(r,s=>s.tax),
-   cash:sum(m(g,'cash'),s=>s.total-(s.ebt||0)),card:sum(m(g,'card'),s=>s.total-(s.ebt||0)),cashRef:sum(m(r,'cash'),s=>s.total-(s.ebt||0)),cardRef:sum(m(r,'card'),s=>s.total-(s.ebt||0)),
+   cash:sum(g,s=>payAmt(s,'cash')),card:sum(g,s=>payAmt(s,'card')),cashRef:sum(r,s=>payAmt(s,'cash')),cardRef:sum(r,s=>payAmt(s,'card')),
    ebt:sum(g,s=>s.ebt||0),ebtRef:sum(r,s=>s.ebt||0),tb:sum(g,s=>s.tb??(s.sub-s.d)),refTb:sum(r,s=>s.tb??(s.sub-s.d)),cogs:cg(g)-cg(r),exp:sum(S.exp.filter(e=>dkey(e.at)===k),e=>e.a)}}
 function dset(f,v){DY()[dayK]=DY()[dayK]||{};DY()[dayK][f]=v===''?null:parseFloat(v);save();render()}
 function dclose(){const d=DY()[dayK]=DY()[dayK]||{};if(!d.closed&&!Object.values(d.tills||{}).some(c=>c.counted!=null)){toast('Enter the counted cash first');return}d.closed=!d.closed;d.closedAt=Date.now();save();render();if(d.closed)eod(dayK)}
@@ -1625,9 +1692,9 @@ const dayList=(a,b)=>{const o=[],e=new Date(b+'T12:00'),d=new Date(a+'T12:00');f
 const dtxt=x=>x==null?'Not counted':Math.abs(x)<.005?'Balanced':(x<0?'Short ':'Over ')+money(Math.abs(x));
 const dcls=x=>x==null?'mute':Math.abs(x)<.005?'':'low';
 function tillRows(k){
-  const g=LS().filter(s=>dkey(s.at)===k&&s.method==='cash'),r=LS().filter(s=>s.refunded&&s.method==='cash'&&dkey(s.refAt||s.at)===k),tl=(DY()[k]||{}).tills||{};
+  const g=LS().filter(s=>dkey(s.at)===k&&payAmt(s,'cash')>0),r=LS().filter(s=>s.refunded&&payAmt(s,'cash')>0&&dkey(s.refAt||s.at)===k),tl=(DY()[k]||{}).tills||{};
   const names=[...new Set([...S.staff,...g.map(s=>s.cashier).filter(Boolean),...r.map(s=>s.refBy).filter(Boolean),...Object.keys(tl)])];
-  return names.map(n=>{const sales=g.filter(s=>s.cashier===n).reduce((a,s)=>a+s.total-(s.ebt||0),0),ref=r.filter(s=>s.refBy===n).reduce((a,s)=>a+s.total-(s.ebt||0),0),c=tl[n]||{},fl=c.float||0,exp=fl+sales-ref;return{n,sales,ref,fl,exp,counted:c.counted,diff:c.counted==null?null:c.counted-exp}})}
+  return names.map(n=>{const sales=g.filter(s=>s.cashier===n).reduce((a,s)=>a+payAmt(s,'cash'),0),ref=r.filter(s=>s.refBy===n).reduce((a,s)=>a+payAmt(s,'cash'),0),c=tl[n]||{},fl=c.float||0,exp=fl+sales-ref;return{n,sales,ref,fl,exp,counted:c.counted,diff:c.counted==null?null:c.counted-exp}})}
 function tset(i,f,v){const k=rFrom,n=tillRows(k)[i].n,d=DY()[k]=DY()[k]||{};d.tills=d.tills||{};d.tills[n]=d.tills[n]||{};d.tills[n][f]=v===''?null:parseFloat(v);save();
   const r=tillRows(k)[i],x=$('#ex'+i),e=$('#df'+i);if(x)x.textContent=money(r.exp);if(e){e.textContent=dtxt(r.diff);e.className='num '+dcls(r.diff)}}
 function balPanel(){
