@@ -11,11 +11,11 @@ goto :EOF
 #>
 # ---------------------------------------------------------------------------------------------
 # Bill Bex Bridge
-# Lets the Bill Bex till (https://billbex.com/pos) send card amounts to a PAX terminal
+# Lets Bill Bex (https://billbex.com/pos) send card amounts to a PAX terminal
 # (S300, A35 and other PAX semi-integrated terminals) on the store network, by IP address.
 #
 # - Listens only on this computer (127.0.0.1, port 17890). Nothing else on the network can use it.
-# - Only accepts requests from the Bill Bex till.
+# - Only accepts requests from Bill Bex.
 # - Card numbers never pass through here: the terminal reads the card. Only the amount goes out,
 #   and approved / declined, the last 4 digits, card type and approval code come back.
 # - Settings and a log are kept in %APPDATA%\BillBexBridge.
@@ -35,7 +35,7 @@ function Log([string]$m) {
   try { Add-Content -Path $LogFile -Value $l } catch {}
 }
 
-# Settings (the till sends them; they are saved here so the Bridge remembers after a restart)
+# Settings (Bill Bex sends them; they are saved here so the Bridge remembers after a restart)
 $Cfg = @{ ip = ''; port = 10009; mode = 'http'; ver = '1.28' }
 if (Test-Path $CfgFile) {
   try {
@@ -178,7 +178,7 @@ function Handle($client) {
   if ($method -eq 'OPTIONS') { Reply $st 204 $null $o; return }
   try {
     if ($method -eq 'GET' -and $path -eq '/status') { Reply $st 200 @{ ok = $true; bridge = 'Bill Bex Bridge'; version = $Ver; ip = $Cfg.ip; port = $Cfg.port; mode = $Cfg.mode } $o; return }
-    if (-not $o) { Reply $st 403 @{ ok = $false; error = 'Use the Bill Bex till' } ''; return }
+    if (-not $o) { Reply $st 403 @{ ok = $false; error = 'Use Bill Bex' } ''; return }
     if ($method -eq 'POST' -and $path -eq '/config') {
       $ip = [string]$body.ip
       if ($ip -notmatch '^[A-Za-z0-9.-]{1,100}$') { Reply $st 200 @{ ok = $false; error = 'Enter the terminal IP address, for example 192.168.1.50' } $o; return }

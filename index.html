@@ -562,7 +562,7 @@ async function srvLoad(full){
     if(me&&r.j.me){me.role=r.j.me.role;try{sessionStorage.setItem('till-me',JSON.stringify(me))}catch(e){}}
     if(!full&&!r.j.docs.length)return true;
     const X=fromDocs(wrapDocs());if(!X)return true;
-    if(full||sj(parts(X))!==sj(parts(S))){cart=full?[]:cart;applyRemote(X);if(full||!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))render();if(!full)cset('☁ Updated from another till')}
+    if(full||sj(parts(X))!==sj(parts(S))){cart=full?[]:cart;applyRemote(X);if(full||!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))render();if(!full)cset('☁ Updated from another Bill Bex device')}
     return true}catch(e){cset('Offline, will retry');return false}}
 function startPoll(){clearInterval(spollT);spollT=setInterval(()=>{if(srvOn()&&stok&&me&&!sdirty&&!ctimer&&!pushing&&document.visibilityState!=='hidden')srvLoad(false)},5000)}
 function srvSave(){sdirty=true;clearTimeout(ctimer);cset('Saving…');ctimer=setTimeout(()=>{ctimer=0;srvPush()},800)}
@@ -1028,7 +1028,7 @@ function invMove(i,d){const a=RC.pg,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]
 function invDel(i){RC.pg.splice(i,1);delete RC.inv;rcvDraw()}
 function invPreview(){const b=invPdf();if(!b)return;window.open(URL.createObjectURL(new Blob([b],{type:'application/pdf'})),'_blank')}
 async function invUpload(){const b=invPdf();if(!b)return true;if(RC.inv)return true;
-  if(!srvOn()){toast('Invoices are only kept when the till is connected to the server');return true}
+  if(!srvOn()){toast('Invoices are only kept when Bill Bex is connected to the server');return true}
   if(b.length>20e6){toast('The invoice PDF is over 20 MB. Use fewer or smaller photos.');return false}
   let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));
   const r=await api('POST','/api/invoice',{data:'data:application/pdf;base64,'+btoa(s),pages:RC.pg[0].pdf?0:RC.pg.length}).catch(()=>({ok:false,j:{}}));
@@ -1218,7 +1218,7 @@ let tCard=null,tRetry=null,tManual=null,tBack=null; // tCard: approved terminal 
 async function br(path,body){
   let r;try{r=await fetch(BRIDGE+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,targetAddressSpace:'local'})}
   catch(e){throw new Error("Can't reach the Bill Bex Bridge on this computer. Make sure it is running (it starts with Windows), and if Chrome asks, allow Bill Bex to connect to apps on this device.")}
-  const j=await r.json().catch(()=>null);if(!j)throw new Error('The Bill Bex Bridge gave an answer the till could not read.');
+  const j=await r.json().catch(()=>null);if(!j)throw new Error('The Bill Bex Bridge gave an answer Bill Bex could not read.');
   if(j.ok===false)throw new Error(j.error||j.message||'The card terminal reported a problem.');return j}
 const cardInfo=r=>({l4:r.last4||'',type:r.cardType||'',auth:r.auth||'',ref:r.hostRef||'',txn:r.txn||'',entry:r.entry||''});
 const cardTxt=k=>k?[k.type||'Card',k.l4?'•••• '+k.l4:'',k.auth?'Auth '+k.auth:''].filter(Boolean).join(' · '):'';
@@ -1253,15 +1253,15 @@ function refundTerm(s,parts,i){
   const p=parts[i];
   termCharge(p.a,s.no,'return',()=>refundTerm(s,parts,i),()=>refundTerm(s,parts,i+1),()=>receipt(s)).then(r=>{if(!r)return;(s.cardRef=s.cardRef||[]).push({a:r.a,...r.card,at:Date.now()});refundTerm(s,parts,i+1)})}
 function paxModal(){modal(`<b>Card terminal (PAX)</b>
-  <span class="mute">Sends card amounts from this till straight to your PAX terminal (S300, A35 and similar) by its IP address. This setting is for this computer only, and each till computer needs the Bill Bex Bridge.</span>
-  <label class="row" style="justify-content:flex-start;gap:10px"><input id="pxon" type="checkbox" style="width:auto" ${PAX.on?'checked':''}>Use the card terminal on this till</label>
+  <span class="mute">Sends card amounts from Bill Bex straight to your PAX terminal (S300, A35 and similar) by its IP address. This setting is for this computer only, and each computer that runs Bill Bex needs the Bill Bex Bridge.</span>
+  <label class="row" style="justify-content:flex-start;gap:10px"><input id="pxon" type="checkbox" style="width:auto" ${PAX.on?'checked':''}>Use the card terminal with Bill Bex on this computer</label>
   <div class="two"><div><label class="f" for="pxip">Terminal IP address</label><input id="pxip" placeholder="e.g. 192.168.1.50" value="${esc(PAX.ip||'')}"></div><div><label class="f" for="pxpt">Port</label><input id="pxpt" type="number" min="1" max="65535" value="${PAX.port||10009}"></div></div>
   <label class="f" for="pxmd">Connection type (must match the terminal's ECR setting)</label><select id="pxmd"><option value="http" ${PAX.mode!=='tcp'?'selected':''}>HTTP GET (recommended)</option><option value="tcp" ${PAX.mode==='tcp'?'selected':''}>TCP/IP</option></select>
   <div id="pxst" class="mute"></div>
   <button class="pri big" onclick="paxSave()">Save and test</button>
   <a href="/bridge/BillBexBridge.cmd" download style="color:var(--acc);font-weight:600">Download the Bill Bex Bridge for Windows</a>
   <ol class="mute" style="font-size:13px;margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
-   <li>On the till computer, download the Bridge and double-click it. If Windows warns, choose <b>More info</b> then <b>Run anyway</b>. A small window opens; you can minimise it. It starts by itself with Windows from then on.</li>
+   <li>On the computer that runs Bill Bex, download the Bridge and double-click it. If Windows warns, choose <b>More info</b> then <b>Run anyway</b>. A small window opens; you can minimise it. It starts by itself with Windows from then on.</li>
    <li>On the PAX, note its IP address and make sure its ECR / POS connection is <b>HTTP GET</b> (or TCP/IP), port 10009. Your payment company may need to set it to semi-integrated ("External POS") mode, the same as for KORONA.</li>
    <li>Give the PAX a fixed IP in your router if you can, so it doesn't change.</li>
    <li>Enter the IP here and tap <b>Save and test</b>. If Chrome asks to let Bill Bex connect to apps on this device, choose <b>Allow</b>.</li></ol>
@@ -1272,7 +1272,7 @@ async function paxSave(){
   const st=$('#pxst');if(!PAX.ip){st.textContent='Saved. Enter the terminal IP address to use it.';return}
   st.textContent='Testing the connection…';
   try{await br('/config',{ip:PAX.ip,port:PAX.port,mode:PAX.mode});const r=await br('/pax/init',{});
-    st.innerHTML=`<b style="color:var(--good)">✓ Connected to ${esc(r.model||'the PAX terminal')}${r.serial?' (serial '+esc(r.serial)+')':''}.</b>${PAX.on?' Card payments on this till now go to the terminal.':' Tick "Use the card terminal on this till" and save to switch it on.'}`}
+    st.innerHTML=`<b style="color:var(--good)">✓ Connected to ${esc(r.model||'the PAX terminal')}${r.serial?' (serial '+esc(r.serial)+')':''}.</b>${PAX.on?' Card payments in Bill Bex on this computer now go to the terminal.':' Tick "Use the card terminal with Bill Bex on this computer" and save to switch it on.'}`}
   catch(e){st.innerHTML='<span class="low">'+esc(e.message)+'</span>'}}
 /* ---- end PAX ---- */
 /* ---- categories ----
