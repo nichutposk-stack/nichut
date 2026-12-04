@@ -233,7 +233,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{}};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},cats:X.cats||[]};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
   X.locs.forEach(l=>{const stock={},price={};X.products.forEach(p=>{const o=p.L[l.id]||{};stock[p.id]=o.stock||0;if(o.price!=null)price[p.id]=o.price});
     P['pos_L_'+l.id]={stock,price,dl:(X.dl||{})[l.id]||{},pos:X.pos.filter(o=>(o.loc||L0)===l.id)}});
@@ -243,7 +243,7 @@ function parts(X){
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),cats:Array.isArray(g.cats)?g.cats:[],tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price),wh=nn(d.wh);
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id]});
@@ -619,7 +619,7 @@ function setView(v){if(v==='settings')SEC=null;if(!canSee(v)){toast('Admin acces
 
 function render(){
   const IC0={sell:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',inventory:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',insights:'<path d="M12 3a6 6 0 00-3 11.2V17h6v-2.8A6 6 0 0012 3zM9.5 21h5"/>',orders:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',daily:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',dashboard:'<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>',time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',drawer:'<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="2.5"/><path d="M6 10v6M18 10v6"/>'};const IC={...IC0,settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'};
-  checkMe();drawLock();
+  checkMe();drawLock();if(!cart.length)splits=[];
   if(!me||srvState==='checking'){$('#nav').innerHTML='';$('#app').innerHTML='';return}
   if(!canSee(view))view='sell';
   $('#nav').innerHTML=Object.keys(IC).filter(canSee).map(v=>`<button class="${view===v?'on':''}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}${v==='inventory'&&isAdmin()&&Object.keys(RQ()).length+Object.keys(CQ()).length?' ('+(Object.keys(RQ()).length+Object.keys(CQ()).length)+')':''}</button>`).join('')
@@ -631,7 +631,7 @@ function render(){
   const s=$('#search');if(s&&document.activeElement===document.body&&q){s.focus();s.setSelectionRange(q.length,q.length)}
 }
 function sellV(){
-  const cats=['All',...new Set(S.products.map(p=>p.cat))];
+  const cats=['All',...usedCats()];
   const list=S.products.filter(p=>(cat==='All'||p.cat===cat)&&p.name.toLowerCase().includes(q.toLowerCase()));
   const c=calc();
   return`<div class="sell"><section>
@@ -659,44 +659,119 @@ function sellV(){
     <button class="pri big" onclick="payModal()" ${cart.length?'':'disabled'}>Charge ${money(c.total)}</button>
   </aside></div>`;
 }
-function hold(){S.held.push({cart,disc:{...disc},at:Date.now()});cart=[];disc={type:'%',val:0};save();toast('Order put on hold');render()}
+function hold(){idOk=null;S.held.push({cart,disc:{...disc},at:Date.now()});cart=[];disc={type:'%',val:0};save();toast('Order put on hold');render()}
 function heldModal(){
   modal(`<b>Orders on hold</b>${S.held.map((h,i)=>`<div class="row"><span>${h.cart.reduce((a,l)=>a+l.qty,0)} items · ${new Date(h.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>
     <span><button onclick="resume(${i})">Resume</button></span></div>`).join('')}<button onclick="closeM()">Close</button>`);
 }
-function resume(i){if(cart.length)hold();const h=S.held.splice(i,1)[0];cart=h.cart;disc=h.disc;save();closeM();render()}
+function resume(i){idOk=null;if(cart.length)hold();const h=S.held.splice(i,1)[0];cart=h.cart;disc=h.disc;save();closeM();render()}
 
 function modal(h){$('#layer').innerHTML=`<div class="modal" onclick="if(event.target===this)closeM()"><div role="dialog">${h}</div></div>`}
-function closeM(){$('#layer').innerHTML=''}
+function closeM(){camStop();$('#layer').innerHTML=''}
 
-let method='cash',ebtAmt=null,ebtRest='cash';
+const idValid=()=>!!idOk&&Date.now()-idOk.at<6e5;
+let method='cash',ebtAmt=null,ebtRest='cash',splits=[],idOk=null,idErr='',idT=0,camS=null,camT=0;
 const curEbt=()=>method==='ebt'?(ebtAmt??calc(0).elig):null;
 const needId=()=>cart.some(l=>{const p=S.products.find(x=>x.id===l.id);return !p||!p.na});
+const MIN_AGE=21;
+// What the cash/card payments must cover (the whole total, or what is left after EBT)
+const payDue=()=>{const c=calc(curEbt());return r2(c.total-c.ebt)};
+const isSplit=()=>method==='split'||(method==='ebt'&&ebtRest==='split');
+const spPaid=()=>r2(splits.reduce((a,p)=>a+p.a,0));
+// Money a sale took by one method (cash or card), not counting EBT. Works for old sales and split sales.
+const payAmt=(s,m)=>s.pays?s.pays.filter(p=>p.m===m).reduce((a,p)=>a+p.a,0):s.method===m?s.total-(s.ebt||0):0;
 function payModal(){
+  camStop();
   const c0=calc(0);if(method==='ebt'&&!c0.elig)method='cash';
-  const c=calc(curEbt()),E=method==='ebt',rest=r2(c.total-c.ebt),cashDue=E?(rest>.004&&ebtRest==='cash'?rest:0):method==='cash'?c.total:0,t=cashDue;
+  const c=calc(curEbt()),E=method==='ebt',rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004,cashDue=SP?0:E?(rest>.004&&ebtRest==='cash'?rest:0):method==='cash'?c.total:0,t=cashDue;
+  const mb=(m,l)=>`<button class="${method===m?'pri':''}" onclick="method='${m}';${m==='ebt'?'ebtAmt=null;':''}payModal()">${l}</button>`;
   modal(`<b>Take payment</b><div class="tot">${money(c.total)}</div>
-  <div class="${c0.elig?'three':'two'}" style="${c0.elig?'display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px':''}"><button class="${method==='cash'?'pri':''}" onclick="method='cash';payModal()">Cash</button><button class="${method==='card'?'pri':''}" onclick="method='card';payModal()">Card</button>${c0.elig?`<button class="${E?'pri':''}" onclick="method='ebt';ebtAmt=null;payModal()">EBT</button>`:''}</div>
+  <div style="display:grid;grid-template-columns:repeat(${c0.elig?4:3},1fr);gap:8px">${mb('cash','Cash')}${mb('card','Card')}${mb('split','Split')}${c0.elig?mb('ebt','EBT'):''}</div>
   ${E?`<div class="row"><span class="mute">EBT eligible items</span><b>${money(c.elig)}</b></div>
     <label class="mute" for="ebtv">Amount charged to the EBT card</label><input id="ebtv" type="number" min="0" max="${c.elig}" step="0.01" value="${c.ebt.toFixed(2)}" onchange="ebtAmt=Math.max(0,+this.value||0);payModal()">
     ${c0.tax-c.tax>.004?`<div class="row mute"><span>Tax not charged on EBT items</span><span>−${money(c0.tax-c.tax)}</span></div>`:''}
-    ${rest>.004?`<div class="row"><span>Rest to pay</span><b>${money(rest)}</b></div><div class="two"><button class="${ebtRest==='cash'?'pri':''}" onclick="ebtRest='cash';payModal()">Rest in cash</button><button class="${ebtRest==='card'?'pri':''}" onclick="ebtRest='card';payModal()">Rest by card</button></div>`:'<div class="mute">The EBT card covers the whole order.</div>'}`:''}
-  ${cashDue?`<input id="tend" type="number" min="0" step="0.01" placeholder="Cash received" oninput="chgDue(${t})">
+    ${rest>.004?`<div class="row"><span>Rest to pay</span><b>${money(rest)}</b></div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><button class="${ebtRest==='cash'?'pri':''}" onclick="ebtRest='cash';payModal()">Rest in cash</button><button class="${ebtRest==='card'?'pri':''}" onclick="ebtRest='card';payModal()">Rest by card</button><button class="${ebtRest==='split'?'pri':''}" onclick="ebtRest='split';payModal()">Split the rest</button></div>`:'<div class="mute">The EBT card covers the whole order.</div>'}`:''}
+  ${SP?splitBox(rest):cashDue?`<input id="tend" type="number" min="0" step="0.01" placeholder="Cash received" oninput="chgDue(${t})">
     <div class="quick"><button onclick="tend(${t})">Exact</button>${[5,10,20,50,100].filter(n=>n>=t).slice(0,3).map(n=>`<button onclick="tend(${n})">$${n}</button>`).join('')}</div>
-    <div class="row"><span class="mute">Change due</span><b id="due">${money(0)}</b></div>`:E?'<div class="empty">Run the EBT card'+(rest>.004?' and then the card':'')+' on your reader, then confirm.</div>':'<div class="empty">Run the card on your reader, then confirm.</div>'}
-  ${needId()?`<label class="row" style="justify-content:flex-start;gap:10px"><input id="age" type="checkbox" style="width:auto" onchange="chk()">I checked photo ID: customer is 21 or older</label>`:''}
+    <div class="row"><span class="mute">Change due</span><b id="due">${money(0)}</b></div>`:E?'<div class="empty">Run the EBT card'+(rest>.004?' and then the card':'')+' on your reader, then confirm.</div>':method==='split'?'':'<div class="empty">Run the card on your reader, then confirm.</div>'}
+  ${needId()?(idValid()||(idOk=null),idBox()):''}
   <button id="fin" class="pri big" onclick="finish()" disabled>Complete sale</button><button onclick="closeM()">Cancel</button>`);
-  chk();if($('#tend'))$('#tend').focus();
+  chk();
+  if(needId()&&!idValid()&&$('#idscan'))$('#idscan').focus();else if($('#tend'))$('#tend').focus();else if($('#spv'))$('#spv').select();
 }
-const cashDueNow=()=>{const c=calc(curEbt()),rest=r2(c.total-c.ebt);return method==='ebt'?(rest>.004&&ebtRest==='cash'?rest:0):method==='cash'?c.total:0};
+function splitBox(due){
+  const paid=spPaid(),left=r2(due-paid),chg=splits.reduce((a,p)=>a+(p.t?p.t-p.a:0),0);
+  return`<div class="panel" style="display:flex;flex-direction:column;gap:8px;padding:12px">
+  <div class="row"><b>Split payment</b><span class="mute">${money(due)} to pay</span></div>
+  ${splits.map((p,i)=>`<div class="row" style="align-items:center"><span>${i+1}. ${p.m==='cash'?'Cash':'Card'} <b>${money(p.a)}</b>${p.t&&p.t-p.a>.004?` <span class="mute">(received ${money(p.t)}, change ${money(p.t-p.a)})</span>`:''}</span><button class="x" aria-label="Remove payment ${i+1}" onclick="spDel(${i})">✕</button></div>`).join('')||'<span class="mute">Add each payment the customer makes. Any mix of cards and cash works.</span>'}
+  ${left>.004?`<div class="row"><span>Left to pay</span><b>${money(left)}</b></div>
+    <label class="mute" for="spv">Amount for the next payment</label><input id="spv" type="number" min="0" step="0.01" inputmode="decimal" value="${left.toFixed(2)}" onkeydown="if(event.key==='Enter'){event.preventDefault();spAdd('card')}">
+    <div class="two"><button onclick="spAdd('card')">Add card payment</button><button onclick="spAdd('cash')">Add cash payment</button></div>
+    <span class="mute" style="font-size:13px">Charge each card on your reader for its amount first, then tap Add card payment. For cash, type what the customer hands you and the change is worked out.</span>`
+  :left<-.004?`<div class="low">The payments add up to ${money(-left)} more than the total. Remove one to continue.</div>`
+  :`<div class="row" style="color:var(--good)"><b>Fully paid</b>${chg>.004?`<b>Change due ${money(chg)}</b>`:''}</div>`}</div>`}
+function spAdd(m){
+  const due=payDue(),left=r2(due-spPaid()),v=r2(+($('#spv')||{}).value||0);
+  if(!(v>0)){toast('Enter an amount');return}
+  if(left<=.004){toast('This sale is already fully paid');return}
+  if(m==='card'&&v>left+.004){toast('A card payment can\'t be more than what is left: '+money(left));return}
+  splits.push(m==='cash'?{m,a:Math.min(v,left),t:v}:{m,a:v});payModal()}
+function spDel(i){const p=splits[i];if(!p)return;if(p.m==='card'&&!confirm('Remove this '+money(p.a)+' card payment? If the card was already charged, refund it on the card reader.'))return;splits.splice(i,1);payModal()}
+/* Age check: the customer's photo ID must be scanned. Reads the PDF417 barcode on the back of US and Canadian driver's licences and ID cards (AAMVA). */
+function idBox(){
+  if(idOk)return`<div class="row" style="color:var(--good);align-items:center"><b>✓ ID scanned: customer is ${idOk.age}</b><a href="#" style="color:var(--acc)" onclick="idOk=null;idErr='';payModal();return false">Scan again</a></div>`;
+  const cam='BarcodeDetector' in window&&navigator.mediaDevices;
+  return`<div class="panel" style="display:flex;flex-direction:column;gap:8px;padding:12px;border-color:var(--warn)">
+  <b>Age-restricted items: scan the customer's photo ID</b>
+  <span class="mute" style="font-size:13px">Customer must be ${MIN_AGE} or older. Scan the barcode on the back of their driver's licence or ID card. The sale can't be completed without it.</span>
+  <textarea id="idscan" rows="2" autocomplete="off" spellcheck="false" placeholder="Tap here, then scan the ID" aria-label="ID barcode scan" style="resize:none" oninput="idQueue(this.value)" onkeydown="idKey(event)"></textarea>
+  ${cam?`<button onclick="idCam()">Scan with camera</button><div id="idcam"></div>`:''}
+  ${idErr?`<div class="low">${esc(idErr)}</div>`:''}</div>`}
+// A USB scanner in keyboard mode (e.g. Zebra DS9308) types the line breaks inside an ID barcode as Ctrl+J / Ctrl+M / Ctrl+^ or as F-keys.
+// Turn those into line breaks here so the browser doesn't act on them (Ctrl+J would open Downloads, F5 would reload).
+function idQueue(v){clearTimeout(idT);idT=setTimeout(()=>idRead(v),600)}
+function idKey(e){const t=e.target,k=e.key;
+  if((e.ctrlKey||e.metaKey)&&/^[acvxyz]$/i.test(k))return; // keep copy and paste
+  if((e.ctrlKey&&k!=='Control')||/^F\d+$/.test(k)){e.preventDefault();t.setRangeText('\n',t.selectionStart,t.selectionEnd,'end');idQueue(t.value)}}
+function idDate(s){if(!s)return null;let y,m,d;
+  if(/^(19|20)/.test(s)){y=+s.slice(0,4);m=+s.slice(4,6);d=+s.slice(6,8)}else{m=+s.slice(0,2);d=+s.slice(2,4);y=+s.slice(4,8)} // Canada: CCYYMMDD, US: MMDDCCYY
+  const t=new Date(y,m-1,d);return t.getFullYear()===y&&t.getMonth()===m-1&&t.getDate()===d?t:null}
+function idRead(raw,bg){
+  raw=String(raw||'');if(!raw.trim())return;
+  const f=k=>{const x=new RegExp(k+'\\s*(\\d{8})').exec(raw);return x?x[1]:null};
+  const dob=idDate(f('DBB')),exp=idDate(f('DBA')),now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  idErr='';
+  if(!dob)idErr="That isn't an ID barcode. Scan the large flat barcode on the back of the driver's licence or ID card.";
+  else{let age=today.getFullYear()-dob.getFullYear();if(today<new Date(today.getFullYear(),dob.getMonth(),dob.getDate()))age--;
+    if(age<0||age>120)idErr='The date of birth on this ID could not be read. Scan it again.';
+    else if(exp&&exp<today)idErr='This ID expired on '+exp.toLocaleDateString()+'. Ask for a valid ID.';
+    else if(age<MIN_AGE)idErr='Customer is '+age+'. They must be '+MIN_AGE+' or older. Remove the age-restricted items to continue.';
+    else idOk={age,at:Date.now()}}
+  if(bg){toast(idOk?'ID scanned: customer is '+idOk.age:idErr);if(!idOk)idErr='';return}
+  payModal()}
+async function idCam(){
+  const box=$('#idcam');if(!box)return;
+  try{const fm=await BarcodeDetector.getSupportedFormats();if(!fm.includes('pdf417')){toast("This device's camera can't read ID barcodes. Use a 2D barcode scanner.");return}
+    camS=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920}}});
+  }catch(e){toast('Camera not available');return}
+  box.innerHTML='<video autoplay playsinline muted style="width:100%;border-radius:10px;background:#000"></video><span class="mute" style="font-size:13px">Hold the back of the ID up to the camera.</span>';
+  const v=box.querySelector('video'),bd=new BarcodeDetector({formats:['pdf417']});v.srcObject=camS;
+  const loop=async()=>{if(!camS)return;try{const r=await bd.detect(v);if(r[0]){const raw=r[0].rawValue;camStop();idRead(raw);return}}catch(e){}camT=setTimeout(loop,250)};loop()}
+function camStop(){clearTimeout(camT);if(camS){camS.getTracks().forEach(t=>t.stop());camS=null}}
+const cashDueNow=()=>{if(isSplit())return 0;const c=calc(curEbt()),rest=r2(c.total-c.ebt);return method==='ebt'?(rest>.004&&ebtRest==='cash'?rest:0):method==='cash'?c.total:0};
 function tend(n){$('#tend').value=n;chgDue(cashDueNow())}
 function chgDue(t){const v=+$('#tend').value||0;$('#due').textContent=money(Math.max(0,v-t));chk()}
 function finish(){
-  const c=calc(curEbt()),{elig,...cs}=c,rest=r2(c.total-c.ebt),due=cashDueNow();
-  const m=method==='ebt'?(rest>.004?ebtRest:'ebt'):method,tendered=due?+$('#tend').value:rest;
+  if(needId()&&!idValid()){idOk=null;toast("Scan the customer's ID first");return}
+  const c=calc(curEbt()),{elig,...cs}=c,rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004;
+  if(SP&&Math.abs(rest-spPaid())>.004){toast('The payments must add up to '+money(rest));return}
+  const due=cashDueNow(),pays=SP?splits.map(p=>({...p})):null;
+  const m=SP?(pays.every(p=>p.m===pays[0].m)?pays[0].m:'split'):method==='ebt'?(rest>.004?ebtRest:'ebt'):method;
+  const tendered=SP?r2(pays.reduce((a,p)=>a+(p.t||p.a),0)):due?+$('#tend').value:rest,change=SP?r2(tendered-rest):Math.max(0,tendered-(due||rest));
   const lines=cart.map(l=>{const p=S.products.find(x=>x.id===l.id)||{};return{...l,...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{})}});
-  if(!cs.ebt)delete cs.ebt;method=method==='ebt'?'cash':method;ebtAmt=null;
-  const sale={no:++S.receiptNo,at:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines,...cs,method:m,tendered,change:Math.max(0,tendered-(due||rest)),cashier,cust,redeemed:!!disc.r,idChecked:!!$('#age'),loc:CUR};
+  if(!cs.ebt)delete cs.ebt;if(method==='ebt'){method='cash';if(ebtRest==='split')ebtRest='cash'}if(method==='split')method='cash';ebtAmt=null;
+  const sale={no:++S.receiptNo,at:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines,...cs,method:m,...(pays?{pays}:{}),tendered,change,cashier,cust,redeemed:!!disc.r,idChecked:needId()?'scan':false,...(needId()?{idAge:idOk.age}:{}),loc:CUR};
+  splits=[];idOk=null;idErr='';
   cart.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p&&!p.nt)p.stock-=l.qty});
   if(cust){const cu=S.cust[cust]=S.cust[cust]||{pts:0,spent:0,visits:0};if(disc.r)cu.pts-=100;cu.pts+=Math.floor(c.total);cu.spent+=c.total;cu.visits++}
   S.sales.push(sale);save();cart=[];disc={type:'%',val:0};cust='';
@@ -709,8 +784,8 @@ function receipt(s,isNew){
   ${s.d?`<div class="row"><span>Discount</span><span>−${money(s.d)}</span></div>`:''}
   <div class="row"><span>Tax</span><span>${money(s.tax)}</span></div>
   <div class="row"><b>Total</b><b>${money(s.total)}</b></div>
-  ${s.ebt?`<div class="row"><span>Paid by EBT</span><span>${money(s.ebt)}</span></div>`:''}${s.method!=='ebt'?`<div class="row"><span>Paid by ${s.method}</span><span>${money(s.tendered)}</span></div>`:''}
-  ${s.change?`<div class="row"><span>Change</span><span>${money(s.change)}</span></div>`:''}${s.lines.some(l=>l.ebt||l.tx)?`<div class="mute" style="font-size:12px;margin-top:6px">F = EBT eligible · N = no sales tax${s.ebt?' · no tax charged on items paid with EBT':''}</div>`:''}</div>
+  ${s.ebt?`<div class="row"><span>Paid by EBT</span><span>${money(s.ebt)}</span></div>`:''}${s.pays?s.pays.map(p=>`<div class="row"><span>Paid by ${p.m}</span><span>${money(p.t||p.a)}</span></div>`).join(''):s.method!=='ebt'?`<div class="row"><span>Paid by ${s.method}</span><span>${money(s.tendered)}</span></div>`:''}
+  ${s.change?`<div class="row"><span>Change</span><span>${money(s.change)}</span></div>`:''}${s.idChecked==='scan'?`<div class="mute" style="font-size:12px;margin-top:6px">Age verified by ID scan</div>`:''}${s.lines.some(l=>l.ebt||l.tx)?`<div class="mute" style="font-size:12px;margin-top:6px">F = EBT eligible · N = no sales tax${s.ebt?' · no tax charged on items paid with EBT':''}</div>`:''}</div>
   ${isAdmin()&&!isNew&&!s.refunded?`<button onclick="refund(${s.no})" style="color:var(--warn)">Refund this sale</button>`:''}${s.refunded?'<div class="low">Refunded</div>':''}<div class="two"><button onclick="window.print()">Print</button><button class="pri" onclick="closeM()">${isNew?'New order':'Close'}</button></div>`);
 }
 
@@ -742,7 +817,7 @@ function pfDel(i){const f=PF()[i];if(!f||!confirm('Delete saved filter "'+f.n+'"
 function pfSave(){modal('<b>Save this filter</b><span class="mute">Saved filters show above the item list. Tap one to show those items again, then bulk edit them.</span><input id="pfn" placeholder="Name, e.g. Clearance disposables"><button class="pri big" onclick="pfSave2()">Save filter</button><button onclick="closeM()">Cancel</button>');$('#pfn').focus()}
 function pfSave2(){const n=$('#pfn').value.trim();if(!n){toast('Enter a name');return}const f={};Object.keys(FB).forEach(k=>{if(F[k])f[k]=F[k]});const ex=PF().find(x=>x.n.toLowerCase()===n.toLowerCase());if(ex)ex.f=f;else PF().push({n,f});save();closeM();render();toast('Filter saved')}
 function invV(){
-const L=fList(),cats=[...new Set(S.products.map(p=>p.cat))].sort(),sups=[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])].sort(),tg=allTags(),n=selP().length,allSel=L.length>0&&L.every(p=>psel.has(p.id)),act=fActive();
+const L=fList(),cats=usedCats(),sups=[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])].sort(),tg=allTags(),n=selP().length,allSel=L.length>0&&L.every(p=>psel.has(p.id)),act=fActive();
 const opt=(a,v,lab)=>'<option value="">'+lab+'</option>'+a.map((x,i)=>'<option value="'+i+'" '+(v===x?'selected':'')+'>'+esc(x)+'</option>').join('');
 const rq=isAdmin()?Object.entries(RQ()).sort((a,b)=>a[1].at-b[1].at):[],cq=isAdmin()?Object.entries(CQ()).sort((a,b)=>a[1].at-b[1].at):[];
 return`<div class="top"><h2>Inventory</h2></div>
@@ -1029,7 +1104,7 @@ function cnDiscard(){if(CN.q){CN=null;closeM();return}if(CN.rows.length&&!confir
 const cnSum=rows=>{const o={items:0,short:0,over:0,sv:0,ov:0,ok:0};rows.forEach(r=>{if(r.n==null)return;o.items++;const p=S.products.find(x=>x.id===r.id)||{},d=r.n-r.s,c=r.cost??p.cost??0;
   if(d<0){o.short-=d;o.sv-=d*c}else if(d>0){o.over+=d;o.ov+=d*c}else o.ok++});return o};
 function cntDraw(){const A=isAdmin(),SC=seeCost(),nm=id=>(S.products.find(p=>p.id===id)||{name:'?'}).name,ae=document.activeElement,fid=ae&&ae.id,fs=ae&&ae.selectionStart;
-  const t=cnSum(CN.rows),cats=[...new Set(S.products.filter(p=>!p.nt).map(p=>p.cat))].sort(),q=CN.q&&CQ()[CN.q],left=CN.rows.filter(r=>r.n==null).length;
+  const t=cnSum(CN.rows),cats=usedCats().filter(c=>S.products.some(p=>!p.nt&&p.cat===c)),q=CN.q&&CQ()[CN.q],left=CN.rows.filter(r=>r.n==null).length;
   $('#layer').innerHTML=`<div class="ipage" role="dialog" aria-label="Count stock"><div class="in">
   <div class="hd"><button onclick="CN&&!CN.q?(cnKeep(),CN=null,closeM()):cnDiscard()" aria-label="Back">← Back</button><h2>${q?'Approve stock count':'Count stock'}</h2></div>
   ${q?`<div class="panel" style="margin-bottom:12px">Counted by <b>${esc(q.by)}</b> on ${new Date(q.at).toLocaleString()} at ${esc(locName(q.loc))}. Check the differences, change any number, then apply.</div>`:''}
@@ -1124,8 +1199,46 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
     <span>Changes apply right away. An employee who is signed in sees them within a few seconds.</span></div></div>
   ${srvOn()?secPanel():''}
   <div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:8px"><h3 style="margin:0">Store settings</h3>
-   <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="locModal()">Locations and tax by store</button><button onclick="taxModal()">Default tax rate</button><button onclick="supModal()">Suppliers</button><button onclick="onlineModal()">Online selling</button>${srvOn()?'<button onclick="srvExport()">Download a backup</button>':''}</div></div>`}
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="locModal()">Locations and tax by store</button><button onclick="taxModal()">Default tax rate</button><button onclick="supModal()">Suppliers</button><button onclick="catModal()">Categories</button><button onclick="onlineModal()">Online selling</button>${srvOn()?'<button onclick="srvExport()">Download a backup</button>':''}</div></div>`}
 /* ---- end settings ---- */
+/* ---- categories ----
+   S.cats keeps the order of categories (the Register tabs) and categories that have no items yet.
+   Categories used by items but not in S.cats go at the end, A to Z. */
+const catList=()=>{const o=[];(S.cats||[]).forEach(c=>{c=String(c||'').trim();if(c&&!o.includes(c))o.push(c)});
+  [...new Set(S.products.map(p=>p.cat).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).forEach(c=>{if(!o.includes(c))o.push(c)});return o};
+const usedCats=()=>catList().filter(c=>S.products.some(p=>p.cat===c));
+const catN=c=>S.products.filter(p=>p.cat===c).length;
+function catModal(){S.cats=catList();
+  modal(`<b>Categories</b><span class="mute">This order is the order of the tabs on the Register. Rename a category here and every item in it moves with it. A category with no items stays here, ready to use, but only shows on the Register once it has items.</span>
+  <div style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto">${S.cats.map((c,i)=>`<div style="display:flex;gap:6px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:hsl(${hue(c)} 60% 48%);flex:none"></span><input value="${esc(c)}" aria-label="Name of category ${esc(c)}" style="flex:1;min-width:0" onchange="catRen(${i},this.value)" onkeydown="if(event.key==='Enter')this.blur()"><span class="mute" style="font-size:13px;white-space:nowrap;min-width:60px;text-align:right">${catN(c)} item${catN(c)===1?'':'s'}</span><button aria-label="Move ${esc(c)} up" ${i?'':'disabled'} onclick="catMove(${i},-1)">↑</button><button aria-label="Move ${esc(c)} down" ${i<S.cats.length-1?'':'disabled'} onclick="catMove(${i},1)">↓</button><button class="x" aria-label="Delete ${esc(c)}" onclick="catDel(${i})">✕</button></div>`).join('')||'<div class="empty">No categories yet. Add your first one below.</div>'}</div>
+  <div style="display:flex;gap:6px"><input id="catn" placeholder="New category name" aria-label="New category name" style="flex:1" onkeydown="if(event.key==='Enter')catAdd()"><button class="pri" onclick="catAdd()">Add</button></div>
+  <button onclick="closeM()">Done</button>`)}
+const catSame=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
+function catMoveItems(from,to){S.products.forEach(p=>{if(p.cat===from)p.cat=to});if(cat===from)cat=to;if(F.cat===from)F.cat=to}
+function catAdd(){const n=($('#catn').value||'').trim();if(!n){toast('Type a name for the category');return}
+  const ex=S.cats.find(c=>catSame(c,n));if(ex){toast('"'+ex+'" already exists');return}
+  S.cats.push(n);save();render();catModal();toast('Category "'+n+'" added');$('#catn').focus()}
+function catMove(i,d){const j=i+d;if(j<0||j>=S.cats.length)return;[S.cats[i],S.cats[j]]=[S.cats[j],S.cats[i]];save();render();catModal()}
+function catRen(i,v){const old=S.cats[i];v=String(v||'').trim();if(!old||v===old)return;
+  if(!v){toast("A category needs a name");catModal();return}
+  const ex=S.cats.find((c,j)=>j!==i&&catSame(c,v));
+  if(ex){if(!confirm('"'+ex+'" already exists. Move the '+catN(old)+' item(s) in "'+old+'" into "'+ex+'" and remove "'+old+'"?')){catModal();return}
+    catMoveItems(old,ex);S.cats.splice(i,1)}
+  else{catMoveItems(old,v);S.cats[i]=v}
+  save();render();catModal();toast('Category renamed')}
+function catDel(i){const c=S.cats[i];if(!c)return;const k=catN(c);
+  if(!k){if(!confirm('Delete the category "'+c+'"?'))return;S.cats.splice(i,1);save();render();catModal();return}
+  const others=S.cats.filter(x=>x!==c);
+  modal(`<b>Delete "${esc(c)}"</b><span class="mute">${k} item${k>1?'s are':' is'} in this category. Choose where to move ${k>1?'them':'it'} first.</span>
+  ${others.length?`<label class="f" for="catto">Move to</label><select id="catto" onchange="$('#catnew').value=''"><option value="">Choose a category</option>${others.map(x=>`<option>${esc(x)}</option>`).join('')}</select>`:''}
+  <label class="f" for="catnew">${others.length?'Or a new category':'New category'}</label><input id="catnew" placeholder="New category name" oninput="if(this.value&&$('#catto'))$('#catto').value=''">
+  <button class="pri big" onclick="catDel2(${i})">Move items and delete</button><button onclick="catModal()">Cancel</button>`)}
+function catDel2(i){const c=S.cats[i];if(!c)return;let to=(($('#catnew')||{}).value||'').trim()||(($('#catto')||{}).value||'');
+  if(!to){toast('Choose where to move the items');return}
+  const ex=S.cats.find(x=>x!==c&&catSame(x,to));if(ex)to=ex;else if(catSame(to,c)){toast('Choose a different category');return}
+  const k=catN(c);catMoveItems(c,to);S.cats.splice(i,1);if(!S.cats.includes(to))S.cats.splice(i,0,to);
+  save();render();catModal();toast('Moved '+k+' item'+(k>1?'s':'')+' to "'+to+'"')}
+/* ---- end categories ---- */
 function empPerms(){return`<div><label class="f">Employees</label>${users().filter(u=>u.role!=='admin').map(u=>{const n=u.n,j=esc(JSON.stringify(n)),ck=(k,t)=>`<label class="chk"><input type="checkbox" style="width:auto" ${rsHas(k,n)?'checked':''} onchange="rsSet('${k}',${j},this.checked)"> ${t}</label>`;
   return`<div class="row" style="align-items:center;gap:12px;flex-wrap:wrap"><b>${esc(n)}</b><span style="display:flex;gap:16px;flex-wrap:wrap">${ck('rc','Can receive stock')}${ck('ct','Can count stock')}${ck('cs','Can see costs')}</span></div>`}).join('')||'<span class="mute">No employees yet. Add them under Staff.</span>'}
   <span class="mute" style="font-size:13px">Receiving and counting add buttons to their menu. They enter quantities only, and nothing changes in stock until an admin approves it under Inventory. Costs are hidden from everyone without "Can see costs", on screen and in the data sent to their device.</span></div>`}
@@ -1138,7 +1251,7 @@ modal(`<div class="bm" style="display:flex;flex-direction:column;gap:10px"><b>Bu
 ${dl('btl',allTags())}${dl('btu',used)}
 <label>Price (all locations)</label><div class="two"><select id="bpm" aria-label="Price change"><option value="">Keep price</option><option value="set">Set to $</option><option value="pct">Change by %</option><option value="amt">Change by $</option></select><input id="bpv" type="number" step="0.01" placeholder="e.g. 10 or -10" aria-label="Price value"></div>
 <label>Category and supplier</label><div class="two"><input id="bcat" list="bcl" placeholder="New category" aria-label="New category"><input id="bsup" list="bsl" placeholder="New supplier" aria-label="New supplier"></div>
-${dl('bcl',[...new Set(S.products.map(p=>p.cat))])}${dl('bsl',[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])])}
+${dl('bcl',catList())}${dl('bsl',[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])])}
 <label>Stock at ${esc(locName())}</label><div class="two"><select id="bsm" aria-label="Stock change"><option value="">Keep stock</option><option value="set">Set to</option><option value="add">Add or remove</option></select><input id="bsv" type="number" step="1" placeholder="e.g. 10 or -5" aria-label="Stock value"></div>
 <label for="bdc">Discount</label><select id="bdc"><option value="">Keep as it is</option><option value="y">Can be discounted</option><option value="n">Always full price</option></select>
 <label for="btx">Sales tax</label><select id="btx"><option value="">Keep as it is</option><option value="n">Tax exempt (no sales tax)</option><option value="y">Taxed</option></select>
@@ -1169,7 +1282,7 @@ function prodModal(id){
   window.PIMG=undefined;
   const p=id?S.products.find(x=>x.id===id):{name:'',cat:'',cost:'',sup:'',L:{}};
   const row=(l,i)=>{const o=(p.L||{})[l.id]||{},pr=id?(o.price??p.base):'';return`<tr><td>${esc(l.name)}</td><td><input class='lp' type='number' step='0.01' min='0' style='width:110px' placeholder='Price' aria-label='Price at ${esc(l.name)}' value='${pr}'></td><td><input class='ls' type='number' min='0' style='width:100px' placeholder='0' aria-label='Stock at ${esc(l.name)}' value='${id?(o.stock||0):''}'></td></tr>`};
-  const cats=[...new Set(S.products.map(x=>x.cat))].sort(),ch=p.ch||[];
+  const cats=catList(),ch=p.ch||[];
   $('#layer').innerHTML=`<div class="ipage" role="dialog" aria-label="${id?'Edit item':'New item'}"><div class="in">
   <div class="hd"><button onclick="closeM()" aria-label="Back to items">← Items</button><h2>${id?esc(p.name):'New item'}</h2>${id?`<button onclick="labelModal([${id}])">Print label</button>`:''}</div>
   <div class="igrid">
@@ -1316,7 +1429,7 @@ function repV(){
   const rev=ss.reduce((a,s)=>a+s.total,0),tax=ss.reduce((a,s)=>a+s.tax,0);
   const by={};ss.forEach(s=>s.lines.forEach(l=>{by[l.name]=by[l.name]||{q:0,r:0};by[l.name].q+=l.qty;by[l.name].r+=l.qty*l.price}));
   const top=Object.entries(by).sort((a,b)=>b[1].r-a[1].r).slice(0,5);
-  const cash=ss.filter(s=>s.method==='cash').reduce((a,s)=>a+s.total-(s.ebt||0),0);
+  const cash=ss.reduce((a,s)=>a+payAmt(s,'cash'),0);
   const max=top[0]?top[0][1].r:1;
   return`<div class="top"><h2>Reports</h2></div><div class="row" style="margin-bottom:10px"><select style="width:auto" onchange="repDays=+this.value;render()">
     ${[[1,'Today'],[7,'Last 7 days'],[30,'Last 30 days'],[0,'All time']].map(o=>`<option value="${o[0]}" ${repDays===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>
@@ -1330,15 +1443,15 @@ function repV(){
    <td>${s.method}</td><td class="num">${money(s.total)}</td><td class="num"><button onclick='receipt(S.sales.find(x=>x.no==${s.no}))'>View</button></td></tr>`).join('')}</tbody></table></div>`;
 }
 function csv(){
-  const rows=[['receipt','date','method','subtotal','discount','taxable','tax','total','ebt','items']];
-  LS().forEach(s=>rows.push([s.no,new Date(s.at).toISOString(),s.method,s.sub.toFixed(2),s.d.toFixed(2),(s.tb??(s.sub-s.d)).toFixed(2),s.tax.toFixed(2),s.total.toFixed(2),(s.ebt||0).toFixed(2),'"'+s.lines.map(l=>l.qty+'x '+l.name).join('; ')+'"']));
+  const rows=[['receipt','date','method','subtotal','discount','taxable','tax','total','ebt','cash','card','items']];
+  LS().forEach(s=>rows.push([s.no,new Date(s.at).toISOString(),s.method,s.sub.toFixed(2),s.d.toFixed(2),(s.tb??(s.sub-s.d)).toFixed(2),s.tax.toFixed(2),s.total.toFixed(2),(s.ebt||0).toFixed(2),payAmt(s,'cash').toFixed(2),payAmt(s,'card').toFixed(2),'"'+s.lines.map(l=>l.qty+'x '+l.name).join('; ')+'"']));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='sales.csv';a.click();
 }
 const pts=c=>(S.cust[c]||{pts:0}).pts;
 const li=(a,b,c)=>`<div class='row'><span>${a}</span><span class='${c||'mute'}'>${b}</span></div>`;
 let ans='';
 function velocity(days){const since=Date.now()-days*864e5,v={};LS().filter(s=>!s.refunded&&s.at>=since).forEach(s=>s.lines.forEach(l=>v[l.id]=(v[l.id]||0)+l.qty));return v}
-function refund(no){const s=S.sales.find(x=>x.no==no);if(!s||s.refunded||!confirm('Refund '+money(s.total)+'?'))return;s.refunded=true;s.refBy=cashier;s.refAt=Date.now();s.lines.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p&&!p.nt)p.stock+=l.qty});save();closeM();render()}
+function refund(no){const s=S.sales.find(x=>x.no==no);if(!s||s.refunded||!confirm('Refund '+money(s.total)+(s.pays?' ('+s.pays.map(p=>money(p.a)+' '+p.m).join(' + ')+(s.ebt?' + '+money(s.ebt)+' EBT':'')+')':'')+'?'))return;s.refunded=true;s.refBy=cashier;s.refAt=Date.now();s.lines.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p&&!p.nt)p.stock+=l.qty});save();closeM();render()}
 function addExp(){const n=$('#en').value.trim(),a=parseFloat($('#ea').value);if(!n||isNaN(a)){toast('Enter a name and amount');return}S.exp.push({n,a,at:Date.now()});save();render()}
 function askIt(){ans=window.ASK($('#ask').value);render()}
 function demo(){
@@ -1444,7 +1557,7 @@ function insightsV(){
   const cat={};cur.forEach(s=>{const f=s.sub?(s.sub-(s.d||0))/s.sub:1;s.lines.forEach(l=>{const c=(P_(l.id)||{}).cat||'Other';cat[c]=(cat[c]||0)+l.qty*l.price*f})});
   const cats=Object.entries(cat).sort((a,b)=>b[1]-a[1]),catT=cats.reduce((a,c)=>a+c[1],0);
   const hm=[...Array(7)].map(()=>[...Array(24)].map(()=>({v:0,n:0})));cur.forEach(s=>{const d=new Date(s.at),c=hm[(d.getDay()+6)%7][d.getHours()];c.v+=net(s);c.n++});
-  const pay={cash:sum(cur.filter(s=>s.method==='cash'),s=>s.total-(s.ebt||0)),card:sum(cur.filter(s=>s.method==='card'),s=>s.total-(s.ebt||0)),ebt:sum(cur,s=>s.ebt||0)};
+  const pay={cash:sum(cur,s=>payAmt(s,'cash')),card:sum(cur,s=>payAmt(s,'card')),ebt:sum(cur,s=>s.ebt||0)};
   // product matrix
   const pm={};cur.forEach(s=>{const f=s.sub?(s.sub-(s.d||0))/s.sub:1;s.lines.forEach(l=>{const o=pm[l.id]=pm[l.id]||{q:0,r:0};o.q+=l.qty;o.r+=l.qty*l.price*f})});
   const pts=Object.entries(pm).map(([id,o])=>{const p=P_(id);return p&&p.cost!=null&&o.r>0?{x:o.q,y:(o.r-o.q*p.cost)/o.r,label:p.name}:null}).filter(Boolean);
@@ -1519,7 +1632,7 @@ const IK={search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path 
   scan:'<svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 9v6M10 9v6M14 9v6M17 9v6"/></svg>'};
 function sxToggle(k){sxOpen=sxOpen===k?'':k;render();setTimeout(()=>{const e=$(k==='cust'?'#scust':k==='disc'?'#sdisc':'');if(e)e.focus()},30)}
 function sellV2(){
-  const all=S.products,cats=[...new Set(all.map(p=>p.cat))],cnt=c=>all.filter(p=>p.cat===c).length,qq=q.trim().toLowerCase();
+  const all=S.products,cats=usedCats(),cnt=c=>all.filter(p=>p.cat===c).length,qq=q.trim().toLowerCase();
   const list=all.filter(p=>(cat==='All'||p.cat===cat)&&(p.name.toLowerCase().includes(qq)||(qq&&((p.bc||[]).includes(q.trim())||(p.pk||[]).some(k=>k.c===q.trim())))));
   const c=calc(),inC=id=>(cart.find(l=>l.id===id)||{}).qty||0,items=cart.reduce((a,l)=>a+l.qty,0),P=id=>S.products.find(x=>x.id===id)||{};
   const ini=n=>n.split(/\s+/).filter(w=>/^[A-Za-z0-9]/.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'•';
@@ -1547,7 +1660,7 @@ function sellV2(){
       <button class="${sxOpen==='disc'||disc.val?'on':''}" onclick="sxToggle('disc')">${IK.tag}Discount</button>
       <button class="${padOn?'on':''}" onclick="padOn=!padOn;render()">${IK.pad}Keypad</button>
       <button onclick="hold()" ${cart.length?'':'disabled'}>${IK.hold}Hold</button>
-      <button onclick="if(cart.length&&!confirm('Clear this sale?'))return;cart=[];sel=null;disc={type:'%',val:0};cust='';render()" ${cart.length?'':'disabled'}>${IK.clear}Clear</button></div>
+      <button onclick="if(cart.length&&!confirm('Clear this sale?'))return;cart=[];sel=null;disc={type:'%',val:0};cust='';idOk=null;render()" ${cart.length?'':'disabled'}>${IK.clear}Clear</button></div>
     ${sxOpen==='cust'?`<div class="sx"><input id="scust" placeholder="Customer phone for rewards" aria-label="Customer phone" inputmode="tel" value="${esc(cust)}" onchange="cust=this.value.trim();disc.r=0;if(cust&&!(pts(cust)>=100))sxOpen='';render()" onkeydown="if(event.key==='Enter')this.blur()">${cust?`<div class="row" style="font-size:14px"><span>${pts(cust)} reward points</span>${pts(cust)>=100&&!disc.r?`<a href="#" style="color:var(--acc);font-weight:600" onclick="disc={type:'$',val:5,r:1};sxOpen='';render();return false">Redeem 100 pts for $5 off</a>`:''}</div>`:''}</div>`:''}
     ${sxOpen==='disc'?`<div class="sx"><div class="two"><select aria-label="Discount type" onchange="disc.type=this.value;render()"><option ${disc.type==='%'?'selected':''}>%</option><option ${disc.type==='$'?'selected':''}>$</option></select><input id="sdisc" type="number" min="0" step="any" placeholder="Discount" aria-label="Discount amount" value="${disc.val||''}" onchange="disc.val=+this.value||0;sxOpen='';render()" onkeydown="if(event.key==='Enter')this.blur()"></div>${disc.val?`<a href="#" style="color:var(--acc);font-size:14px" onclick="disc={type:'%',val:0};render();return false">Remove discount</a>`:''}</div>`:''}
     <div class="slines">${cart.length?cart.map(line).join(''):`<div class="sempty">${IK.cart}<b style="color:var(--ink)">No items yet</b><span>Scan a barcode or tap an item to start a sale.</span></div>`}</div>
@@ -1558,7 +1671,7 @@ function sellV2(){
       <div class="grand"><span>Total</span><span>${money(c.total)}</span></div>
       ${charge}</div>
   </aside></div>`}
-function chk(){const t=cashDueNow();$('#fin').disabled=!((!$('#age')||$('#age').checked)&&(!t||(+($('#tend')||{}).value||0)+0.001>=t))}
+function chk(){const b=$('#fin');if(!b)return;const t=cashDueNow(),d=payDue(),sp=isSplit()&&d>.004;b.disabled=!((!needId()||idValid())&&(sp?Math.abs(d-spPaid())<=.004:(!t||(+($('#tend')||{}).value||0)+0.001>=t)))}
 const poTotal=o=>o.lines.reduce((a,l)=>a+l.qty*l.cost,0);
 const poNo=()=>Math.max(0,...S.pos.map(p=>p.no))+1;
 const poGet=no=>S.pos.find(p=>p.no===no);
@@ -1605,7 +1718,7 @@ function dayStats(k){
   const sum=(a,f)=>a.reduce((x,s)=>x+f(s),0),cost=id=>(S.products.find(p=>p.id===id)||{cost:0}).cost,m=(a,mt)=>a.filter(s=>s.method===mt);
   const cg=a=>sum(a,s=>s.lines.reduce((b,l)=>b+l.qty*cost(l.id),0));
   return{orders:g.length,sub:sum(g,s=>s.sub),disc:sum(g,s=>s.d),tax:sum(g,s=>s.tax),total:sum(g,s=>s.total),refN:r.length,refT:sum(r,s=>s.total),refNet:sum(r,s=>s.sub-s.d),refTax:sum(r,s=>s.tax),
-   cash:sum(m(g,'cash'),s=>s.total-(s.ebt||0)),card:sum(m(g,'card'),s=>s.total-(s.ebt||0)),cashRef:sum(m(r,'cash'),s=>s.total-(s.ebt||0)),cardRef:sum(m(r,'card'),s=>s.total-(s.ebt||0)),
+   cash:sum(g,s=>payAmt(s,'cash')),card:sum(g,s=>payAmt(s,'card')),cashRef:sum(r,s=>payAmt(s,'cash')),cardRef:sum(r,s=>payAmt(s,'card')),
    ebt:sum(g,s=>s.ebt||0),ebtRef:sum(r,s=>s.ebt||0),tb:sum(g,s=>s.tb??(s.sub-s.d)),refTb:sum(r,s=>s.tb??(s.sub-s.d)),cogs:cg(g)-cg(r),exp:sum(S.exp.filter(e=>dkey(e.at)===k),e=>e.a)}}
 function dset(f,v){DY()[dayK]=DY()[dayK]||{};DY()[dayK][f]=v===''?null:parseFloat(v);save();render()}
 function dclose(){const d=DY()[dayK]=DY()[dayK]||{};if(!d.closed&&!Object.values(d.tills||{}).some(c=>c.counted!=null)){toast('Enter the counted cash first');return}d.closed=!d.closed;d.closedAt=Date.now();save();render();if(d.closed)eod(dayK)}
@@ -1625,9 +1738,9 @@ const dayList=(a,b)=>{const o=[],e=new Date(b+'T12:00'),d=new Date(a+'T12:00');f
 const dtxt=x=>x==null?'Not counted':Math.abs(x)<.005?'Balanced':(x<0?'Short ':'Over ')+money(Math.abs(x));
 const dcls=x=>x==null?'mute':Math.abs(x)<.005?'':'low';
 function tillRows(k){
-  const g=LS().filter(s=>dkey(s.at)===k&&s.method==='cash'),r=LS().filter(s=>s.refunded&&s.method==='cash'&&dkey(s.refAt||s.at)===k),tl=(DY()[k]||{}).tills||{};
+  const g=LS().filter(s=>dkey(s.at)===k&&payAmt(s,'cash')>0),r=LS().filter(s=>s.refunded&&payAmt(s,'cash')>0&&dkey(s.refAt||s.at)===k),tl=(DY()[k]||{}).tills||{};
   const names=[...new Set([...S.staff,...g.map(s=>s.cashier).filter(Boolean),...r.map(s=>s.refBy).filter(Boolean),...Object.keys(tl)])];
-  return names.map(n=>{const sales=g.filter(s=>s.cashier===n).reduce((a,s)=>a+s.total-(s.ebt||0),0),ref=r.filter(s=>s.refBy===n).reduce((a,s)=>a+s.total-(s.ebt||0),0),c=tl[n]||{},fl=c.float||0,exp=fl+sales-ref;return{n,sales,ref,fl,exp,counted:c.counted,diff:c.counted==null?null:c.counted-exp}})}
+  return names.map(n=>{const sales=g.filter(s=>s.cashier===n).reduce((a,s)=>a+payAmt(s,'cash'),0),ref=r.filter(s=>s.refBy===n).reduce((a,s)=>a+payAmt(s,'cash'),0),c=tl[n]||{},fl=c.float||0,exp=fl+sales-ref;return{n,sales,ref,fl,exp,counted:c.counted,diff:c.counted==null?null:c.counted-exp}})}
 function tset(i,f,v){const k=rFrom,n=tillRows(k)[i].n,d=DY()[k]=DY()[k]||{};d.tills=d.tills||{};d.tills[n]=d.tills[n]||{};d.tills[n][f]=v===''?null:parseFloat(v);save();
   const r=tillRows(k)[i],x=$('#ex'+i),e=$('#df'+i);if(x)x.textContent=money(r.exp);if(e){e.textContent=dtxt(r.diff);e.className='num '+dcls(r.diff)}}
 function balPanel(){
@@ -1937,16 +2050,23 @@ document.addEventListener('keydown',e=>{if(me||!lk.u||/INPUT|TEXTAREA|SELECT/.te
   if(/^\d$/.test(e.key))lkKey(e.key);else if(e.key==='Backspace')lkKey('<');else if(e.key==='Enter')lkGo()});
 ['pointerdown','keydown'].forEach(t=>document.addEventListener(t,poke,true));
 // Barcode scanners type fast and finish with Enter. Catch scans when no text box is focused.
-let scB='',scT=0;
+let scB='',scT=0,idB=null,idBT=0;
+// ID barcodes (AAMVA) always start with '@'. If one arrives while the payment window is open but the ID box isn't focused, send it there.
+document.addEventListener('keydown',e=>{const x=$('#idscan');if(!x||e.target===x||e.key!=='@')return;e.preventDefault();x.focus();x.value+='@';idQueue(x.value)},true);
 document.addEventListener('keydown',e=>{
-  if(!me||$('#layer').innerHTML||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(!me||$('#layer').innerHTML)return;
   if(/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;
-  const t=Date.now();if(t-scT>80)scB='';scT=t;
+  const t=Date.now();
+  // An ID scanned straight onto the register (no window open): collect it all, including the scanner's Ctrl / F-key line breaks
+  if(idB!==null){if(!/^(Shift|Control|Alt|Meta|CapsLock)$/.test(e.key)){e.preventDefault();idB+=e.key.length===1&&!e.ctrlKey?e.key:'\n'}clearTimeout(idBT);idBT=setTimeout(()=>{const r=idB;idB=null;idRead(r,true)},600);scT=t;return}
+  if(e.key==='@'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&(t-scT>80||!scB)){e.preventDefault();idB='@';scB='';scT=t;idBT=setTimeout(()=>{const r=idB;idB=null;idRead(r,true)},600);return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(t-scT>80)scB='';scT=t;
   if(e.key==='Enter'){if(scB.length>=3){e.preventDefault();scan(scB)}scB='';return}
   if(e.key.length===1)scB+=e.key});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 syncStaff();checkMe();poke();
 render();
