@@ -1746,6 +1746,61 @@ function mktSave(){const n=v=>parseFloat($(v).value);
   S.mktc={name:$('#msn').value.trim()||'Bill Bex',addr:$('#msa').value.trim(),help:$('#msh').value.trim(),tz:$('#mst').value,cap:Math.min(10,Math.max(1,parseInt($('#msc').value)||4)),minM:Math.min(90,Math.max(0,n('#mm')||0)),maxP:Math.min(50,Math.max(1,n('#mx')||20)),days:Math.min(90,Math.max(1,parseInt($('#md').value)||14)),xa:$('#mxa').checked?0:1};
   S.loy={rate:Math.max(0,n('#lr')||0),need:Math.max(10,parseInt($('#ln').value)||100),val:Math.max(1,n('#lv')||5)};save();closeM();render();toast('Saved')}
 /* ---- end loyalty and marketing ---- */
+/* ---- Deal ideas: one suggestion per category from the sales data, priced to keep the profit floor ---- */
+let DEALS=[];
+const pctS=x=>Math.round(x*100)+'%';
+const nicePct=d=>[.3,.25,.2,.15,.1,.05].find(x=>x<=d+1e-9)||0;
+function dealIdeas(){
+  const D=864e5,now=Date.now(),M=MK(),minM=M.minM/100,maxP=M.maxP/100,Pd=id=>S.products.find(p=>p.id===id),cats={};
+  const C=k=>cats[k]=cats[k]||{cat:k,u:0,r:0,cost:0,pu:0,pr:0,orders:0,with:{},items:0,stock:0,stockVal:0,restr:0,lp:0,lc:0};
+  const tally=(arr,cur)=>arr.forEach(s=>{const f=s.sub>0?(s.sub-(s.d||0))/s.sub:1,seen=new Set();
+    s.lines.forEach(l=>{if(l.gc)return;const p=Pd(l.id);if(!p)return;const c=C(p.cat);if(cur){c.u+=l.qty;c.r+=l.price*l.qty*f;c.cost+=(p.cost||0)*l.qty;seen.add(p.cat)}else{c.pu+=l.qty;c.pr+=l.price*l.qty*f}});
+    if(cur)seen.forEach(a=>{C(a).orders++;seen.forEach(b=>{if(a!==b)C(a).with[b]=(C(a).with[b]||0)+1})})});
+  tally(LS().filter(s=>!s.refunded&&s.at>=now-30*D),1);tally(LS().filter(s=>!s.refunded&&s.at>=now-60*D&&s.at<now-30*D),0);
+  S.products.forEach(p=>{const c=C(p.cat);c.items++;c.lp+=p.price;c.lc+=p.cost||0;if(!p.na)c.restr++;if(!p.nt){c.stock+=Math.max(0,p.stock);c.stockVal+=Math.max(0,p.stock)*(p.cost||0)}});
+  const totR=Object.values(cats).reduce((a,c)=>a+c.r,0),today=dkey(now),out=[];
+  Object.values(cats).forEach(c=>{if(!c.items)return;
+    const a=c.u?c.r/c.u:c.lp/c.items,cu=c.u?c.cost/c.u:c.lc/c.items,m=a?(a-cu)/a:0,perDay=c.u/30,cover=perDay?c.stock/perDay:Infinity;
+    const trend=c.pr>0?(c.r-c.pr)/c.pr:null,share=totR?c.r/totR:0,restricted=c.restr/c.items>.5;
+    const dMax=Math.max(0,Math.min(maxP,a?1-cu/(a*(1-minM)):0)); // the most % off that still keeps the profit floor
+    const lift=d=>{const nu=a*(1-d)-cu;return nu>0?(a-cu)/nu-1:Infinity}; // extra units needed to earn the same profit as now
+    let deal=null,kind='',why='',d=0,keep=0;
+    if(c.u>0&&m<minM+.02){kind='hold';why=`Margin is only ${pctS(m)}, close to your ${M.minM}% floor. Discounting would lose money. Raise prices or find a cheaper supplier.`}
+    else if(c.stock>0&&(c.u===0||cover>75)){d=nicePct(dMax);kind='clear';why=c.u?`${Math.round(cover)} days of stock at today's pace (${c.stock} on hand, ${money(c.stockVal)} at cost).`:`No sales in 30 days, with ${c.stock} on hand (${money(c.stockVal)} at cost).`;
+      if(d>=.05)deal={t:'pct',pct:Math.round(d*100),days:14,nm:`${c.cat}: ${Math.round(d*100)}% off`}}
+    else if(trend!=null&&trend<-.2&&c.pr>=50){kind='revive';why=`Sales down ${pctS(-trend)} compared with the 30 days before (${money(c.pr)} → ${money(c.r)}).`;
+      const x=dMax>0?Math.ceil(1/dMax-1e-6)-1:99;
+      if(!restricted&&x>=1&&x<=4){d=1/(x+1);deal={t:'bxgy',x,y:1,days:14,nm:`${c.cat}: buy ${x} get 1 free`}}
+      else{d=nicePct(Math.min(dMax,.15));if(d>=.05)deal={t:'pct',pct:Math.round(d*100),days:14,nm:`${c.cat}: ${Math.round(d*100)}% off`}}}
+    else if(share>=.12&&m>=minM+.08&&c.u>=15){kind='grow';const n=2,floor=n*cu/(1-minM),list=n*a;let p=Math.ceil(Math.max(floor,list*(1-dMax))-1e-6)-.01;if(p<floor)p+=1;
+      if(p>=floor&&p<=list*.95+1e-9){d=1-p/list;deal={t:'nfor',cnt:n,p:R2(p),days:30,nm:`${c.cat}: any 2 for ${money(p)}`}}
+      why=`A top seller (${pctS(share)} of sales) with a healthy ${pctS(m)} margin. A 2-for deal raises the average sale.`}
+    else if(trend!=null&&trend>.25&&c.u>=10){kind='ride';why=`Growing fast (up ${pctS(trend)}). No discount needed${cover<10?`, but only ${Math.round(cover)} days of stock left: reorder now`:'; keep it well stocked'}.`}
+    else return;
+    if(deal){keep=a*(1-d)?((a*(1-d)-cu)/(a*(1-d))):0;Object.assign(deal,{at:'cat',v:c.cat})}
+    const running=PR().filter(p=>prActive(p)&&p.at==='cat'&&p.v===c.cat);
+    const best=Object.entries(c.with).sort((x,y)=>y[1]-x[1])[0],tip=best&&c.orders>=8&&best[1]/c.orders>=.25?`${pctS(best[1]/c.orders)} of ${c.cat} sales also include ${best[0]}. Shelve them side by side.`:'';
+    const score={clear:c.stockVal+1e4,revive:(c.pr-c.r)+5e3,grow:c.r,ride:c.r/2,hold:0}[kind];
+    out.push({c,kind,why,deal,d,lift:deal?lift(d):0,keep,m,a,cu,trend,share,running,tip,restricted,score})});
+  return out.sort((x,y)=>y.score-x.score)}
+const DK={clear:['Clear stock','var(--warn)'],revive:['Win back sales','var(--acc)'],grow:['Grow the basket','var(--good)'],ride:['Ride the trend','var(--good)'],hold:["Don't discount",'var(--ink)']};
+function dealCard(x,i){const k=DK[x.kind],dl=x.deal;
+  return`<div class="panel" style="display:flex;flex-direction:column;gap:6px;border-left:4px solid ${k[1]}">
+   <div class="row" style="align-items:center"><b>${esc(x.c.cat)}</b><span class="tg" style="background:${k[1]};color:#fff">${k[0]}</span></div>
+   <div class="mute" style="font-size:12px">30 days: ${money(x.c.r)} · ${x.c.u} sold · ${pctS(x.m)} margin${x.trend!=null?` · ${x.trend>=0?'▲':'▼'} ${pctS(Math.abs(x.trend))}`:''}</div>
+   ${dl?`<div style="font-size:16px"><b>${esc(prText(dl))}</b> <span class="mute" style="font-size:13px">for ${dl.days} days</span></div>`:''}
+   <div style="font-size:13px">${esc(x.why)}</div>
+   ${dl?`<div style="font-size:13px">You still keep <b>${pctS(x.keep)}</b> profit on deal items. ${x.kind==='clear'?`Turns stock back into cash.`:isFinite(x.lift)?`It pays for itself if these sales rise <b>${pctS(x.lift)}</b> or more.`:''}</div>`:''}
+   ${x.tip?`<div class="mute" style="font-size:12px">💡 ${esc(x.tip)}</div>`:''}
+   ${x.running.length?`<div class="mute" style="font-size:12px">Running now: ${x.running.map(p=>esc(prName(p))).join(', ')}</div>`:dl&&isAdmin()?`<button class="pri" onclick="dealCreate(${i})">Create this promotion</button>`:''}</div>`}
+function dealPanel(n){if(!seeCost()||!LS().length)return'';DEALS=dealIdeas();const L=n?DEALS.filter(x=>x.deal||x.kind==='hold').slice(0,n):DEALS;
+  if(!L.length)return n?'':`<div class="panel" style="margin:12px 0"><b>Deal ideas</b><div class="empty">No deals needed right now: every category is selling at a healthy pace.</div></div>`;
+  return`<div class="panel" style="margin:12px 0;display:flex;flex-direction:column;gap:10px"><div class="row" style="align-items:center;flex-wrap:wrap;gap:6px"><div><b style="font-size:18px">Deal ideas</b><div class="mute" style="font-size:13px">From the last 30 days of sales, your costs and stock. Every deal keeps at least ${MK().minM}% profit and gives no more than ${MK().maxP}% off (change these in Customers > Settings).</div></div>${n?`<button onclick="setView('insights')">All ideas →</button>`:''}</div>
+   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px">${L.map(x=>dealCard(x,DEALS.indexOf(x))).join('')}</div>
+   ${DEALS.some(x=>x.deal&&x.restricted)?`<span class="mute" style="font-size:12px">For age-restricted categories, Bill Bex suggests price cuts rather than free items. Some cities and counties restrict tobacco and vape price promotions, so check your local rules.</span>`:''}</div>`}
+function dealCreate(i){const x=DEALS[i];if(!x||!x.deal)return;const t=Date.now();
+  PE={nm:x.deal.nm,t:x.deal.t,x:x.deal.x||2,y:x.deal.y||1,cnt:x.deal.cnt||3,p:x.deal.p||20,pct:x.deal.pct||10,at:'cat',v:x.c.cat,on:1,from:dkey(t),to:dkey(t+(x.deal.days-1)*864e5),i:-1};promoForm()}
+/* ---- end deal ideas ---- */
 /* ---- categories ----
    S.cats keeps the order of categories (the Register tabs) and categories that have no items yet.
    Categories used by items but not in S.cats go at the end, A to Z. */
@@ -2143,6 +2198,7 @@ function insightsV(){
   const coverCol=c=>c<4?'var(--bad)':c<7?'var(--s4)':'var(--good)';
   return`<div class='top'><div><div class='mute'>${esc(locName())} · ${new Date(t0).toLocaleDateString([],{month:'short',day:'numeric'})} – today</div><h2>Insights</h2></div>
    <div class='seg' role='group' aria-label='Period'>${[7,30,90].map(n=>`<button class='${P===n?'on':''}' onclick='insP=${n};render()'>${n} days</button>`).join('')}</div></div>
+  ${dealPanel(0)}
   <div class='kpis'>
    ${kpi('Net sales',money(K.net),delta(K.net,Kp.net)+`<span class='mute' style='font-size:12px'>${vs}</span>`,dN,'var(--s1)')}
    ${kpi('Gross profit',SCo?money(K.g):'–',SCo?delta(K.g,Kp.g)+`<span class='mute' style='font-size:12px'>${isFinite(mg)?Math.round(mg*100)+'% margin':''}</span>`:'<span class="mute">Costs hidden</span>',SCo?dG:null,'var(--s3)')}
@@ -2558,6 +2614,7 @@ function dashV(){
   const dash='<span class="mute">-</span>';
   return `<div class="top"><div><div class="mute">Back office · all stores</div><h2>Dashboard</h2></div><button onclick="window.print()">Print</button></div>
   ${dayDash()}
+  ${dealPanel(3)}
   <div class="row" style="margin:26px 0 10px;align-items:center;flex-wrap:wrap;gap:8px"><h3 style="margin:0;font-size:20px">Week overview</h3><span style="display:flex;gap:6px;align-items:center"><button onclick="dashW--;render()" aria-label="Previous week">‹</button><b>${wl}</b><button onclick="dashW++;render()" aria-label="Next week" ${dashW>=0?'disabled':''}>›</button></span></div>
   <div class="kpis">${kpi('Week sales',money(net(all)),delta(net(all),net(allP))+'<span class="mute" style="font-size:12px">vs week before</span>',per.map((v,i)=>days[i]>today?null:v).filter(v=>v!=null),'var(--s1)')}${kpi('Week orders',all.orders,delta(all.orders,allP.orders)+`<span class="mute" style="font-size:12px">avg ${money(all.orders?net(all)/all.orders:0)}</span>`,days.map((k,i)=>k>today?null:G.reduce((a,g)=>a+g.d[i].orders,0)).filter(v=>v!=null),'var(--s1)')}${kpi('Cash over / short',`<span class="${dcls(sh.length?od:null)}">${sh.length?dtxt(od):'No counts'}</span>`,`<span class="mute" style="font-size:12px">${shortN} short shift${shortN===1?'':'s'}${miss.length?' · '+miss.length+' not counted':''}</span>`,null)}</div>
   <div class="vgrid">${weekOverview(days,G,all,allP,net)}<div class="panel span2"><h3>Daily sales by store</h3>${vCols({labels:days.map(k=>new Date(k+'T12:00').toLocaleDateString([],{weekday:'short'})),tips:days.map(fd),hl:days.indexOf(today),series:G.map((g,i)=>({name:g.l.name,vals:days.map((k,j)=>k>today?0:net(g.d[j])),c:SC(i)})),aria:'Net sales per day by store'})}<span class="mute" style="font-size:12px">Net sales after discounts and refunds, before tax.</span></div>
@@ -2634,7 +2691,7 @@ document.addEventListener('keydown',e=>{
   if(e.key.length===1)scB+=e.key});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 if(location.hash==='#display')dispInit();else{
 syncStaff();checkMe();poke();
