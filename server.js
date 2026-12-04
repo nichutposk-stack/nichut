@@ -23,7 +23,7 @@ const PUBLIC_FILES = {
   '/icons/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
   '/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
 };
-const DOC_ID = /^pos_(g|cust|gc|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2}|K_\d{4}-\d{2}-\d{2})$/;
+const DOC_ID = /^pos_(g|cust|gc|cpn|mkt|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2}|K_\d{4}-\d{2}-\d{2})$/;
 let rcptHits = [];
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -93,6 +93,7 @@ const noCost = a => (Array.isArray(a) ? a : []).map(x => isObj(x) ? (({ cost, ol
 function docFor(who, id, data, g) {
   data = publicDoc(id, data);
   if (data && id.startsWith('pos_K_') && who.role !== 'admin') return { c: {} }; // stock count reports are for admins
+  if (data && id === 'pos_mkt' && who.role !== 'admin') return {}; // campaign records are for admins
   if (data && id.startsWith('pos_T_') && who.role !== 'admin') return { ...data, sh: Object.fromEntries(Object.entries(data.sh || {}).filter(([k, v]) => v && v.by === who.n)) };
   if (!data || !hideCost(who, g)) return data;
   if (id === 'pos_g') return { ...data, products: noCost(data.products), rcv: (data.rcv || []).map(r => isObj(r) ? { ...r, lines: noCost(r.lines) } : r) };
@@ -184,13 +185,18 @@ function clean(v, k, depth = 0) {
 }
 // Employees may update loyalty customers only with sane numbers: points 0 to 1 million, visits and spend never going down.
 function empCust(cur, merge) {
-  const out = {}, old = cur || {};
+  const out = {}, old = isObj(cur) ? cur : {};
+  if (!isObj(merge)) return out;
   for (const k of Object.keys(merge).slice(0, 50)) {
     const v = merge[k], o = isObj(old[k]) ? old[k] : {};
-    if (!/^[0-9+()\-\s.]{3,24}$/.test(k) || !isObj(v)) continue;
-    const n = x => Number.isFinite(x) ? x : 0, pts = n(v.pts), spent = n(v.spent), visits = n(v.visits);
+    if (!/^[0-9A-Za-z%+()\-\s.]{3,60}$/.test(k) || !isObj(v)) continue;
+    const n = x => Number.isFinite(x) ? x : 0, pts = 'pts' in v ? n(v.pts) : n(o.pts), spent = 'spent' in v ? n(v.spent) : n(o.spent), visits = 'visits' in v ? n(v.visits) : n(o.visits);
     if (pts < 0 || pts > 1e6 || spent < n(o.spent) - .01 || visits < n(o.visits) || visits > n(o.visits) + 5 || spent > n(o.spent) + 1e5) continue;
-    out[k] = { pts, spent, visits };
+    const prof = {};
+    for (const f of ['nm', 'em', 'dob', 'src']) if (typeof v[f] === 'string') prof[f] = v[f].slice(0, 120);
+    if (Number.isFinite(v.last)) prof.last = v.last;
+    for (const ch of ['sms', 'eml']) if (isObj(v[ch])) prof[ch] = v[ch];
+    out[k] = { pts, spent, visits, ...prof };
   }
   return out;
 }
@@ -217,6 +223,8 @@ function allowed(who, id, cur, op) {
   const role = who.role;
   const merge = isObj(op.merge) ? clean({ ...op.merge }) : {}, inc = isObj(op.inc) ? op.inc : {};
   if (id === 'pos_g') delete merge.users;
+  if (id === 'pos_mkt') return { merge: {}, inc: {} }; // written by the server only
+  if (id === 'pos_cust' && isObj(merge.cust)) guardConsent(merge.cust);
   if (role === 'admin') return { merge, inc };
   if (id === 'pos_g') {
     const m = pick(merge, ['held']), q = empRcv(who, cur, merge.rcvq);
@@ -225,7 +233,8 @@ function allowed(who, id, cur, op) {
     if (c) m.cntq = c;
     return { merge: m, inc: {} };
   }
-  if (id === 'pos_cust') return { merge: empCust(cur, merge), inc: {} };
+  if (id === 'pos_cust') return { merge: { cust: empCust(cur && cur.cust, merge.cust) }, inc: {} };
+  if (id === 'pos_cpn') return { merge: { c: empCpn(cur && cur.c, merge.c) }, inc: {} };
   if (id === 'pos_gc') return { merge: { cards: empGc(cur && cur.cards, merge.cards) }, inc: {} };
   if (id.startsWith('pos_L_')) return { merge: pick(merge, ['dl']), inc: pick(inc, ['stock']) };
   if (id.startsWith('pos_T_')) return { merge: { sh: empShift(who, id, cur, merge.sh) }, inc: {} };
@@ -352,6 +361,203 @@ function readBody(req, limit = 8 * 1024 * 1024) {
     req.on('end', () => { try { ok(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch (e) { bad(Object.assign(new Error('Bad JSON'), { code: 400 })); } });
     req.on('error', bad);
   });
+}
+
+// ---------------- Loyalty marketing: consent, double opt-in, opt-out, campaigns ----------------
+// Consent is only ever switched ON here on the server, when the customer themselves confirms (replies YES to a text,
+// or clicks the link in an email). Staff can ask for a confirmation to be sent and can switch consent OFF, never ON.
+// Texts: 8am-8pm store time (Washington's quiet hours), a monthly limit per person, business name + STOP in every text,
+// and no tobacco / vape words (US carriers block that content). Emails: unsubscribe link and the store's mailing address.
+const MKT_SECRET = process.env.MKT_SECRET || crypto.createHash('sha256').update('bbmkt:' + (process.env.DATABASE_URL || '')).digest('hex');
+const mtok = (kind, key) => { const p = Buffer.from(kind + ':' + key).toString('base64url'); return p + '.' + crypto.createHmac('sha256', MKT_SECRET).update(p).digest('base64url').slice(0, 24); };
+const muntok = (t, kind) => {
+  const [p, s] = String(t || '').split('.'); if (!p || !s) return null;
+  const e = crypto.createHmac('sha256', MKT_SECRET).update(p).digest('base64url').slice(0, 24);
+  if (s.length !== e.length || !crypto.timingSafeEqual(Buffer.from(s), Buffer.from(e))) return null;
+  const v = Buffer.from(p, 'base64url').toString(); return v.startsWith(kind + ':') ? v.slice(kind.length + 1) : null;
+};
+const e164 = s => { let p = String(s || '').replace(/[^\d+]/g, ''); if (/^\d{10}$/.test(p)) p = '+1' + p; else if (/^1\d{10}$/.test(p)) p = '+' + p; return /^\+\d{8,15}$/.test(p) ? p : null; };
+const SHAFT = /\b(vape|vapes|vaping|vapor|e-?cig\w*|cig\w*|nicotine|tobacco|smok\w*|juul|e-?juice|e-?liquid|hookah|shisha|cbd|thc|kratom|cannabis|weed|delta-?8|pods?|disposables?|puffs?|mods?|coils?|cigar\w*|snus|zyn|alcohol|beer|wine|liquor|vodka|firearm\w*|guns?|ammo)\b/i;
+const esch = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ageOf = dob => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob || ''); if (!m) return -1; const d = new Date(+m[1], +m[2] - 1, +m[3]), n = new Date(); let a = n.getFullYear() - d.getFullYear(); if (n < new Date(n.getFullYear(), d.getMonth(), d.getDate())) a--; return a; };
+const consentOn = c => !!(c && c.on && !(c.off > c.at));
+async function mktCfg(q) {
+  const g = (await getDoc(q, 'pos_g')) || {}, m = isObj(g.mkt) ? g.mkt : {};
+  return { name: String(m.name || 'Bill Bex').slice(0, 40), addr: String(m.addr || '').slice(0, 200), tz: m.tz || 'America/Los_Angeles', cap: Math.min(10, Math.max(1, parseInt(m.cap) || 4)), help: String(m.help || '').slice(0, 80) };
+}
+function quietNow(tz) { // marketing texts only 8:00-19:59 in the store's time zone
+  let h = 0; try { h = parseInt(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date())); } catch (e) { h = new Date().getHours(); }
+  return h < 8 || h >= 20;
+}
+async function smsSend(to, body) {
+  const { TWILIO_SID: sid, TWILIO_TOKEN: tk, TWILIO_FROM: from } = process.env;
+  if (!sid || !tk || !from) return 'Texts are not set up (TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM)';
+  try {
+    const r = await fetch('https://api.twilio.com/2010-04-01/Accounts/' + encodeURIComponent(sid) + '/Messages.json', { method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(sid + ':' + tk).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ To: to, From: from, Body: body.slice(0, 1500) }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); return 'Text refused (' + r.status + (j.message ? ': ' + j.message : '') + ')'; }
+    return '';
+  } catch (e) { return 'Text failed: ' + e.message; }
+}
+async function emailSend(to, subject, text, html, unsub) {
+  if (!process.env.RESEND_API_KEY || !process.env.RECEIPT_FROM) return 'Email is not set up (RESEND_API_KEY, RECEIPT_FROM)';
+  try {
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: process.env.RECEIPT_FROM, to: [to], subject, text, html, ...(unsub ? { headers: { 'List-Unsubscribe': '<' + unsub + '>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}) }) });
+    return r.ok ? '' : 'Email refused (' + r.status + ')';
+  } catch (e) { return 'Email failed: ' + e.message; }
+}
+const base = () => PUBLIC_URL || 'https://billbex.com';
+async function custEdit(key, fn) { // change one customer inside a transaction
+  return tx(async q => { const d = (await getDoc(q, 'pos_cust')) || { cust: {} }; d.cust = d.cust || {}; const c = d.cust[key]; if (!isObj(c)) return null; const out = fn(c, d); await putDoc(q, 'pos_cust', d); return out === undefined ? c : out; });
+}
+async function custByPhone(ph) { const d = (await getDoc((s, a) => pool.query(s, a), 'pos_cust')) || {}; for (const [k, c] of Object.entries(d.cust || {})) if (isObj(c) && (c.ph === ph || e164(decodeURIComponent(k)) === ph)) return k; return null; }
+// Send the confirmation text / email for channels the customer asked for (sms.rq / eml.rq), at most once a day each.
+async function sendOptins(key) {
+  const q = (s, a) => pool.query(s, a), cfg = await mktCfg(q), d = (await getDoc(q, 'pos_cust')) || {}, c = (d.cust || {})[key];
+  if (!isObj(c)) return { error: 'Customer not found' };
+  if (ageOf(c.dob) < 21) return { error: 'Marketing needs a date of birth showing 21 or older' };
+  const out = {}, now = Date.now();
+  if (isObj(c.sms) && c.sms.rq && !consentOn(c.sms) && !(now - (c.sms.sent || 0) < 864e5)) {
+    const ph = e164(c.ph || decodeURIComponent(key));
+    if (!ph) out.sms = 'Check the mobile number';
+    else {
+      out.sms = await smsSend(ph, cfg.name + ': Reply YES to get offers and rewards by text. Up to ' + cfg.cap + ' msgs/mo. Msg & data rates may apply. Consent is not a condition of purchase. Reply HELP for help, STOP to cancel.') || 'sent';
+      if (out.sms === 'sent') await custEdit(key, x => { x.ph = ph; x.sms = { ...(isObj(x.sms) ? x.sms : {}), sent: now }; });
+    }
+  }
+  if (isObj(c.eml) && c.eml.rq && !consentOn(c.eml) && !(now - (c.eml.sent || 0) < 864e5) && c.em) {
+    const link = base() + '/c?t=' + mtok('e', key);
+    out.email = await emailSend(c.em, 'Please confirm: offers from ' + cfg.name,
+      'Hi' + (c.nm ? ' ' + c.nm : '') + ',\n\nPlease confirm you want offers and rewards news from ' + cfg.name + ' by email:\n' + link + '\n\nIf you did not ask for this, ignore this email.\n\n' + cfg.name + (cfg.addr ? '\n' + cfg.addr : ''),
+      '<p>Hi' + esch(c.nm ? ' ' + c.nm : '') + ',</p><p>Please confirm you want offers and rewards news from ' + esch(cfg.name) + ' by email.</p><p><a href="' + link + '" style="display:inline-block;background:#FF5A1F;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Yes, sign me up</a></p><p style="color:#777;font-size:12px">If you did not ask for this, ignore this email.<br>' + esch(cfg.name) + (cfg.addr ? '<br>' + esch(cfg.addr) : '') + '</p>') || 'sent';
+    if (out.email === 'sent') await custEdit(key, x => { x.eml = { ...(isObj(x.eml) ? x.eml : {}), sent: now }; });
+  }
+  return out;
+}
+// Staff may only ask for a confirmation (rq) or switch consent off (off); everything else about consent is set here.
+function guardConsent(merge) {
+  for (const k of Object.keys(merge)) {
+    const v = merge[k]; if (!isObj(v)) continue;
+    for (const ch of ['sms', 'eml']) {
+      if (v[ch] === null) delete v[ch];
+      else if (isObj(v[ch])) { const o = {}; if (Number.isFinite(v[ch].rq)) o.rq = v[ch].rq; if (Number.isFinite(v[ch].off)) o.off = v[ch].off; v[ch] = o; }
+      else if (ch in v) delete v[ch];
+    }
+    delete v.ph; // the confirmed mobile number is set by the server
+  }
+  return merge;
+}
+// Coupons (pos_cpn.c): admins create them; employees can only mark an unused coupon as used.
+function empCpn(cur, m) {
+  const out = {}, old = isObj(cur) ? cur : {};
+  if (!isObj(m)) return out;
+  for (const k of Object.keys(m).slice(0, 20)) { const v = m[k], o = old[k]; if (!isObj(o) || o.used || !isObj(v) || !isObj(v.used)) continue; out[k] = { used: { at: Number(v.used.at) || Date.now(), sale: Number(v.used.sale) || 0, by: String(v.used.by || '').slice(0, 60) } }; }
+  return out;
+}
+let mktBusy = false;
+async function runCampaign(id) { // sends one campaign in the background, one message at a time
+  if (mktBusy) return; mktBusy = true;
+  try {
+    const q = (s, a) => pool.query(s, a);
+    const md = (await getDoc(q, 'pos_mkt')) || {}, camp = (md.camps || {})[id]; if (!isObj(camp) || camp.done) return;
+    const cfg = await mktCfg(q), cust = ((await getDoc(q, 'pos_cust')) || {}).cust || {}, cpns = ((await getDoc(q, 'pos_cpn')) || {}).c || {};
+    const hist = md.hist || {}, now = Date.now(), res = { sent: 0, skip: 0, fail: 0, why: {} };
+    const note = w => { res.why[w] = (res.why[w] || 0) + 1; };
+    for (const r of camp.list || []) {
+      const c = cust[r.k], h = (hist[r.k] = (hist[r.k] || []).filter(x => now - x.t < 30 * 864e5));
+      if (!isObj(c) || ageOf(c.dob) < 21) { res.skip++; note('not 21+ or removed'); continue; }
+      const cp = r.cpn && cpns[r.cpn], vars = { name: c.nm ? String(c.nm).split(' ')[0] : 'Hi', code: r.cpn || '', offer: r.offer || '', expires: cp && cp.exp ? new Date(cp.exp + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '', store: cfg.name };
+      const fill = t => String(t || '').replace(/\{(name|code|offer|expires|store)\}/g, (_, k) => vars[k]);
+      let err = '';
+      if (camp.ch === 'sms') {
+        if (!consentOn(c.sms) || !c.ph) { res.skip++; note('not subscribed to texts'); continue; }
+        if (h.filter(x => x.ch === 'sms').length >= cfg.cap) { res.skip++; note('monthly text limit reached'); continue; }
+        if (quietNow(cfg.tz)) { res.skip++; note('after 8pm or before 8am'); continue; }
+        const body = cfg.name + ': ' + fill(camp.body).trim() + ' Reply STOP to opt out';
+        if (SHAFT.test(body)) { res.skip++; note('blocked words'); continue; }
+        err = await smsSend(c.ph, body); if (!err) h.push({ t: Date.now(), ch: 'sms', c: id });
+      } else {
+        if (!consentOn(c.eml) || !c.em) { res.skip++; note('not subscribed to email'); continue; }
+        if (h.filter(x => x.ch === 'email').length >= 8) { res.skip++; note('monthly email limit reached'); continue; }
+        if (!cfg.addr) { res.skip++; note('store mailing address missing'); continue; }
+        const unsub = base() + '/u?t=' + mtok('u', r.k), text = fill(camp.body);
+        err = await emailSend(c.em, fill(camp.subj || 'A thank-you from ' + cfg.name), text + '\n\n' + (r.cpn ? 'Your code: ' + r.cpn + (vars.expires ? ' (use by ' + vars.expires + ')' : '') + '\nShow this at the counter. In-store only.\n\n' : '') + 'Unsubscribe: ' + unsub + '\n' + cfg.name + '\n' + cfg.addr,
+          '<div style="font:15px/1.5 system-ui,sans-serif;max-width:520px"><p>' + esch(text).replace(/\n/g, '<br>') + '</p>' + (r.cpn ? '<p style="border:2px dashed #FF5A1F;border-radius:10px;padding:12px;text-align:center">Your code<br><b style="font-size:22px;letter-spacing:.06em">' + esch(r.cpn) + '</b>' + (vars.expires ? '<br><span style="color:#777">Use by ' + esch(vars.expires) + ' · in-store only</span>' : '') + '</p>' : '') + '<p style="color:#888;font-size:12px">' + esch(cfg.name) + '<br>' + esch(cfg.addr) + '<br><a href="' + unsub + '">Unsubscribe</a></p></div>', unsub);
+        if (!err) h.push({ t: Date.now(), ch: 'email', c: id });
+      }
+      if (err) { res.fail++; note(err.slice(0, 80)); } else res.sent++;
+      await new Promise(ok => setTimeout(ok, 250));
+    }
+    await tx(async qq => { const d = (await getDoc(qq, 'pos_mkt')) || {}; d.hist = { ...(d.hist || {}), ...hist }; d.camps = d.camps || {}; d.camps[id] = { ...(d.camps[id] || camp), ...res, done: Date.now(), list: undefined, n: (camp.list || []).length }; await putDoc(qq, 'pos_mkt', d); });
+  } catch (e) { console.error('campaign', e); } finally { mktBusy = false; }
+}
+function page(title, body) {
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esch(title) + '</title><style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f6f3ef;color:#222}main{max-width:460px;margin:0 auto;padding:28px 18px}h1{font-size:24px;margin:0 0 6px}.c{background:#fff;border-radius:16px;padding:20px;box-shadow:0 1px 4px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:10px}label{font-size:14px;color:#555}input{font:inherit;padding:10px 12px;border:1px solid #ccc;border-radius:10px}.ck{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#444}.ck input{margin-top:3px}button{font:inherit;font-weight:700;background:#FF5A1F;color:#fff;border:0;border-radius:12px;padding:12px}small{color:#777}.logo{color:#FF5A1F;font-weight:800;letter-spacing:.04em}</style></head><body><main><div class="logo">BILL BEX</div>' + body + '</main></body></html>';
+}
+async function mktPublic(req, res, url) { // pages customers open: join, confirm email, unsubscribe, text terms
+  const q = (s, a) => pool.query(s, a), cfg = await mktCfg(q), H = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' };
+  if (url.pathname === '/join') {
+    return send(res, 200, page('Join ' + cfg.name, `<h1>Join ${esch(cfg.name)} rewards</h1><p>Earn points on every visit and get offers. You must be 21 or older.</p>
+<form class="c" method="post" action="/join"><label>Name<br><input name="nm" maxlength="60" required style="width:100%;box-sizing:border-box"></label>
+<label>Mobile number<br><input name="ph" type="tel" inputmode="tel" required style="width:100%;box-sizing:border-box"></label>
+<label>Email (optional)<br><input name="em" type="email" style="width:100%;box-sizing:border-box"></label>
+<label>Date of birth<br><input name="dob" type="date" required style="width:100%;box-sizing:border-box"></label>
+<label class="ck"><input type="checkbox" name="sms" value="1"><span>Text me offers. By checking this box I agree to receive recurring automated marketing text messages from ${esch(cfg.name)} at the number above. Consent is not a condition of purchase. Up to ${cfg.cap} msgs/month. Msg &amp; data rates may apply. Reply HELP for help, STOP to cancel. <a href="/sms-terms">Terms</a></span></label>
+<label class="ck"><input type="checkbox" name="eml" value="1"><span>Email me offers. Unsubscribe any time.</span></label>
+<input name="hp" style="display:none" tabindex="-1" autocomplete="off"><button>Join</button><small>We'll text or email you to confirm.</small></form>`), H);
+  }
+  if (url.pathname === '/sms-terms') {
+    return send(res, 200, page('Text terms', `<h1>${esch(cfg.name)} text offers</h1><div class="c"><p>What you get: offers and rewards updates from ${esch(cfg.name)}, up to ${cfg.cap} messages a month, sent between 8am and 8pm.</p><p>Message and data rates may apply. Consent is not a condition of purchase.</p><p>Reply <b>STOP</b> to cancel at any time; you will get one message confirming you are unsubscribed. Reply <b>HELP</b> for help${cfg.help ? ' or contact ' + esch(cfg.help) : ''}.</p><p>We only text people who confirm they are 21 or older. We do not sell or share your number. Mobile numbers and consent records are used only to send these messages.</p>${cfg.addr ? '<p>' + esch(cfg.name) + ', ' + esch(cfg.addr) + '</p>' : ''}</div>`), H);
+  }
+  if (url.pathname === '/c') {
+    const key = muntok(url.searchParams.get('t'), 'e'); if (!key) return send(res, 400, page('Link not valid', '<h1>This link is not valid</h1>'), H);
+    const c = await custEdit(key, x => { if (ageOf(x.dob) < 21) return null; x.eml = { ...(isObj(x.eml) ? x.eml : {}), on: 1, at: Date.now(), ev: 'Clicked the confirm link', ip: ipOf(req) }; delete x.eml.off; });
+    return send(res, 200, page('Subscribed', c ? `<h1>You're in!</h1><p>You'll get offers from ${esch(cfg.name)} by email. Every email has an unsubscribe link.</p>` : '<h1>We could not sign you up</h1>'), H);
+  }
+  if (url.pathname === '/u') {
+    const key = muntok(url.searchParams.get('t'), 'u'); if (!key) return send(res, 400, page('Link not valid', '<h1>This link is not valid</h1>'), H);
+    if (req.method === 'POST') { await custEdit(key, x => { x.eml = { ...(isObj(x.eml) ? x.eml : {}), off: Date.now(), ev: 'Unsubscribed by link' }; }); return send(res, 200, page('Unsubscribed', `<h1>You're unsubscribed</h1><p>You won't get marketing emails from ${esch(cfg.name)} any more.</p>`), H); }
+    return send(res, 200, page('Unsubscribe', `<h1>Unsubscribe?</h1><form class="c" method="post"><p>Stop marketing emails from ${esch(cfg.name)}.</p><button>Unsubscribe</button></form>`), H);
+  }
+  return send(res, 404, 'Not found');
+}
+const joinHits = new Map();
+async function mktJoin(req, res) { // the public join form
+  const raw = await new Promise((ok, bad) => { let n = 0; const ch = []; req.on('data', c => { n += c.length; if (n > 8192) { req.destroy(); bad(new Error('big')) } else ch.push(c) }); req.on('end', () => ok(Buffer.concat(ch).toString())); req.on('error', bad); });
+  const f = Object.fromEntries(new URLSearchParams(raw)), cfg = await mktCfg((s, a) => pool.query(s, a)), H = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' };
+  const ip = ipOf(req), t = Date.now(), hh = (joinHits.get(ip) || []).filter(x => t - x < 36e5); hh.push(t); joinHits.set(ip, hh);
+  if (hh.length > 6 || f.hp) return send(res, 429, page('Try later', '<h1>Please try again later</h1>'), H);
+  const ph = e164(f.ph), nm = String(f.nm || '').trim().slice(0, 60), em = String(f.em || '').trim().slice(0, 120), dob = String(f.dob || '');
+  if (!ph || !nm) return send(res, 400, page('Check your details', '<h1>Check your name and mobile number</h1><p><a href="/join">Go back</a></p>'), H);
+  if (ageOf(dob) < 21) return send(res, 200, page('Sorry', '<h1>Sorry</h1><p>You must be 21 or older to join.</p>'), H);
+  if (em && !/^[^\s@<>]{1,64}@[^\s@<>]{1,190}\.[a-z]{2,}$/i.test(em)) return send(res, 400, page('Check your email', '<h1>Check your email address</h1><p><a href="/join">Go back</a></p>'), H);
+  const key = encodeURIComponent(ph.replace(/^\+1/, '')).replace(/\./g, '%2E'), now = Date.now();
+  await tx(async q => { const d = (await getDoc(q, 'pos_cust')) || { cust: {} }; d.cust = d.cust || {}; const c = d.cust[key] = isObj(d.cust[key]) ? d.cust[key] : { pts: 0, spent: 0, visits: 0 };
+    c.nm = c.nm || nm; if (em) c.em = em; c.dob = dob; c.src = c.src || 'join page';
+    if (f.sms) c.sms = { ...(isObj(c.sms) ? c.sms : {}), rq: now, how: 'join page', ip }; if (f.eml && em) c.eml = { ...(isObj(c.eml) ? c.eml : {}), rq: now, how: 'join page', ip };
+    await putDoc(q, 'pos_cust', d); });
+  const r = await sendOptins(key);
+  return send(res, 200, page('Almost done', `<h1>Thanks, ${esch(nm.split(' ')[0])}!</h1><p>You're a ${esch(cfg.name)} rewards member. Give your mobile number at the counter to earn points.</p>${f.sms ? '<p><b>Check your texts</b> and reply YES to get offers by text.</p>' : ''}${f.eml && em ? '<p><b>Check your email</b> and tap the confirm button.</p>' : ''}${r.error ? '<p>' + esch(r.error) + '</p>' : ''}`), H);
+}
+// Twilio calls this when a customer texts back (YES, STOP, HELP...). Set it as the number's "A message comes in" webhook.
+async function mktTwilio(req, res) {
+  const raw = await new Promise((ok, bad) => { let n = 0; const ch = []; req.on('data', c => { n += c.length; if (n > 65536) { req.destroy(); bad(new Error('big')) } else ch.push(c) }); req.on('end', () => ok(Buffer.concat(ch).toString())); req.on('error', bad); });
+  const p = Object.fromEntries(new URLSearchParams(raw)), tk = process.env.TWILIO_TOKEN || '';
+  const want = crypto.createHmac('sha1', tk).update(base() + '/api/twilio/in' + Object.keys(p).sort().map(k => k + p[k]).join('')).digest('base64'), got = String(req.headers['x-twilio-signature'] || '');
+  if (!tk || got.length !== want.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want))) return send(res, 403, 'Bad signature');
+  const from = e164(p.From), word = String(p.Body || '').trim().toUpperCase().replace(/[^A-Z]/g, ''), cfg = await mktCfg((s, a) => pool.query(s, a));
+  const twiml = m => { res.writeHead(200, { 'Content-Type': 'text/xml' }); res.end('<?xml version="1.0" encoding="UTF-8"?><Response>' + (m ? '<Message>' + esch(m) + '</Message>' : '') + '</Response>'); };
+  const key = from && await custByPhone(from);
+  if (['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT', 'OPTOUT', 'REVOKE'].includes(word)) {
+    if (key) await custEdit(key, x => { x.sms = { ...(isObj(x.sms) ? x.sms : {}), off: Date.now(), ev: 'Replied ' + word }; delete x.sms.rq; });
+    await audit('sms-stop', null, null, from ? from.slice(-4) : ''); return twiml(''); // the carrier / Twilio sends the opt-out confirmation
+  }
+  if (['HELP', 'INFO'].includes(word)) return twiml(cfg.name + ': offers & rewards texts, up to ' + cfg.cap + ' msgs/mo.' + (cfg.help ? ' Help: ' + cfg.help + '.' : '') + ' Msg & data rates may apply. Reply STOP to cancel.');
+  if (['YES', 'Y', 'START', 'UNSTOP', 'JOIN'].includes(word) && key) {
+    const ok = await custEdit(key, x => { if (ageOf(x.dob) < 21 || !isObj(x.sms) || !(x.sms.rq || x.sms.at)) return false; x.sms = { ...x.sms, on: 1, at: Date.now(), ev: 'Replied ' + word, ph: from }; x.ph = from; delete x.sms.off; return true; });
+    if (ok) return twiml(cfg.name + ": You're in! Offers & rewards by text, up to " + cfg.cap + ' msgs/mo. Msg & data rates may apply. Reply HELP for help, STOP to cancel.');
+  }
+  return twiml('');
 }
 
 const routes = {
@@ -581,6 +787,31 @@ const routes = {
     return [200, { ok: true }];
   },
 
+  // Ask for the confirmation text / email to be sent to a customer who wants offers
+  'POST /api/optin': async (req, b, who) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    const r = await sendOptins(String(b.k || ''));
+    return r.error ? [400, r] : [200, r];
+  },
+  // Admin: send a campaign (texts or emails) to customers who have confirmed
+  'POST /api/mkt/send': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const ch = b.ch === 'sms' ? 'sms' : 'email', body = String(b.body || '').trim(), list = Array.isArray(b.list) ? b.list.slice(0, 5000) : [];
+    if (!body) return [400, { error: 'Write the message' }];
+    if (!list.length) return [400, { error: 'Nobody to send to' }];
+    const cfg = await mktCfg((s, a) => pool.query(s, a));
+    if (ch === 'sms') {
+      if (body.length > 300) return [400, { error: 'Keep the text under 300 characters' }];
+      if (SHAFT.test(body)) return [400, { error: 'Texts can\'t mention tobacco, vape or other restricted products. Phone carriers block them. Keep the text about the offer itself.' }];
+      if (quietNow(cfg.tz)) return [400, { error: 'Marketing texts can only be sent between 8am and 8pm store time.' }];
+    } else if (!cfg.addr) return [400, { error: 'Add the store mailing address in Customers > Settings first (the law requires it in marketing emails).' }];
+    const id = Date.now().toString(36);
+    await tx(async q => { const d = (await getDoc(q, 'pos_mkt')) || {}; d.camps = d.camps || {}; d.camps[id] = { at: Date.now(), by: who.n, ch, name: String(b.name || '').slice(0, 80), subj: String(b.subj || '').slice(0, 120), body: body.slice(0, 4000), list: list.map(x => ({ k: String(x.k || '').slice(0, 60), cpn: String(x.cpn || '').slice(0, 20), offer: String(x.offer || '').slice(0, 80) })) }; await putDoc(q, 'pos_mkt', d); });
+    await audit('campaign', who.n, ipOf(req), ch + ' to ' + list.length);
+    runCampaign(id);
+    return [200, { ok: true, id, n: list.length }];
+  },
+
   // Admin: download everything as one JSON file (keep it safe; free databases expire).
   'GET /api/export': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
@@ -642,6 +873,12 @@ const server = http.createServer(async (req, res) => {
       if (!r.rows[0]) return send(res, 404, 'Not found');
       res.writeHead(200, { 'Content-Type': r.rows[0].mime, 'Cache-Control': 'public, max-age=31536000, immutable' });
       return res.end(r.rows[0].data);
+    }
+    if (['/join', '/c', '/u', '/sms-terms'].includes(url.pathname) || url.pathname === '/api/twilio/in') {
+      if (tooMany(req)) return send(res, 429, 'Too many requests');
+      if (url.pathname === '/api/twilio/in' && req.method === 'POST') return mktTwilio(req, res);
+      if (url.pathname === '/join' && req.method === 'POST') return mktJoin(req, res);
+      return mktPublic(req, res, url);
     }
     const h = routes[req.method + ' ' + url.pathname];
     if (!h) return send(res, 404, 'Not found');
