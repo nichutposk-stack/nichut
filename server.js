@@ -178,7 +178,7 @@ function empShift(who, id, cur, sh) {
 // turn into code on a screen. Item descriptions for the online shop (desc) may keep simple formatting.
 function clean(v, k, depth = 0) {
   if (depth > 12) return null;
-  if (typeof v === 'string') return k === 'desc' ? v.slice(0, 20000) : v.replace(/[<>\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').slice(0, 5000);
+  if (typeof v === 'string') return k === 'desc' ? v.slice(0, 20000) : (k === 'logo' || k === 'd') && /^(data:image\/png;base64,)?[A-Za-z0-9+/=]+$/.test(v) ? v.slice(0, 200000) : v.replace(/[<>\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').slice(0, 5000);
   if (Array.isArray(v)) return v.slice(0, 5000).map(x => clean(x, k, depth + 1));
   if (isObj(v)) { const o = {}; for (const key of Object.keys(v).slice(0, 20000)) o[key] = clean(v[key], key, depth + 1); return o; }
   return typeof v === 'number' ? (Number.isFinite(v) ? v : 0) : v;

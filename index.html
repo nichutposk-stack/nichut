@@ -74,7 +74,17 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
 .modal>div{background:var(--surf);border-radius:16px;padding:20px;width:100%;max-width:400px;max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
 .quick{display:flex;gap:6px;flex-wrap:wrap}.quick button{flex:1}
-.receipt{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.receipt{font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.45}
+.receipt hr{border:0;border-top:1px dashed currentColor;opacity:.35;margin:10px 0}
+.receipt .rh{display:flex;flex-direction:column;align-items:center;text-align:center;gap:1px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:12px}
+.receipt .rlogo{max-width:65%;max-height:72px;object-fit:contain;margin-bottom:6px}
+.receipt .rname{font-size:17px;font-weight:800;letter-spacing:.02em;margin-bottom:2px}
+.receipt .rsm{opacity:.7;font-size:11px}
+.receipt .rmeta{display:flex;justify-content:space-between;gap:8px;font-size:12px;opacity:.75;margin-top:8px}
+.receipt .rmeta+.rmeta{margin-top:0}
+.receipt .rtot{font-size:16px;margin-top:4px}
+.receipt .rpts{text-align:center;font-size:12px;margin-top:10px}
+.receipt .rfoot{text-align:center;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:13px;margin-top:12px;font-weight:600}
 .ipage{position:fixed;top:0;right:0;bottom:0;left:88px;background:var(--bg);z-index:20;overflow:auto}
 .ipage .in{max-width:1100px;margin:0 auto;padding:20px 24px 0}
 .ipage .hd{display:flex;align-items:center;gap:12px;margin-bottom:16px}.ipage .hd h2{margin:0;flex:1}
@@ -234,7 +244,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},cats:X.cats||[],promos:X.promos||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{}};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},cats:X.cats||[],promos:X.promos||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{}};
   P.pos_gc={cards:X.gc||{}};
   P.pos_cpn={c:X.cpn||{}};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
@@ -246,7 +256,7 @@ function parts(X){
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price),wh=nn(d.wh);
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id]});
@@ -794,14 +804,14 @@ function finish(){
   dispSend({total:sale.total,change:sale.change});
 }
 function receipt(s,isNew){
-  modal(`<div class="receipt"><div style="text-align:center"><b>BILL BEX</b><br>${esc(locName(s.loc||S.locs[0].id))}<br>Receipt #${s.no}<br>${new Date(s.at).toLocaleString()}</div><hr>
+  modal(`<div class="receipt">${rcHead(s)}<hr>
   ${s.lines.map(l=>`<div class="row"><span>${l.qty} × ${esc(l.name)}</span><span>${money(l.qty*l.price)}${l.ebt||l.tx?' '+(l.ebt?'F':'')+(l.tx?'N':''):''}</span></div>`).join('')}<hr>
   <div class="row"><span>Subtotal</span><span>${money(s.sub)}</span></div>
   ${(s.promos||[]).map(p=>`<div class="row"><span>${esc(p.n)}</span><span>−${money(p.a)}</span></div>`).join('')}${s.d-(s.pd||0)>.004?`<div class="row"><span>Discount</span><span>−${money(s.d-(s.pd||0))}</span></div>`:''}
   <div class="row"><span>Tax</span><span>${money(s.tax)}</span></div>
-  <div class="row"><b>Total</b><b>${money(s.total)}</b></div>
+  <div class="row rtot"><b>Total</b><b>${money(s.total)}</b></div>
   ${s.ebt?`<div class="row"><span>Paid by EBT</span><span>${money(s.ebt)}</span></div>`:''}${s.pays?s.pays.map(p=>`<div class="row"><span>Paid by ${p.m==='credit'?esc(gcName(p.gc))+' <span class="mute" style="font-size:12px">'+money((GC()[p.gc]||{}).bal||0)+' left</span>':p.m}${p.card?' <span class="mute" style="font-size:12px">'+esc(cardTxt(p.card))+'</span>':''}</span><span>${money(p.t||p.a)}</span></div>`).join(''):s.method!=='ebt'?`<div class="row"><span>Paid by ${s.method}</span><span>${money(s.tendered)}</span></div>`:''}
-  ${s.card?`<div class="mute" style="font-size:12px">${esc(cardTxt(s.card))}</div>`:''}${s.change?`<div class="row"><span>Change</span><span>${money(s.change)}</span></div>`:''}${s.idChecked==='scan'?`<div class="mute" style="font-size:12px;margin-top:6px">Age verified by ID scan</div>`:''}${s.lines.some(l=>l.ebt||l.tx)?`<div class="mute" style="font-size:12px;margin-top:6px">F = EBT eligible · N = no sales tax${s.ebt?' · no tax charged on items paid with EBT':''}</div>`:''}</div>
+  ${s.card?`<div class="mute" style="font-size:12px">${esc(cardTxt(s.card))}</div>`:''}${s.change?`<div class="row"><span>Change</span><span>${money(s.change)}</span></div>`:''}${s.idChecked==='scan'?`<div class="mute" style="font-size:12px;margin-top:6px">Age verified by ID scan</div>`:''}${s.lines.some(l=>l.ebt||l.tx)?`<div class="mute" style="font-size:12px;margin-top:6px">F = EBT eligible · N = no sales tax${s.ebt?' · no tax charged on items paid with EBT':''}</div>`:''}${rcFoot(s)}</div>
   ${(s.returns||[]).length?`<div class="panel" style="padding:8px 12px">${s.returns.map(r=>`<div class="row mute" style="font-size:13px"><span>Returned ${r.lines.reduce((a,l)=>a+l.qty,0)} item(s) on ${new Date(r.at).toLocaleDateString()} · ${r.m==='credit'?'store credit '+r.gc:r.m}</span><span>−${money(r.amt)}</span></div>`).join('')}</div>`:''}
   ${isAdmin()&&!isNew&&!s.refunded?`<div class="two"><button onclick="retModal(${s.no})">Return items</button>${(s.returns||[]).length?'':`<button onclick="refund(${s.no})" style="color:var(--warn)">Refund whole sale</button>`}</div>`:''}${s.refunded?'<div class="low">Refunded</div>':''}
   <div class="two"><button onclick="sendRcpt(${s.no},'email')">Email receipt</button><button onclick="sendRcpt(${s.no},'sms')">Text receipt</button></div>
@@ -1218,7 +1228,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
     <span>Changes apply right away. An employee who is signed in sees them within a few seconds.</span></div></div>
   ${srvOn()?secPanel():''}
   <div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:8px"><h3 style="margin:0">Store settings</h3>
-   <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="locModal()">Locations and tax by store</button><button onclick="taxModal()">Default tax rate</button><button onclick="supModal()">Suppliers</button><button onclick="catModal()">Categories</button><button onclick="paxModal()">Card terminal</button><button onclick="prnModal()">Receipt printer</button><button onclick="promoModal()">Promotions</button><button onclick="onlineModal()">Online selling</button>${srvOn()?'<button onclick="srvExport()">Download a backup</button>':''}</div></div>`}
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="locModal()">Locations and tax by store</button><button onclick="taxModal()">Default tax rate</button><button onclick="supModal()">Suppliers</button><button onclick="catModal()">Categories</button><button onclick="tagModal()">Tags</button><button onclick="rcModal()">Receipt design</button><button onclick="paxModal()">Card terminal</button><button onclick="prnModal()">Receipt printer</button><button onclick="promoModal()">Promotions</button><button onclick="onlineModal()">Online selling</button>${srvOn()?'<button onclick="srvExport()">Download a backup</button>':''}</div></div>`}
 /* ---- end settings ---- */
 /* ---- PAX card terminal, through the Bill Bex Bridge on this computer ----
    The till can't talk to the terminal directly (a secure web page may not call plain addresses on the store network),
@@ -1375,7 +1385,7 @@ function retSave(s,a,card){const lines=Object.entries(RT.q).filter(([i,q])=>q>0)
   if(m==='cash')drawerOpen();
   if(RT.m==='ex'){exCredit=r.gc;closeM();view='sell';render();toast('Exchange: '+money(a)+' credit ready. Ring up the new items and tap Charge.');return}
   retSlip(s,r)}
-function retSlip(s,r){modal(`<div class="receipt"><div style="text-align:center"><b>BILL BEX</b><br>${esc(locName(s.loc||S.locs[0].id))}<br>Return for receipt #${s.no}<br>${new Date(r.at).toLocaleString()}</div><hr>
+function retSlip(s,r){modal(`<div class="receipt">${rcHead({...s,at:r.at,cashier:r.by},'Return for #'+s.no)}<hr>
   ${r.lines.map(l=>`<div class="row"><span>${l.qty} × ${esc(l.name)}</span><span>−${money(l.qty*l.price)}</span></div>`).join('')}<hr>
   <div class="row"><b>${r.m==='credit'?'Store credit':'Refunded '+(r.m==='card'?'to card':'in cash')}</b><b>${money(r.amt)}</b></div>
   ${r.gc?`<div style="text-align:center;margin-top:8px">Store credit number<br><b style="font-size:20px;letter-spacing:.05em">${r.gc}</b><br><span class="mute" style="font-size:12px">Keep this receipt. Give the number at checkout to spend it.</span></div>`:''}</div>
@@ -1441,7 +1451,7 @@ let PRN={on:0,name:'',w:48,auto:0,drawer:1};try{Object.assign(PRN,JSON.parse(loc
 const prnOn=()=>!!(PRN.on&&PRN.name);
 const asc=t=>String(t??'').replace(/[×✕]/g,'x').replace(/[−–—]/g,'-').replace(/[•·]/g,'*').replace(/…/g,'...').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[^\x20-\x7e]/g,'');
 function rLines(s,w){const L=[],pad=(a,b)=>{a=asc(a);b=asc(b);const sp=w-a.length-b.length;return sp>=1?a+' '.repeat(sp)+b:a.slice(0,Math.max(1,w-b.length-1))+' '+b},ctr=t=>{t=asc(t);return ' '.repeat(Math.max(0,(w-t.length)>>1))+t},hr='-'.repeat(w);
-  L.push(['B',ctr('BILL BEX')],ctr(locName(s.loc||S.locs[0].id)),ctr('Receipt #'+s.no),ctr(new Date(s.at).toLocaleString()),hr);
+  L.push(...rcLines(s,w),hr);
   s.lines.forEach(l=>{L.push(pad(l.qty+' x '+l.name,money(l.qty*l.price)))});L.push(hr,pad('Subtotal',money(s.sub)));
   (s.promos||[]).forEach(p=>L.push(pad(p.n,'-'+money(p.a))));if(s.d-(s.pd||0)>.004)L.push(pad('Discount','-'+money(s.d-(s.pd||0))));
   L.push(pad('Tax',money(s.tax)),['B',pad('TOTAL',money(s.total))]);
@@ -1449,14 +1459,14 @@ function rLines(s,w){const L=[],pad=(a,b)=>{a=asc(a);b=asc(b);const sp=w-a.lengt
   if(s.pays)s.pays.forEach(p=>L.push(pad('Paid by '+(p.m==='credit'?gcName(p.gc):p.m)+(p.card&&p.card.l4?' *'+p.card.l4:''),money(p.t||p.a))));else if(s.method!=='ebt')L.push(pad('Paid by '+s.method+(s.card&&s.card.l4?' *'+s.card.l4:''),money(s.tendered)));
   if(s.change)L.push(pad('Change',money(s.change)));if(s.card&&s.card.auth)L.push('Auth '+asc(s.card.auth));
   (s.lines||[]).filter(l=>l.gc).forEach(l=>{const g=GC()[l.gc];L.push(pad('Gift card '+l.gc,'bal '+money(g?g.bal:l.price)))});
-  if(s.idChecked==='scan')L.push('Age verified by ID scan');L.push('',ctr('Thank you!'));return L}
+  if(s.idChecked==='scan')L.push('Age verified by ID scan');L.push(...rcFootLines(s,w));return L}
 function escpos(L,kick){const b=[0x1b,0x40];const enc=t=>{for(const ch of t)b.push(ch.charCodeAt(0)&0x7f)};
-  L.forEach(x=>{if(Array.isArray(x)){b.push(0x1b,0x45,1);enc(x[1]);b.push(0x1b,0x45,0)}else enc(x);b.push(0x0a)});
+  L.forEach(x=>{if(x&&x.logo){const lr=RCD().lr;if(lr){const d=atob(lr.d);b.push(0x1b,0x61,1,0x1d,0x76,0x30,0,lr.w&255,lr.w>>8,lr.h&255,lr.h>>8);for(let i=0;i<d.length;i++)b.push(d.charCodeAt(i));b.push(0x0a,0x1b,0x61,0)}return}if(Array.isArray(x)){b.push(0x1b,0x45,1);enc(x[1]);b.push(0x1b,0x45,0)}else enc(x);b.push(0x0a)});
   b.push(0x0a,0x0a,0x0a,0x1d,0x56,0x42,0x00);if(kick)b.push(0x1b,0x70,0x00,0x19,0xfa);return btoa(String.fromCharCode(...b))}
 async function prnRaw(data){try{await br('/print',{printer:PRN.name,data});return true}catch(e){toast('Printer: '+e.message);return false}}
 function prnSale(s,kick){return prnRaw(escpos(rLines(s,PRN.w||48),kick))}
 function prnReturn(no,i){const s=S.sales.find(x=>x.no==no),r=s&&(s.returns||[])[i];if(!r)return;const w=PRN.w||48,hr='-'.repeat(w),pad=(a,b)=>{a=asc(a);b=asc(b);return a.slice(0,w-b.length-1)+' '.repeat(Math.max(1,w-a.length-b.length))+b};
-  const L=[['B','BILL BEX - RETURN'],'For receipt #'+s.no,new Date(r.at).toLocaleString(),hr,...r.lines.map(l=>pad(l.qty+' x '+l.name,'-'+money(l.qty*l.price))),hr,['B',pad(r.m==='credit'?'Store credit':'Refunded '+r.m,money(r.amt))]];
+  const L=[...rcLines({...s,at:r.at,cashier:r.by},w,'RETURN for #'+s.no),hr,...r.lines.map(l=>pad(l.qty+' x '+l.name,'-'+money(l.qty*l.price))),hr,['B',pad(r.m==='credit'?'Store credit':'Refunded '+r.m,money(r.amt))]];
   if(r.gc)L.push('','Store credit number:',['B',r.gc],'Give this number at checkout to spend it.');prnRaw(escpos(L,false))}
 async function drawerOpen(manual){if(manual){const d=DY();(d.ns=d.ns||[]).push({at:Date.now(),by:cashier});save()}
   if(!prnOn()||!PRN.drawer){if(manual)toast(prnOn()?'Turn on "Open the drawer" in Settings > Receipt printer':'Set up the receipt printer first: Settings > Receipt printer');return}
@@ -1909,6 +1919,61 @@ function invApply(){const I=IMP;let next=Math.max(0,...S.products.map(q=>q.id))+
     if(!x.p)S.products.push(p);n++});
   norm();save();closeM();render();toast('Imported '+n+' item'+(n===1?'':'s'))}
 /* ---- end inventory import and export ---- */
+/* ---- Receipt design (S.rcpt): logo, name, address, phone, website, tax ID, footer; per-store address and phone ---- */
+const RCD=()=>({name:'Bill Bex',addr:'',phone:'',web:'',taxid:'',footer:'Thank you for shopping with us!',logo:'',cashier:1,pts:1,st:{},...(S.rcpt||{})});
+const rcStore=loc=>{const r=RCD(),o=(r.st||{})[loc]||{};return{addr:o.addr||r.addr,phone:o.phone||r.phone}};
+const rcDate=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+function rcHead(s,title){const r=RCD(),loc=s.loc||S.locs[0].id,st=rcStore(loc);
+  return`<div class="rh">${r.logo?`<img src="${r.logo}" alt="" class="rlogo">`:''}<div class="rname">${esc(r.name)}</div>${S.locs.length>1?`<div>${esc(locName(loc))}</div>`:''}${st.addr?`<div>${esc(st.addr).replace(/\n/g,'<br>')}</div>`:''}${st.phone?`<div>${esc(st.phone)}</div>`:''}${r.web?`<div>${esc(r.web)}</div>`:''}${r.taxid?`<div class="rsm">Tax ID ${esc(r.taxid)}</div>`:''}</div>
+  <div class="rmeta"><span>${title||'Receipt #'+s.no}</span><span>${rcDate(s.at)}</span></div>${r.cashier&&s.cashier?`<div class="rmeta"><span>Served by ${esc(s.cashier)}</span>${s.cust?`<span>${esc(fmtPh(s.cust))}</span>`:''}</div>`:''}`}
+function rcFoot(s){const r=RCD(),c=s.cust&&S.cust[s.cust];
+  return`${r.pts&&c?`<div class="rpts">Rewards: ${c.pts||0} points${(c.pts||0)>=LOY().need?' · enough for '+money(LOY().val)+' off':''}</div>`:''}${r.footer?`<div class="rfoot">${esc(r.footer).replace(/\n/g,'<br>')}</div>`:''}`}
+// the same header and footer as plain lines for the receipt printer
+function rcLines(s,w,title){const r=RCD(),loc=s.loc||S.locs[0].id,st=rcStore(loc),ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t.slice(0,w)},L=[];
+  if(r.lr)L.push({logo:1});L.push(['B',ctr(r.name)]);if(S.locs.length>1)L.push(ctr(locName(loc)));(st.addr||'').split('\n').filter(Boolean).forEach(x=>L.push(ctr(x)));if(st.phone)L.push(ctr(st.phone));if(r.web)L.push(ctr(r.web));if(r.taxid)L.push(ctr('Tax ID '+r.taxid));
+  L.push('','  '.slice(2)+asc(title||'Receipt #'+s.no)+' '.repeat(Math.max(1,w-asc(title||'Receipt #'+s.no).length-asc(rcDate(s.at)).length))+asc(rcDate(s.at)));if(r.cashier&&s.cashier)L.push('Served by '+asc(s.cashier));return L}
+function rcFootLines(s,w){const r=RCD(),c=s.cust&&S.cust[s.cust],ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t},L=[];if(r.pts&&c)L.push('',ctr('Rewards: '+(c.pts||0)+' points'));if(r.footer){L.push('');r.footer.split('\n').forEach(x=>L.push(ctr(x)))}return L}
+let RCE=null;
+function rcModal(){RCE=cp(RCD());rcDraw()}
+function rcDraw(){const r=RCE,sample=S.sales.slice(-1)[0]||{no:S.receiptNo+1,at:Date.now(),lines:[{name:'Sample item',qty:2,price:4.99},{name:'Another item',qty:1,price:12.5}],sub:22.48,d:0,tax:1.8,total:24.28,method:'card',tendered:24.28,change:0,cashier:me?me.n:'',loc:CUR};
+  const saved=S.rcpt;S.rcpt=r;const prev=`<div class="receipt" style="max-width:320px;margin:0 auto;background:#fff;color:#111;padding:16px;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.15)">${rcHead(sample)}<hr>${sample.lines.map(l=>`<div class="row"><span>${l.qty} × ${esc(l.name)}</span><span>${money(l.qty*l.price)}</span></div>`).join('')}<hr><div class="row"><span>Subtotal</span><span>${money(sample.sub)}</span></div><div class="row"><span>Tax</span><span>${money(sample.tax)}</span></div><div class="row rtot"><b>Total</b><b>${money(sample.total)}</b></div>${rcFoot(sample)}</div>`;S.rcpt=saved;
+  const f=(k,label,ph,ta)=>`<label class="f" for="rc_${k}">${label}</label>${ta?`<textarea id="rc_${k}" rows="2" style="resize:vertical" placeholder="${ph}" oninput="RCE.${k}=this.value;rcPrev()">${esc(r[k]||'')}</textarea>`:`<input id="rc_${k}" value="${esc(r[k]||'')}" placeholder="${ph}" oninput="RCE.${k}=this.value;rcPrev()">`}`;
+  $('#layer').innerHTML=`<div class="ipage" role="dialog" aria-label="Receipt design"><div class="in"><div class="hd"><button onclick="closeM()">← Back</button><h2>Receipt design</h2></div>
+  <div style="display:grid;grid-template-columns:minmax(280px,1fr) minmax(280px,360px);gap:20px;align-items:start">
+  <div class="panel" style="display:flex;flex-direction:column;gap:6px">
+   <label class="f">Logo</label><div style="display:flex;gap:10px;align-items:center">${r.logo?`<img src="${r.logo}" alt="Logo" style="max-height:60px;max-width:180px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px">`:'<span class="mute">No logo</span>'}
+    <label class="btn"><input type="file" accept="image/*" style="display:none" onchange="rcLogo(this)"><span style="display:inline-block;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;background:var(--surf)">${r.logo?'Change':'Upload logo'}</span></label>${r.logo?`<button onclick="RCE.logo='';RCE.lr=null;rcDraw()">Remove</button>`:''}</div>
+   <span class="mute" style="font-size:12px">A simple logo on a white or clear background works best. Receipt printers print it in black and white.</span>
+   ${f('name','Business name','Bill Bex')}${f('addr',S.locs.length>1?'Address (used for every store unless set below)':'Address','Street, city, state ZIP',1)}
+   <div class="two"><div>${f('phone','Phone','(206) 555-0100')}</div><div>${f('web','Website or Instagram','billbex.com')}</div></div>${f('taxid','Tax ID (optional)','')}
+   ${S.locs.length>1?`<b style="margin-top:6px">Each store</b>${S.locs.map(l=>{const o=(r.st||{})[l.id]||{};return`<div class="two"><div><label class="f">${esc(l.name)} address</label><textarea rows="2" style="resize:vertical" oninput="(RCE.st=RCE.st||{});(RCE.st['${l.id}']=RCE.st['${l.id}']||{}).addr=this.value;rcPrev()">${esc(o.addr||'')}</textarea></div><div><label class="f">${esc(l.name)} phone</label><input value="${esc(o.phone||'')}" oninput="(RCE.st=RCE.st||{});(RCE.st['${l.id}']=RCE.st['${l.id}']||{}).phone=this.value;rcPrev()"></div></div>`}).join('')}`:''}
+   ${f('footer','Message at the bottom','Thank you for shopping with us!',1)}
+   <label class="chk"><input type="checkbox" ${r.cashier?'checked':''} onchange="RCE.cashier=this.checked?1:0;rcPrev()"> Show who served the customer</label>
+   <label class="chk"><input type="checkbox" ${r.pts?'checked':''} onchange="RCE.pts=this.checked?1:0;rcPrev()"> Show the customer's reward points</label>
+   <button class="pri big" onclick="rdSave()">Save receipt design</button></div>
+  <div><div class="mute" style="font-size:13px;margin-bottom:6px;text-align:center">Preview</div><div id="rcprev">${prev}</div></div></div></div></div>`}
+function rcPrev(){const el=$('#rcprev');if(!el)return;const y=window.scrollY,a=document.activeElement,id=a&&a.id;rcDraw();const b=id&&document.getElementById(id);if(b){b.focus();try{b.setSelectionRange(b.value.length,b.value.length)}catch(e){}}window.scrollTo(0,y)}
+function rcLogo(inp){const f=inp.files&&inp.files[0];if(!f)return;if(!/^image\//.test(f.type)){toast('Choose a picture file');return}
+  const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{
+    // screen logo: up to 360 x 160, PNG
+    const k=Math.min(1,360/im.width,160/im.height),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);RCE.logo=c.toDataURL('image/png');
+    // printer logo: 1-bit, up to 384 dots wide (fits 58 and 80 mm paper), white background
+    const k2=Math.min(1,384/im.width,160/im.height),w=Math.max(8,Math.round(im.width*k2)),h=Math.max(1,Math.round(im.height*k2)),q=document.createElement('canvas');q.width=w;q.height=h;const g=q.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(im,0,0,w,h);
+    const px=g.getImageData(0,0,w,h).data,bw=Math.ceil(w/8),out=new Uint8Array(bw*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4,lum=px[i]*.3+px[i+1]*.59+px[i+2]*.11;if(lum<150)out[y*bw+(x>>3)]|=0x80>>(x&7)}
+    let bin='';out.forEach(b=>bin+=String.fromCharCode(b));RCE.lr={w:bw,h,d:btoa(bin)};
+    if(RCE.logo.length>150000){toast('That logo is too large. Try a simpler picture.');RCE.logo='';RCE.lr=null}rcDraw()};im.onerror=()=>toast('Could not read that picture');im.src=rd.result};rd.readAsDataURL(f)}
+function rdSave(){const r=RCE;S.rcpt={name:(r.name||'').trim()||'Bill Bex',addr:(r.addr||'').trim(),phone:(r.phone||'').trim(),web:(r.web||'').trim(),taxid:(r.taxid||'').trim(),footer:(r.footer||'').trim(),logo:r.logo||'',lr:r.lr||null,cashier:r.cashier?1:0,pts:r.pts?1:0,st:r.st||{}};save();closeM();render();toast('Receipt design saved')}
+
+/* ---- Tags: see, rename (or merge) and delete the tags on your items ---- */
+function tagModal(){const T=allTags(),n=t=>S.products.filter(p=>(p.tags||[]).includes(t)).length;
+  modal(`<b>Tags</b><span class="mute">Tags group items across categories, for filters, bulk edits and promotions. Add tags to items in the item editor or with Bulk edit in Inventory. Rename a tag here and every item changes with it.</span>
+  <div style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto">${T.map((t,i)=>`<div style="display:flex;gap:6px;align-items:center"><input value="${esc(t)}" aria-label="Tag ${esc(t)}" style="flex:1" onchange="tagRen(${i},this.value)" onkeydown="if(event.key==='Enter')this.blur()"><span class="mute" style="font-size:13px;min-width:62px;text-align:right">${n(t)} item${n(t)===1?'':'s'}</span><button onclick="closeM();F={...FB,tag:${esc(JSON.stringify(t))}};setView('inventory')">Show</button><button class="x" aria-label="Delete tag ${esc(t)}" onclick="tagDel(${i})">✕</button></div>`).join('')||'<div class="empty">No tags yet.</div>'}</div>
+  <button onclick="closeM()">Done</button>`)}
+function tagRen(i,v){const T=allTags(),old=T[i];v=String(v||'').trim();if(!old||v===old)return;if(!v){tagModal();return}
+  const ex=T.find(t=>t!==old&&t.toLowerCase()===v.toLowerCase());if(ex&&!confirm('"'+ex+'" already exists. Merge "'+old+'" into it?')){tagModal();return}const to=ex||v;
+  S.products.forEach(p=>{if((p.tags||[]).includes(old)){p.tags=[...new Set(p.tags.map(t=>t===old?to:t))]}});PR().forEach(p=>{if(p.at==='tag'&&p.v===old)p.v=to});save();render();tagModal();toast('Tag renamed')}
+function tagDel(i){const t=allTags()[i];if(!t||!confirm('Remove the tag "'+t+'" from every item?'))return;S.products.forEach(p=>{if(p.tags)p.tags=p.tags.filter(x=>x!==t)});save();render();tagModal();toast('Tag removed')}
+/* ---- end receipt design and tags ---- */
 /* ---- categories ----
    S.cats keeps the order of categories (the Register tabs) and categories that have no items yet.
    Categories used by items but not in S.cats go at the end, A to Z. */
@@ -2800,7 +2865,7 @@ document.addEventListener('keydown',e=>{
   if(e.key.length===1)scB+=e.key});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate','rcModal','rdSave','tagModal','tagRen','tagDel'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 if(location.hash==='#display')dispInit();else{
 syncStaff();checkMe();poke();
