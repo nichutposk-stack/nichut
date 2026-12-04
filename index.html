@@ -233,7 +233,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{}};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},cats:X.cats||[]};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
   X.locs.forEach(l=>{const stock={},price={};X.products.forEach(p=>{const o=p.L[l.id]||{};stock[p.id]=o.stock||0;if(o.price!=null)price[p.id]=o.price});
     P['pos_L_'+l.id]={stock,price,dl:(X.dl||{})[l.id]||{},pos:X.pos.filter(o=>(o.loc||L0)===l.id)}});
@@ -243,7 +243,7 @@ function parts(X){
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),cats:Array.isArray(g.cats)?g.cats:[],tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price),wh=nn(d.wh);
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id]});
@@ -631,7 +631,7 @@ function render(){
   const s=$('#search');if(s&&document.activeElement===document.body&&q){s.focus();s.setSelectionRange(q.length,q.length)}
 }
 function sellV(){
-  const cats=['All',...new Set(S.products.map(p=>p.cat))];
+  const cats=['All',...usedCats()];
   const list=S.products.filter(p=>(cat==='All'||p.cat===cat)&&p.name.toLowerCase().includes(q.toLowerCase()));
   const c=calc();
   return`<div class="sell"><section>
@@ -817,7 +817,7 @@ function pfDel(i){const f=PF()[i];if(!f||!confirm('Delete saved filter "'+f.n+'"
 function pfSave(){modal('<b>Save this filter</b><span class="mute">Saved filters show above the item list. Tap one to show those items again, then bulk edit them.</span><input id="pfn" placeholder="Name, e.g. Clearance disposables"><button class="pri big" onclick="pfSave2()">Save filter</button><button onclick="closeM()">Cancel</button>');$('#pfn').focus()}
 function pfSave2(){const n=$('#pfn').value.trim();if(!n){toast('Enter a name');return}const f={};Object.keys(FB).forEach(k=>{if(F[k])f[k]=F[k]});const ex=PF().find(x=>x.n.toLowerCase()===n.toLowerCase());if(ex)ex.f=f;else PF().push({n,f});save();closeM();render();toast('Filter saved')}
 function invV(){
-const L=fList(),cats=[...new Set(S.products.map(p=>p.cat))].sort(),sups=[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])].sort(),tg=allTags(),n=selP().length,allSel=L.length>0&&L.every(p=>psel.has(p.id)),act=fActive();
+const L=fList(),cats=usedCats(),sups=[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])].sort(),tg=allTags(),n=selP().length,allSel=L.length>0&&L.every(p=>psel.has(p.id)),act=fActive();
 const opt=(a,v,lab)=>'<option value="">'+lab+'</option>'+a.map((x,i)=>'<option value="'+i+'" '+(v===x?'selected':'')+'>'+esc(x)+'</option>').join('');
 const rq=isAdmin()?Object.entries(RQ()).sort((a,b)=>a[1].at-b[1].at):[],cq=isAdmin()?Object.entries(CQ()).sort((a,b)=>a[1].at-b[1].at):[];
 return`<div class="top"><h2>Inventory</h2></div>
@@ -1104,7 +1104,7 @@ function cnDiscard(){if(CN.q){CN=null;closeM();return}if(CN.rows.length&&!confir
 const cnSum=rows=>{const o={items:0,short:0,over:0,sv:0,ov:0,ok:0};rows.forEach(r=>{if(r.n==null)return;o.items++;const p=S.products.find(x=>x.id===r.id)||{},d=r.n-r.s,c=r.cost??p.cost??0;
   if(d<0){o.short-=d;o.sv-=d*c}else if(d>0){o.over+=d;o.ov+=d*c}else o.ok++});return o};
 function cntDraw(){const A=isAdmin(),SC=seeCost(),nm=id=>(S.products.find(p=>p.id===id)||{name:'?'}).name,ae=document.activeElement,fid=ae&&ae.id,fs=ae&&ae.selectionStart;
-  const t=cnSum(CN.rows),cats=[...new Set(S.products.filter(p=>!p.nt).map(p=>p.cat))].sort(),q=CN.q&&CQ()[CN.q],left=CN.rows.filter(r=>r.n==null).length;
+  const t=cnSum(CN.rows),cats=usedCats().filter(c=>S.products.some(p=>!p.nt&&p.cat===c)),q=CN.q&&CQ()[CN.q],left=CN.rows.filter(r=>r.n==null).length;
   $('#layer').innerHTML=`<div class="ipage" role="dialog" aria-label="Count stock"><div class="in">
   <div class="hd"><button onclick="CN&&!CN.q?(cnKeep(),CN=null,closeM()):cnDiscard()" aria-label="Back">← Back</button><h2>${q?'Approve stock count':'Count stock'}</h2></div>
   ${q?`<div class="panel" style="margin-bottom:12px">Counted by <b>${esc(q.by)}</b> on ${new Date(q.at).toLocaleString()} at ${esc(locName(q.loc))}. Check the differences, change any number, then apply.</div>`:''}
@@ -1199,8 +1199,46 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
     <span>Changes apply right away. An employee who is signed in sees them within a few seconds.</span></div></div>
   ${srvOn()?secPanel():''}
   <div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:8px"><h3 style="margin:0">Store settings</h3>
-   <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="locModal()">Locations and tax by store</button><button onclick="taxModal()">Default tax rate</button><button onclick="supModal()">Suppliers</button><button onclick="onlineModal()">Online selling</button>${srvOn()?'<button onclick="srvExport()">Download a backup</button>':''}</div></div>`}
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="locModal()">Locations and tax by store</button><button onclick="taxModal()">Default tax rate</button><button onclick="supModal()">Suppliers</button><button onclick="catModal()">Categories</button><button onclick="onlineModal()">Online selling</button>${srvOn()?'<button onclick="srvExport()">Download a backup</button>':''}</div></div>`}
 /* ---- end settings ---- */
+/* ---- categories ----
+   S.cats keeps the order of categories (the Register tabs) and categories that have no items yet.
+   Categories used by items but not in S.cats go at the end, A to Z. */
+const catList=()=>{const o=[];(S.cats||[]).forEach(c=>{c=String(c||'').trim();if(c&&!o.includes(c))o.push(c)});
+  [...new Set(S.products.map(p=>p.cat).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).forEach(c=>{if(!o.includes(c))o.push(c)});return o};
+const usedCats=()=>catList().filter(c=>S.products.some(p=>p.cat===c));
+const catN=c=>S.products.filter(p=>p.cat===c).length;
+function catModal(){S.cats=catList();
+  modal(`<b>Categories</b><span class="mute">This order is the order of the tabs on the Register. Rename a category here and every item in it moves with it. A category with no items stays here, ready to use, but only shows on the Register once it has items.</span>
+  <div style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto">${S.cats.map((c,i)=>`<div style="display:flex;gap:6px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:hsl(${hue(c)} 60% 48%);flex:none"></span><input value="${esc(c)}" aria-label="Name of category ${esc(c)}" style="flex:1;min-width:0" onchange="catRen(${i},this.value)" onkeydown="if(event.key==='Enter')this.blur()"><span class="mute" style="font-size:13px;white-space:nowrap;min-width:60px;text-align:right">${catN(c)} item${catN(c)===1?'':'s'}</span><button aria-label="Move ${esc(c)} up" ${i?'':'disabled'} onclick="catMove(${i},-1)">↑</button><button aria-label="Move ${esc(c)} down" ${i<S.cats.length-1?'':'disabled'} onclick="catMove(${i},1)">↓</button><button class="x" aria-label="Delete ${esc(c)}" onclick="catDel(${i})">✕</button></div>`).join('')||'<div class="empty">No categories yet. Add your first one below.</div>'}</div>
+  <div style="display:flex;gap:6px"><input id="catn" placeholder="New category name" aria-label="New category name" style="flex:1" onkeydown="if(event.key==='Enter')catAdd()"><button class="pri" onclick="catAdd()">Add</button></div>
+  <button onclick="closeM()">Done</button>`)}
+const catSame=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
+function catMoveItems(from,to){S.products.forEach(p=>{if(p.cat===from)p.cat=to});if(cat===from)cat=to;if(F.cat===from)F.cat=to}
+function catAdd(){const n=($('#catn').value||'').trim();if(!n){toast('Type a name for the category');return}
+  const ex=S.cats.find(c=>catSame(c,n));if(ex){toast('"'+ex+'" already exists');return}
+  S.cats.push(n);save();render();catModal();toast('Category "'+n+'" added');$('#catn').focus()}
+function catMove(i,d){const j=i+d;if(j<0||j>=S.cats.length)return;[S.cats[i],S.cats[j]]=[S.cats[j],S.cats[i]];save();render();catModal()}
+function catRen(i,v){const old=S.cats[i];v=String(v||'').trim();if(!old||v===old)return;
+  if(!v){toast("A category needs a name");catModal();return}
+  const ex=S.cats.find((c,j)=>j!==i&&catSame(c,v));
+  if(ex){if(!confirm('"'+ex+'" already exists. Move the '+catN(old)+' item(s) in "'+old+'" into "'+ex+'" and remove "'+old+'"?')){catModal();return}
+    catMoveItems(old,ex);S.cats.splice(i,1)}
+  else{catMoveItems(old,v);S.cats[i]=v}
+  save();render();catModal();toast('Category renamed')}
+function catDel(i){const c=S.cats[i];if(!c)return;const k=catN(c);
+  if(!k){if(!confirm('Delete the category "'+c+'"?'))return;S.cats.splice(i,1);save();render();catModal();return}
+  const others=S.cats.filter(x=>x!==c);
+  modal(`<b>Delete "${esc(c)}"</b><span class="mute">${k} item${k>1?'s are':' is'} in this category. Choose where to move ${k>1?'them':'it'} first.</span>
+  ${others.length?`<label class="f" for="catto">Move to</label><select id="catto" onchange="$('#catnew').value=''"><option value="">Choose a category</option>${others.map(x=>`<option>${esc(x)}</option>`).join('')}</select>`:''}
+  <label class="f" for="catnew">${others.length?'Or a new category':'New category'}</label><input id="catnew" placeholder="New category name" oninput="if(this.value&&$('#catto'))$('#catto').value=''">
+  <button class="pri big" onclick="catDel2(${i})">Move items and delete</button><button onclick="catModal()">Cancel</button>`)}
+function catDel2(i){const c=S.cats[i];if(!c)return;let to=(($('#catnew')||{}).value||'').trim()||(($('#catto')||{}).value||'');
+  if(!to){toast('Choose where to move the items');return}
+  const ex=S.cats.find(x=>x!==c&&catSame(x,to));if(ex)to=ex;else if(catSame(to,c)){toast('Choose a different category');return}
+  const k=catN(c);catMoveItems(c,to);S.cats.splice(i,1);if(!S.cats.includes(to))S.cats.splice(i,0,to);
+  save();render();catModal();toast('Moved '+k+' item'+(k>1?'s':'')+' to "'+to+'"')}
+/* ---- end categories ---- */
 function empPerms(){return`<div><label class="f">Employees</label>${users().filter(u=>u.role!=='admin').map(u=>{const n=u.n,j=esc(JSON.stringify(n)),ck=(k,t)=>`<label class="chk"><input type="checkbox" style="width:auto" ${rsHas(k,n)?'checked':''} onchange="rsSet('${k}',${j},this.checked)"> ${t}</label>`;
   return`<div class="row" style="align-items:center;gap:12px;flex-wrap:wrap"><b>${esc(n)}</b><span style="display:flex;gap:16px;flex-wrap:wrap">${ck('rc','Can receive stock')}${ck('ct','Can count stock')}${ck('cs','Can see costs')}</span></div>`}).join('')||'<span class="mute">No employees yet. Add them under Staff.</span>'}
   <span class="mute" style="font-size:13px">Receiving and counting add buttons to their menu. They enter quantities only, and nothing changes in stock until an admin approves it under Inventory. Costs are hidden from everyone without "Can see costs", on screen and in the data sent to their device.</span></div>`}
@@ -1213,7 +1251,7 @@ modal(`<div class="bm" style="display:flex;flex-direction:column;gap:10px"><b>Bu
 ${dl('btl',allTags())}${dl('btu',used)}
 <label>Price (all locations)</label><div class="two"><select id="bpm" aria-label="Price change"><option value="">Keep price</option><option value="set">Set to $</option><option value="pct">Change by %</option><option value="amt">Change by $</option></select><input id="bpv" type="number" step="0.01" placeholder="e.g. 10 or -10" aria-label="Price value"></div>
 <label>Category and supplier</label><div class="two"><input id="bcat" list="bcl" placeholder="New category" aria-label="New category"><input id="bsup" list="bsl" placeholder="New supplier" aria-label="New supplier"></div>
-${dl('bcl',[...new Set(S.products.map(p=>p.cat))])}${dl('bsl',[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])])}
+${dl('bcl',catList())}${dl('bsl',[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])])}
 <label>Stock at ${esc(locName())}</label><div class="two"><select id="bsm" aria-label="Stock change"><option value="">Keep stock</option><option value="set">Set to</option><option value="add">Add or remove</option></select><input id="bsv" type="number" step="1" placeholder="e.g. 10 or -5" aria-label="Stock value"></div>
 <label for="bdc">Discount</label><select id="bdc"><option value="">Keep as it is</option><option value="y">Can be discounted</option><option value="n">Always full price</option></select>
 <label for="btx">Sales tax</label><select id="btx"><option value="">Keep as it is</option><option value="n">Tax exempt (no sales tax)</option><option value="y">Taxed</option></select>
@@ -1244,7 +1282,7 @@ function prodModal(id){
   window.PIMG=undefined;
   const p=id?S.products.find(x=>x.id===id):{name:'',cat:'',cost:'',sup:'',L:{}};
   const row=(l,i)=>{const o=(p.L||{})[l.id]||{},pr=id?(o.price??p.base):'';return`<tr><td>${esc(l.name)}</td><td><input class='lp' type='number' step='0.01' min='0' style='width:110px' placeholder='Price' aria-label='Price at ${esc(l.name)}' value='${pr}'></td><td><input class='ls' type='number' min='0' style='width:100px' placeholder='0' aria-label='Stock at ${esc(l.name)}' value='${id?(o.stock||0):''}'></td></tr>`};
-  const cats=[...new Set(S.products.map(x=>x.cat))].sort(),ch=p.ch||[];
+  const cats=catList(),ch=p.ch||[];
   $('#layer').innerHTML=`<div class="ipage" role="dialog" aria-label="${id?'Edit item':'New item'}"><div class="in">
   <div class="hd"><button onclick="closeM()" aria-label="Back to items">← Items</button><h2>${id?esc(p.name):'New item'}</h2>${id?`<button onclick="labelModal([${id}])">Print label</button>`:''}</div>
   <div class="igrid">
@@ -1594,7 +1632,7 @@ const IK={search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path 
   scan:'<svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 9v6M10 9v6M14 9v6M17 9v6"/></svg>'};
 function sxToggle(k){sxOpen=sxOpen===k?'':k;render();setTimeout(()=>{const e=$(k==='cust'?'#scust':k==='disc'?'#sdisc':'');if(e)e.focus()},30)}
 function sellV2(){
-  const all=S.products,cats=[...new Set(all.map(p=>p.cat))],cnt=c=>all.filter(p=>p.cat===c).length,qq=q.trim().toLowerCase();
+  const all=S.products,cats=usedCats(),cnt=c=>all.filter(p=>p.cat===c).length,qq=q.trim().toLowerCase();
   const list=all.filter(p=>(cat==='All'||p.cat===cat)&&(p.name.toLowerCase().includes(qq)||(qq&&((p.bc||[]).includes(q.trim())||(p.pk||[]).some(k=>k.c===q.trim())))));
   const c=calc(),inC=id=>(cart.find(l=>l.id===id)||{}).qty||0,items=cart.reduce((a,l)=>a+l.qty,0),P=id=>S.products.find(x=>x.id===id)||{};
   const ini=n=>n.split(/\s+/).filter(w=>/^[A-Za-z0-9]/.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'•';
@@ -2028,7 +2066,7 @@ document.addEventListener('keydown',e=>{
   if(e.key.length===1)scB+=e.key});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 syncStaff();checkMe();poke();
 render();
