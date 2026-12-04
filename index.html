@@ -738,10 +738,10 @@ function idDate(s){if(!s)return null;let y,m,d;
   const t=new Date(y,m-1,d);return t.getFullYear()===y&&t.getMonth()===m-1&&t.getDate()===d?t:null}
 function idRead(raw,bg){
   raw=String(raw||'');if(!raw.trim())return;
-  const f=k=>{const x=new RegExp(k+'\\s*(\\d{8})').exec(raw);return x?x[1]:null};
+  const f=k=>{const x=new RegExp(k+'\\s*(\\d{8})','i').exec(raw);return x?x[1]:null};
   const dob=idDate(f('DBB')),exp=idDate(f('DBA')),now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   idErr='';
-  if(!dob)idErr="That isn't an ID barcode. Scan the large flat barcode on the back of the driver's licence or ID card.";
+  if(!dob)idErr=/ANSI|AAMVA/i.test(raw)?"The ID was read but its date of birth wasn't found ("+raw.length+" characters received). Scan it again, holding it still.":"That isn't an ID barcode. Scan the large flat barcode on the back of the driver's licence or ID card.";
   else{let age=today.getFullYear()-dob.getFullYear();if(today<new Date(today.getFullYear(),dob.getMonth(),dob.getDate()))age--;
     if(age<0||age>120)idErr='The date of birth on this ID could not be read. Scan it again.';
     else if(exp&&exp<today)idErr='This ID expired on '+exp.toLocaleDateString()+'. Ask for a valid ID.';
@@ -2050,16 +2050,31 @@ document.addEventListener('keydown',e=>{if(me||!lk.u||/INPUT|TEXTAREA|SELECT/.te
   if(/^\d$/.test(e.key))lkKey(e.key);else if(e.key==='Backspace')lkKey('<');else if(e.key==='Enter')lkGo()});
 ['pointerdown','keydown'].forEach(t=>document.addEventListener(t,poke,true));
 // Barcode scanners type fast and finish with Enter. Catch scans when no text box is focused.
-let scB='',scT=0,idB=null,idBT=0;
-// ID barcodes (AAMVA) always start with '@'. If one arrives while the payment window is open but the ID box isn't focused, send it there.
-document.addEventListener('keydown',e=>{const x=$('#idscan');if(!x||e.target===x||e.key!=='@')return;e.preventDefault();x.focus();x.value+='@';idQueue(x.value)},true);
+let scB='',scT=0;
+/* ID scanner (e.g. Zebra DS9308 in USB keyboard mode). A licence barcode arrives as a very fast burst of keys that starts with '@'
+   and contains "ANSI 6xxxxx". It is caught here wherever the cursor is (search box, cash box, ID box or nowhere) and never typed
+   into a field. The scanner sends the line breaks inside the barcode as Enter, Ctrl+J/M/^ or F-keys; inside a fast burst those
+   are blocked so Chrome doesn't act on them (Ctrl+J opens Downloads, F5 reloads). */
+let kb={s:'',t:0,el:null,v:null},idM=null,idMT=0;
+document.addEventListener('keydown',e=>{
+  if(/^(Shift|Control|Alt|Meta|CapsLock|AltGraph|NumLock|Dead)$/.test(e.key))return;
+  const t=Date.now(),fast=t-kb.t<60;kb.t=t;
+  const fk=/^F\d+$/.test(e.key),cp=(e.ctrlKey||e.metaKey)&&/^[acvxyz]$/i.test(e.key);
+  const ch=e.key.length===1&&!e.ctrlKey&&!e.metaKey?e.key:(e.key==='Enter'||e.key==='Tab'||e.ctrlKey||fk)?'\n':'';
+  if(idM!==null){e.preventDefault();e.stopPropagation();idM+=ch;clearTimeout(idMT);idMT=setTimeout(idEnd,500);return}
+  if(!fast){const a=document.activeElement;kb={s:'',t,el:a,v:a&&typeof a.value==='string'?a.value:null}}
+  kb.s+=ch;if(kb.s.length>400)kb.s=kb.s.slice(-400);
+  const at=kb.s[0]==='@';
+  if(!cp&&((fast&&(e.ctrlKey||fk))||(at&&ch==='\n'))){e.preventDefault();e.stopPropagation()}
+  if(/ANSI ?\d|AAMVA|DBB\d{8}/i.test(kb.s)){
+    e.preventDefault();e.stopPropagation();idM=kb.s;clearTimeout(idT);clearTimeout(idMT);idMT=setTimeout(idEnd,500);
+    const el=kb.el&&kb.el.id?document.getElementById(kb.el.id):kb.el;if(el&&kb.v!=null&&el.id!=='idscan'&&el.value!==kb.v){el.value=kb.v;el.dispatchEvent(new Event('input',{bubbles:true}))}}
+},true);
+function idEnd(){const r=idM;idM=null;kb.s='';if(!me)return;idRead(r,!$('#fin'))}
 document.addEventListener('keydown',e=>{
   if(!me||$('#layer').innerHTML)return;
   if(/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;
   const t=Date.now();
-  // An ID scanned straight onto the register (no window open): collect it all, including the scanner's Ctrl / F-key line breaks
-  if(idB!==null){if(!/^(Shift|Control|Alt|Meta|CapsLock)$/.test(e.key)){e.preventDefault();idB+=e.key.length===1&&!e.ctrlKey?e.key:'\n'}clearTimeout(idBT);idBT=setTimeout(()=>{const r=idB;idB=null;idRead(r,true)},600);scT=t;return}
-  if(e.key==='@'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&(t-scT>80||!scB)){e.preventDefault();idB='@';scB='';scT=t;idBT=setTimeout(()=>{const r=idB;idB=null;idRead(r,true)},600);return}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   if(t-scT>80)scB='';scT=t;
   if(e.key==='Enter'){if(scB.length>=3){e.preventDefault();scan(scB)}scB='';return}
