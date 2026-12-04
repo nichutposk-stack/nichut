@@ -10,7 +10,21 @@ const PORT = process.env.PORT || 3000;
 const SESSION_HOURS = 12;
 if (!process.env.DATABASE_URL) { console.error('DATABASE_URL is not set'); process.exit(1); }
 const local = /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL) || process.env.PGSSL === 'off';
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: local ? false : { rejectUnauthorized: false }, max: 5 });
+const rawPool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: local ? false : { rejectUnauthorized: false }, max: 8 });
+const { AsyncLocalStorage } = require('async_hooks');
+const bctx = new AsyncLocalStorage(); // which business this request / job belongs to (see "Businesses" below)
+const rwSql = sql => { const st = bctx.getStore(), b = st && st.b; if (!b || b === 'main') return sql; const s = 't_' + b; let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return sql.replace(/\bpos_(docs|img|inv|sig|sessions|esl|audit|seq)\b/g, s + '.pos_$1').replace('pg_advisory_xact_lock(7171)', 'pg_advisory_xact_lock(7171, ' + h + ')'); };
+const pool = { query: (sql, args) => rawPool.query(rwSql(sql), args), connect: async () => { const c = await rawPool.connect(); return { query: (s, a) => c.query(rwSql(s), a), release: () => c.release() }; } };
+const LEGACY = 'main';
+const biz = () => (bctx.getStore() || {}).b || LEGACY;
+const devOf = () => (bctx.getStore() || {}).dev || null;
+const schemaOf = b => b === LEGACY ? null : 't_' + b;
+const bq = (sep = '?') => biz() === LEGACY ? '' : sep + 'b=' + biz();
+class TMap extends Map { // a Map whose keys are kept apart per business
+  k(x) { return String(x).includes('\u0001') ? x : biz() + '\u0001' + x; }
+  get(x) { return super.get(this.k(x)); } set(x, v) { return super.set(this.k(x), v); } has(x) { return super.has(this.k(x)); } delete(x) { return super.delete(this.k(x)); }
+}
 
 const INDEX = path.join(__dirname, 'index.html'); // the till (POS), served at /pos
 const SITE = path.join(__dirname, 'site.html'); // the public website, served at /
@@ -349,7 +363,7 @@ async function eslItems(loc) {
 }
 const itemHash = i => crypto.createHash('sha1').update(JSON.stringify([i.barcode, i.name, i.price, i.category, i.taxExempt, i.ebt])).digest('hex').slice(0, 16);
 async function eslRow(loc) { const r = await pool.query('SELECT brand,cfg,sent,last FROM pos_esl WHERE loc=$1', [loc]); return r.rows[0] || null; }
-const eslBusy = new Map(), eslWant = new Map();
+const eslBusy = new TMap(), eslWant = new TMap();
 // Send what changed since the last successful send (or everything when all = true). One run per store at a time.
 async function eslSync(loc, all = false) {
   if (eslBusy.get(loc)) { eslWant.set(loc, eslWant.get(loc) || all); return eslBusy.get(loc); }
@@ -373,7 +387,7 @@ async function eslSync(loc, all = false) {
   return run;
 }
 // After prices change, send to the labels a few seconds later (changes are grouped).
-const eslTimers = new Map();
+const eslTimers = new TMap();
 function eslSoon(locs) { for (const loc of locs) { clearTimeout(eslTimers.get(loc)); eslTimers.set(loc, setTimeout(() => { eslTimers.delete(loc); eslSync(loc).catch(e => console.error('esl', e.message)); }, 4000)); } }
 async function eslAfterPush(ids) {
   try {
@@ -384,7 +398,7 @@ async function eslAfterPush(ids) {
   } catch (e) { console.error('esl', e.message); }
 }
 // Retry failed stores every 10 minutes.
-setInterval(async () => { try { const r = await pool.query('SELECT loc,last FROM pos_esl WHERE brand <> $1', ['file']); r.rows.filter(x => x.last && x.last.ok === false).forEach(x => eslSync(x.loc).catch(() => {})); } catch (e) {} }, 10 * 6e4).unref();
+setInterval(() => forEachBiz(async () => { try { const r = await pool.query('SELECT loc,last FROM pos_esl WHERE brand <> $1', ['file']); r.rows.filter(x => x.last && x.last.ok === false).forEach(x => eslSync(x.loc).catch(() => {})); } catch (e) {} }), 10 * 6e4).unref();
 const csvCell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + (/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"' : s; }; // also stops spreadsheet formula tricks
 
 // ---------- WooCommerce sync ----------
@@ -395,7 +409,7 @@ const csvCell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) || /^[
 const WOO = { url: (process.env.WOO_URL || '').replace(/\/+$/, ''), key: process.env.WOO_KEY || '', secret: process.env.WOO_SECRET || '' };
 // Public address of this app, so WooCommerce can download product images. Render sets RENDER_EXTERNAL_URL itself.
 const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
-const wooOn = () => !!(WOO.url && WOO.key && WOO.secret);
+const wooOn = () => !!(WOO.url && WOO.key && WOO.secret) && biz() === LEGACY; // WooCommerce keys in Render belong to the original business only
 let wooLast = null, wooBusy = false, wooTimer = null;
 async function woo(method, p, body) {
   const r = await fetch(WOO.url + '/wp-json/wc/v3' + p, { method, headers: { Authorization: 'Basic ' + Buffer.from(WOO.key + ':' + WOO.secret).toString('base64'), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -446,14 +460,14 @@ async function wooSync() {
   finally { wooBusy = false; }
   return wooLast;
 }
-const wooSoon = () => { if (!wooOn()) return; clearTimeout(wooTimer); wooTimer = setTimeout(() => wooSync().catch(e => console.error('woo', e)), 20000); };
+const wooSoon = () => { if (!wooOn() || biz() !== LEGACY) return; clearTimeout(wooTimer); wooTimer = setTimeout(() => wooSync().catch(e => console.error('woo', e)), 20000); };
 
 // ---------- sessions & sign-in ----------
 // ---------- sign-in protection ----------
 // Wrong PINs: each name gets 5 tries, then a lock that doubles each time (1 min, 2, 4 ... up to 1 hour).
 // Each network address gets 15 wrong PINs per 15 minutes (any names), then it is blocked for 30 minutes.
 // Every address is limited to 600 requests a minute. All of this is in memory and resets on restart.
-const tries = new Map(), ipFails = new Map(), ipHits = new Map();
+const tries = new TMap(), ipFails = new Map(), ipHits = new Map();
 const ipOf = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim().slice(0, 64);
 setInterval(() => { const t = Date.now();
   for (const [k, v] of tries) if (v.until < t && v.at < t - 864e5) tries.delete(k);
@@ -506,7 +520,7 @@ function secondStep(u, code) {
 }
 const adminByEmail = (us, em) => us.find(u => u.role === 'admin' && u.ac && u.h && u.em === em);
 // Short-lived steps between screens, kept in memory: password checked -> waiting for code; reset links.
-const tickets = new Map(), resets = new Map();
+const tickets = new TMap(), resets = new TMap();
 setInterval(() => { const t = Date.now(); for (const m of [tickets, resets]) for (const [k, v] of m) if (v.exp < t) m.delete(k); }, 6e4).unref();
 // Wrong password/code limits, shared with PIN sign-in: 5 per account then a growing lock, 15 per device per 15 minutes.
 function gateCheck(key, ip, now = Date.now()) {
@@ -580,12 +594,12 @@ function readBody(req, limit = 8 * 1024 * 1024) {
 // Texts: 8am-8pm store time (Washington's quiet hours), a monthly limit per person, business name + STOP in every text,
 // and no tobacco / vape words (US carriers block that content). Emails: unsubscribe link and the store's mailing address.
 const MKT_SECRET = process.env.MKT_SECRET || crypto.createHash('sha256').update('bbmkt:' + (process.env.DATABASE_URL || '')).digest('hex');
-const mtok = (kind, key) => { const p = Buffer.from(kind + ':' + key).toString('base64url'); return p + '.' + crypto.createHmac('sha256', MKT_SECRET).update(p).digest('base64url').slice(0, 24); };
+const mtok = (kind, key) => { const p = Buffer.from(kind + ':' + biz() + '|' + key).toString('base64url'); return p + '.' + crypto.createHmac('sha256', MKT_SECRET).update(p).digest('base64url').slice(0, 24); };
 const muntok = (t, kind) => {
   const [p, s] = String(t || '').split('.'); if (!p || !s) return null;
   const e = crypto.createHmac('sha256', MKT_SECRET).update(p).digest('base64url').slice(0, 24);
   if (s.length !== e.length || !crypto.timingSafeEqual(Buffer.from(s), Buffer.from(e))) return null;
-  const v = Buffer.from(p, 'base64url').toString(); return v.startsWith(kind + ':') ? v.slice(kind.length + 1) : null;
+  const v = Buffer.from(p, 'base64url').toString(), pre = kind + ':' + biz() + '|'; return v.startsWith(pre) ? v.slice(pre.length) : null;
 };
 const e164 = s => { let p = String(s || '').replace(/[^\d+]/g, ''); if (/^\d{10}$/.test(p)) p = '+1' + p; else if (/^1\d{10}$/.test(p)) p = '+' + p; return /^\+\d{8,15}$/.test(p) ? p : null; };
 const SHAFT = /\b(vape|vapes|vaping|vapor|e-?cig\w*|cig\w*|nicotine|tobacco|smok\w*|juul|e-?juice|e-?liquid|hookah|shisha|cbd|thc|kratom|cannabis|weed|delta-?8|pods?|disposables?|puffs?|mods?|coils?|cigar\w*|snus|zyn|alcohol|beer|wine|liquor|vodka|firearm\w*|guns?|ammo)\b/i;
@@ -601,8 +615,8 @@ function quietNow(tz) { // marketing texts only 8:00-19:59 in the store's time z
   return h < 8 || h >= 20;
 }
 async function smsSend(to, body) {
-  const { TWILIO_SID: sid, TWILIO_TOKEN: tk, TWILIO_FROM: from } = process.env;
-  if (!sid || !tk || !from) return 'Texts are not set up (TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM)';
+  const { sid, tk, from } = await twCreds();
+  if (!sid || !tk || !from) return biz() === LEGACY ? 'Texts are not set up (TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM)' : 'Texts are not set up: add your Twilio details in Settings > Integrations';
   try {
     const r = await fetch('https://api.twilio.com/2010-04-01/Accounts/' + encodeURIComponent(sid) + '/Messages.json', { method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(sid + ':' + tk).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ To: to, From: from, Body: body.slice(0, 1500) }) });
     if (!r.ok) { const j = await r.json().catch(() => ({})); return 'Text refused (' + r.status + (j.message ? ': ' + j.message : '') + ')'; }
@@ -637,7 +651,7 @@ async function sendOptins(key) {
     }
   }
   if (isObj(c.eml) && c.eml.rq && !consentOn(c.eml) && !(now - (c.eml.sent || 0) < 864e5) && c.em) {
-    const link = base() + '/c?t=' + mtok('e', key);
+    const link = base() + '/c?t=' + mtok('e', key) + bq('&');
     out.email = await emailSend(c.em, 'Please confirm: offers from ' + cfg.name,
       'Hi' + (c.nm ? ' ' + c.nm : '') + ',\n\nPlease confirm you want offers and rewards news from ' + cfg.name + ' by email:\n' + link + '\n\nIf you did not ask for this, ignore this email.\n\n' + cfg.name + (cfg.addr ? '\n' + cfg.addr : ''),
       '<p>Hi' + esch(c.nm ? ' ' + c.nm : '') + ',</p><p>Please confirm you want offers and rewards news from ' + esch(cfg.name) + ' by email.</p><p><a href="' + link + '" style="display:inline-block;background:#FF5A1F;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Yes, sign me up</a></p><p style="color:#777;font-size:12px">If you did not ask for this, ignore this email.<br>' + esch(cfg.name) + (cfg.addr ? '<br>' + esch(cfg.addr) : '') + '</p>') || 'sent';
@@ -665,9 +679,9 @@ function empCpn(cur, m) {
   for (const k of Object.keys(m).slice(0, 20)) { const v = m[k], o = old[k]; if (!isObj(o) || o.used || !isObj(v) || !isObj(v.used)) continue; out[k] = { used: { at: Number(v.used.at) || Date.now(), sale: Number(v.used.sale) || 0, by: String(v.used.by || '').slice(0, 60) } }; }
   return out;
 }
-let mktBusy = false;
+const mktBusy = new Set();
 async function runCampaign(id) { // sends one campaign in the background, one message at a time
-  if (mktBusy) return; mktBusy = true;
+  if (mktBusy.has(biz())) return; mktBusy.add(biz());
   try {
     const q = (s, a) => pool.query(s, a);
     const md = (await getDoc(q, 'pos_mkt')) || {}, camp = (md.camps || {})[id]; if (!isObj(camp) || camp.done) return;
@@ -691,7 +705,7 @@ async function runCampaign(id) { // sends one campaign in the background, one me
         if (!consentOn(c.eml) || !c.em) { res.skip++; note('not subscribed to email'); continue; }
         if (h.filter(x => x.ch === 'email').length >= 8) { res.skip++; note('monthly email limit reached'); continue; }
         if (!cfg.addr) { res.skip++; note('store mailing address missing'); continue; }
-        const unsub = base() + '/u?t=' + mtok('u', r.k), text = fill(camp.body);
+        const unsub = base() + '/u?t=' + mtok('u', r.k) + bq('&'), text = fill(camp.body);
         err = await emailSend(c.em, fill(camp.subj || 'A thank-you from ' + cfg.name), text + '\n\n' + (r.cpn ? 'Your code: ' + r.cpn + (vars.expires ? ' (use by ' + vars.expires + ')' : '') + '\nShow this at the counter. In-store only.\n\n' : '') + 'Unsubscribe: ' + unsub + '\n' + cfg.name + '\n' + cfg.addr,
           '<div style="font:15px/1.5 system-ui,sans-serif;max-width:520px"><p>' + esch(text).replace(/\n/g, '<br>') + '</p>' + (r.cpn ? '<p style="border:2px dashed #FF5A1F;border-radius:10px;padding:12px;text-align:center">Your code<br><b style="font-size:22px;letter-spacing:.06em">' + esch(r.cpn) + '</b>' + (vars.expires ? '<br><span style="color:#777">Use by ' + esch(vars.expires) + ' · in-store only</span>' : '') + '</p>' : '') + '<p style="color:#888;font-size:12px">' + esch(cfg.name) + '<br>' + esch(cfg.addr) + '<br><a href="' + unsub + '">Unsubscribe</a></p></div>', unsub);
         if (!err) h.push({ t: Date.now(), ch: 'email', c: id });
@@ -700,7 +714,7 @@ async function runCampaign(id) { // sends one campaign in the background, one me
       await new Promise(ok => setTimeout(ok, 250));
     }
     await tx(async qq => { const d = (await getDoc(qq, 'pos_mkt')) || {}; d.hist = { ...(d.hist || {}), ...hist }; d.camps = d.camps || {}; d.camps[id] = { ...(d.camps[id] || camp), ...res, done: Date.now(), list: undefined, n: (camp.list || []).length }; await putDoc(qq, 'pos_mkt', d); });
-  } catch (e) { console.error('campaign', e); } finally { mktBusy = false; }
+  } catch (e) { console.error('campaign', e); } finally { mktBusy.delete(biz()); }
 }
 function page(title, body) {
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esch(title) + '</title><style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f6f3ef;color:#222}main{max-width:460px;margin:0 auto;padding:28px 18px}h1{font-size:24px;margin:0 0 6px}.c{background:#fff;border-radius:16px;padding:20px;box-shadow:0 1px 4px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:10px}label{font-size:14px;color:#555}input{font:inherit;padding:10px 12px;border:1px solid #ccc;border-radius:10px}.ck{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#444}.ck input{margin-top:3px}button{font:inherit;font-weight:700;background:#FF5A1F;color:#fff;border:0;border-radius:12px;padding:12px}small{color:#777}.logo{color:#FF5A1F;font-weight:800;letter-spacing:.04em}</style></head><body><main><div class="logo">BILL BEX</div>' + body + '</main></body></html>';
@@ -709,11 +723,11 @@ async function mktPublic(req, res, url) { // pages customers open: join, confirm
   const q = (s, a) => pool.query(s, a), cfg = await mktCfg(q), H = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' };
   if (url.pathname === '/join') {
     return send(res, 200, page('Join ' + cfg.name, `<h1>Join ${esch(cfg.name)} rewards</h1><p>Earn points on every visit and get offers. You must be 21 or older.</p>
-<form class="c" method="post" action="/join"><label>Name<br><input name="nm" maxlength="60" required style="width:100%;box-sizing:border-box"></label>
+<form class="c" method="post" action="/join${bq()}"><label>Name<br><input name="nm" maxlength="60" required style="width:100%;box-sizing:border-box"></label>
 <label>Mobile number<br><input name="ph" type="tel" inputmode="tel" required style="width:100%;box-sizing:border-box"></label>
 <label>Email (optional)<br><input name="em" type="email" style="width:100%;box-sizing:border-box"></label>
 <label>Date of birth<br><input name="dob" type="date" required style="width:100%;box-sizing:border-box"></label>
-<label class="ck"><input type="checkbox" name="sms" value="1"><span>Text me offers. By checking this box I agree to receive recurring automated marketing text messages from ${esch(cfg.name)} at the number above. Consent is not a condition of purchase. Up to ${cfg.cap} msgs/month. Msg &amp; data rates may apply. Reply HELP for help, STOP to cancel. <a href="/sms-terms">Terms</a></span></label>
+<label class="ck"><input type="checkbox" name="sms" value="1"><span>Text me offers. By checking this box I agree to receive recurring automated marketing text messages from ${esch(cfg.name)} at the number above. Consent is not a condition of purchase. Up to ${cfg.cap} msgs/month. Msg &amp; data rates may apply. Reply HELP for help, STOP to cancel. <a href="/sms-terms${bq()}">Terms</a></span></label>
 <label class="ck"><input type="checkbox" name="eml" value="1"><span>Email me offers. Unsubscribe any time.</span></label>
 <input name="hp" style="display:none" tabindex="-1" autocomplete="off"><button>Join</button><small>We'll text or email you to confirm.</small></form>`), H);
   }
@@ -753,8 +767,8 @@ async function mktJoin(req, res) { // the public join form
 // Twilio calls this when a customer texts back (YES, STOP, HELP...). Set it as the number's "A message comes in" webhook.
 async function mktTwilio(req, res) {
   const raw = await new Promise((ok, bad) => { let n = 0; const ch = []; req.on('data', c => { n += c.length; if (n > 65536) { req.destroy(); bad(new Error('big')) } else ch.push(c) }); req.on('end', () => ok(Buffer.concat(ch).toString())); req.on('error', bad); });
-  const p = Object.fromEntries(new URLSearchParams(raw)), tk = process.env.TWILIO_TOKEN || '';
-  const want = crypto.createHmac('sha1', tk).update(base() + '/api/twilio/in' + Object.keys(p).sort().map(k => k + p[k]).join('')).digest('base64'), got = String(req.headers['x-twilio-signature'] || '');
+  const p = Object.fromEntries(new URLSearchParams(raw)), tk = (await twCreds()).tk || '';
+  const want = crypto.createHmac('sha1', tk).update(base() + '/api/twilio/in' + bq() + Object.keys(p).sort().map(k => k + p[k]).join('')).digest('base64'), got = String(req.headers['x-twilio-signature'] || '');
   if (!tk || got.length !== want.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want))) return send(res, 403, 'Bad signature');
   const from = e164(p.From), word = String(p.Body || '').trim().toUpperCase().replace(/[^A-Z]/g, ''), cfg = await mktCfg((s, a) => pool.query(s, a));
   const twiml = m => { res.writeHead(200, { 'Content-Type': 'text/xml' }); res.end('<?xml version="1.0" encoding="UTF-8"?><Response>' + (m ? '<Message>' + esch(m) + '</Message>' : '') + '</Response>'); };
@@ -771,11 +785,184 @@ async function mktTwilio(req, res) {
   return twiml('');
 }
 
+// =====================================================================================================
+// Businesses (multi-tenant). Every business has its own database schema (t_<id>) with the same tables
+// as the original business, which stays in the public schema (id 'main'). Each request runs inside the
+// business it belongs to (found from the till's device token, or ?b= on public pages), and every query is
+// pointed at that business's tables, so one business can never read or write another's data.
+// Global tables (bb_*) hold businesses, linked tills, link codes and billing.
+// =====================================================================================================
+async function initGlobal() {
+  await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_biz (id text PRIMARY KEY, name text NOT NULL, owner text, email text, created bigint NOT NULL, status text NOT NULL,
+    trial_end bigint, stores integer NOT NULL DEFAULT 1, dps integer NOT NULL DEFAULT 3, cus text, sub text, paid_until bigint, sec text, note text)`);
+  await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_dev (id text PRIMARY KEY, biz text NOT NULL, loc text NOT NULL, name text, created bigint NOT NULL, seen bigint, ip text)`);
+  await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_code (code text PRIMARY KEY, biz text NOT NULL, loc text NOT NULL, exp bigint NOT NULL, by text)`);
+  await rawPool.query(`DELETE FROM bb_code WHERE exp < $1`, [Date.now()]);
+}
+const bizCache = new Map();
+async function bizRow(id, fresh) {
+  if (id === LEGACY) return { id: LEGACY, name: 'Bill Bex', status: 'active', stores: 999, dps: 999, legacy: 1 };
+  const c = bizCache.get(id); if (!fresh && c && Date.now() - c.at < 15000) return c.row;
+  const r = (await rawPool.query('SELECT * FROM bb_biz WHERE id=$1', [id])).rows[0] || null;
+  if (r) bizCache.set(id, { at: Date.now(), row: r }); else bizCache.delete(id); return r;
+}
+const TRIAL_STORES = 3, GRACE = 7 * 864e5;
+// What a business may do right now: lock = can't record sales or change data (they can still sign in, export and pay).
+function bizState(r) {
+  if (!r) return { lock: 'unknown' };
+  if (r.legacy) return { status: 'active', stores: 999, dps: 999 };
+  const now = Date.now(), st = { status: r.status, stores: r.sub ? r.stores : Math.max(r.stores, TRIAL_STORES), dps: r.dps, trialEnd: r.trial_end ? Number(r.trial_end) : null, paidUntil: r.paid_until ? Number(r.paid_until) : null };
+  if (r.status === 'suspended') st.lock = 'suspended';
+  else if (r.status === 'trial' && now > Number(r.trial_end || 0)) st.lock = 'trial-ended';
+  else if (['canceled', 'unpaid', 'incomplete_expired'].includes(r.status)) st.lock = 'canceled';
+  else if (r.status === 'past_due' && now > Number(r.paid_until || 0) + GRACE) st.lock = 'past-due';
+  return st;
+}
+const seenAt = new Map();
+async function tenantRun(req, res, next) {
+  let b = LEGACY, dev = null, bad = '';
+  try {
+    const dt = String(req.headers['x-bb-dev'] || '');
+    if (/^[a-f0-9]{64}$/.test(dt)) {
+      const r = (await rawPool.query('SELECT id,biz,loc,name FROM bb_dev WHERE id=$1', [tokHash(dt)])).rows[0];
+      if (r && (r.biz === LEGACY || await bizRow(r.biz))) {
+        dev = r; b = r.biz;
+        if (Date.now() - (seenAt.get(r.id) || 0) > 6e4) { seenAt.set(r.id, Date.now()); rawPool.query('UPDATE bb_dev SET seen=$2, ip=$3 WHERE id=$1', [r.id, Date.now(), ipOf(req)]).catch(() => {}); }
+      } else bad = 'unlinked';
+    } else {
+      const q = new URL(req.url, 'http://x').searchParams.get('b') || '';
+      if (q && q !== LEGACY) { if (/^[a-z0-9]{6,12}$/.test(q) && await bizRow(q)) b = q; else bad = 'unknown'; }
+    }
+  } catch (e) { console.error('tenant', e.message); }
+  return bctx.run({ b, dev, bad }, () => next(req, res));
+}
+async function forEachBiz(fn) { // background jobs: run once for every business
+  await bctx.run({ b: LEGACY }, fn).catch(e => console.error('job', e.message));
+  for (const r of (await rawPool.query(`SELECT id FROM bb_biz WHERE status NOT IN ('canceled','suspended')`)).rows) await bctx.run({ b: r.id }, fn).catch(e => console.error('job', r.id, e.message));
+}
+async function newDevice(b, loc, name, req) {
+  const token = crypto.randomBytes(32).toString('hex');
+  await rawPool.query('INSERT INTO bb_dev (id,biz,loc,name,created,seen,ip) VALUES ($1,$2,$3,$4,$5,$5,$6)', [tokHash(token), b, loc, String(name || 'Till').slice(0, 40), Date.now(), req ? ipOf(req) : null]);
+  return token;
+}
+async function locsOf() { const g = (await getDoc((s, a) => pool.query(s, a), 'pos_g')) || {}; return Array.isArray(g.locs) ? g.locs : []; }
+// Twilio account for this business: the original business uses Render's settings, others their own (saved sealed).
+async function twCreds() {
+  if (biz() === LEGACY) return { sid: process.env.TWILIO_SID, tk: process.env.TWILIO_TOKEN, from: process.env.TWILIO_FROM };
+  const r = await bizRow(biz()), s = r && r.sec ? unseal(r.sec) || {} : {};
+  return { sid: s.tw_sid, tk: s.tw_tok, from: s.tw_from };
+}
+// ---------- Stripe (subscriptions: one price per store per month) ----------
+// Render > Environment: STRIPE_SECRET (sk_test_... or sk_live_...), STRIPE_PRICE (price_... monthly, per store),
+// STRIPE_WEBHOOK_SECRET (whsec_...). Webhook URL: https://<your site>/api/stripe/hook
+const stripeOn = () => !!(process.env.STRIPE_SECRET && process.env.STRIPE_PRICE);
+async function stripe(method, path, form) {
+  const r = await fetch('https://api.stripe.com/v1' + path, { method, headers: { Authorization: 'Bearer ' + process.env.STRIPE_SECRET, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form ? new URLSearchParams(form) : undefined });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && j.error.message) || 'Stripe ' + r.status); return j;
+}
+async function stripeSync(sub) { // copy a Stripe subscription onto the business
+  const id = (sub.metadata && sub.metadata.biz) || null; if (!id) return;
+  const qty = (sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].quantity) || 1;
+  const st = { active: 'active', trialing: 'active', past_due: 'past_due', unpaid: 'unpaid', canceled: 'canceled', incomplete: 'trial', incomplete_expired: 'canceled', paused: 'suspended' }[sub.status] || sub.status;
+  await rawPool.query('UPDATE bb_biz SET status=$2, stores=$3, sub=$4, cus=COALESCE($5,cus), paid_until=$6 WHERE id=$1', [id, st, qty, sub.status === 'canceled' ? null : sub.id, sub.customer || null, (sub.current_period_end || (sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].current_period_end) || 0) * 1000]);
+  bizCache.delete(id);
+}
+async function stripeHook(req, res) {
+  const raw = await new Promise((ok, bad) => { let n = 0; const ch = []; req.on('data', c => { n += c.length; if (n > 1e6) { req.destroy(); bad(new Error('big')) } else ch.push(c) }); req.on('end', () => ok(Buffer.concat(ch))); req.on('error', bad); });
+  const sec = process.env.STRIPE_WEBHOOK_SECRET || '', sig = String(req.headers['stripe-signature'] || ''), parts = Object.fromEntries(sig.split(',').map(x => x.split('=')).filter(x => x.length === 2).map(([k, v]) => [k.trim(), v]));
+  const want = crypto.createHmac('sha256', sec).update(parts.t + '.' + raw.toString('utf8')).digest('hex'), v1 = sig.split(',').filter(x => x.startsWith('v1=')).map(x => x.slice(3));
+  if (!sec || !parts.t || Math.abs(Date.now() / 1000 - Number(parts.t)) > 600 || !v1.some(v => v.length === want.length && crypto.timingSafeEqual(Buffer.from(v), Buffer.from(want)))) return send(res, 400, 'Bad signature');
+  const ev = JSON.parse(raw.toString('utf8')), o = ev.data && ev.data.object || {};
+  try {
+    if (ev.type === 'checkout.session.completed' && o.subscription) { const sub = await stripe('GET', '/subscriptions/' + o.subscription); if (!sub.metadata || !sub.metadata.biz) sub.metadata = { biz: o.client_reference_id }; await stripeSync(sub); }
+    else if (/^customer\.subscription\./.test(ev.type)) await stripeSync(o);
+    else if (ev.type === 'invoice.payment_failed' && o.subscription) { const sub = await stripe('GET', '/subscriptions/' + o.subscription); await stripeSync(sub); }
+  } catch (e) { console.error('stripe hook', e.message); return send(res, 500, 'Error'); }
+  return send(res, 200, { ok: true });
+}
+// ---------- public pages: sign up a new business ----------
+const signHits = new Map();
+function bizPage(title, body) { return page(title, body).replace('<main>', '<main style="max-width:520px">'); }
+async function signupPage(req, res, url) {
+  const H = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' };
+  if (req.method === 'GET') return send(res, 200, bizPage('Start your free trial', `<h1>Start your Bill Bex free trial</h1><p>14 days free, no card needed. Then ${esch(process.env.PRICE_TEXT || 'a monthly price per store')}.</p>
+<form class="c" method="post" action="/signup" id="f"><label>Business name<br><input name="biz" maxlength="60" required style="width:100%;box-sizing:border-box"></label>
+<label>First store name<br><input name="store" maxlength="40" placeholder="e.g. Main Street" required style="width:100%;box-sizing:border-box"></label>
+<label>Your name<br><input name="nm" maxlength="40" required style="width:100%;box-sizing:border-box"></label>
+<label>Email (for your account and billing)<br><input name="em" type="email" required style="width:100%;box-sizing:border-box"></label>
+<label class="ck"><input type="checkbox" name="ok" value="1" required><span>I agree to the <a href="/terms">terms of service</a> and <a href="/privacy">privacy policy</a>.</span></label>
+<input name="hp" style="display:none" tabindex="-1" autocomplete="off"><button>Create my account</button><small>Next you'll choose your owner PIN on this device. This device becomes your first till.</small></form>
+<p style="font-size:14px">Already have Bill Bex? <a href="/pos#link">Link a till</a> and enter a link code from Settings &gt; Devices.</p>`), H);
+  const raw = await new Promise((ok, bad) => { let n = 0; const ch = []; req.on('data', c => { n += c.length; if (n > 8192) { req.destroy(); bad(new Error('big')) } else ch.push(c) }); req.on('end', () => ok(Buffer.concat(ch).toString())); req.on('error', bad); });
+  const f = Object.fromEntries(new URLSearchParams(raw)), ip = ipOf(req), t = Date.now(), hh = (signHits.get(ip) || []).filter(x => t - x < 36e5); hh.push(t); signHits.set(ip, hh);
+  if (hh.length > 4 || f.hp) return send(res, 429, bizPage('Try later', '<h1>Please try again later</h1>'), H);
+  const name = String(f.biz || '').trim().slice(0, 60), store = String(f.store || '').trim().slice(0, 40) || 'Main store', nm = String(f.nm || '').trim().slice(0, 40), em = String(f.em || '').trim().toLowerCase().slice(0, 120);
+  if (!name || !nm || !okEmail(em) || !f.ok) return send(res, 400, bizPage('Check your details', '<h1>Please fill in every field</h1><p><a href="/signup">Go back</a></p>'), H);
+  let id; do { id = crypto.randomBytes(6).toString('base64').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8); } while (id.length < 8 || await bizRow(id, 1));
+  await rawPool.query(`CREATE SCHEMA t_${id}`);
+  await bctx.run({ b: id }, async () => {
+    await initDb();
+    await putDoc((s, a) => pool.query(s, a), 'pos_g', { locs: [{ id: 'main', name: store }], users: [], staff: [], products: [], sup: {}, taxRate: 0, held: [], exp: [], biz: name, rcpt: { name } });
+  });
+  await rawPool.query('INSERT INTO bb_biz (id,name,owner,email,created,status,trial_end,stores,dps) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, name, nm, em, t, 'trial', t + 14 * 864e5, 1, 3]);
+  bizCache.delete(id);
+  const dev = await newDevice(id, 'main', 'First till', req);
+  await bctx.run({ b: id }, () => audit('signup', nm, ip, name));
+  return send(res, 200, bizPage('Welcome', `<h1>Welcome to Bill Bex, ${esch(nm.split(' ')[0])}!</h1><p>Your business is ready. Opening your till…</p>
+<script>try{localStorage.setItem('bb-dev','${dev}');localStorage.setItem('bb-biz','${id}');localStorage.setItem('bb-owner',${JSON.stringify(nm).replace(/</g,'\\u003c')});localStorage.setItem('bb-email',${JSON.stringify(em).replace(/</g,'\\u003c')})}catch(e){}location.replace('/pos')</script>`), H);
+}
+// ---------- platform console (for you, the owner of Bill Bex) ----------
+// Render > Environment: PLATFORM_USER and PLATFORM_PASS. Open https://<your site>/platform
+function platformAuth(req) {
+  const u = process.env.PLATFORM_USER, p = process.env.PLATFORM_PASS; if (!u || !p || p.length < 12) return false;
+  const m = /^Basic (.+)$/.exec(req.headers.authorization || ''); if (!m) return false;
+  const [a, b] = Buffer.from(m[1], 'base64').toString().split(':'), ok = (x, y) => x && x.length === y.length && crypto.timingSafeEqual(Buffer.from(x), Buffer.from(y));
+  return ok(a, u) && ok(b || '', p);
+}
+async function platform(req, res, url) {
+  if (!platformAuth(req)) { res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Bill Bex platform"', 'Content-Type': 'text/plain' }); return res.end(process.env.PLATFORM_PASS ? 'Sign in' : 'Set PLATFORM_USER and PLATFORM_PASS (12+ characters) in Render first.'); }
+  if (req.method === 'POST') {
+    const raw = await new Promise(ok => { const ch = []; req.on('data', c => ch.push(c)); req.on('end', () => ok(Buffer.concat(ch).toString())); });
+    const f = Object.fromEntries(new URLSearchParams(raw)), id = String(f.id || '');
+    if (f.act === 'trial') await rawPool.query(`UPDATE bb_biz SET trial_end=GREATEST(trial_end,$2)+$3, status=CASE WHEN status='trial' OR sub IS NULL THEN 'trial' ELSE status END WHERE id=$1`, [id, Date.now(), 14 * 864e5]);
+    if (f.act === 'suspend') await rawPool.query(`UPDATE bb_biz SET status='suspended' WHERE id=$1`, [id]);
+    if (f.act === 'resume') await rawPool.query(`UPDATE bb_biz SET status=CASE WHEN sub IS NOT NULL THEN 'active' ELSE 'trial' END WHERE id=$1`, [id]);
+    if (f.act === 'dps') await rawPool.query(`UPDATE bb_biz SET dps=$2 WHERE id=$1`, [id, Math.min(50, Math.max(1, parseInt(f.v) || 3))]);
+    if (f.act === 'stores' && !(await bizRow(id, 1) || {}).sub) await rawPool.query(`UPDATE bb_biz SET stores=$2 WHERE id=$1`, [id, Math.min(100, Math.max(1, parseInt(f.v) || 1))]);
+    if (f.act === 'unlink') await rawPool.query(`DELETE FROM bb_dev WHERE id=$1`, [String(f.dev || '')]);
+    bizCache.delete(id); res.writeHead(303, { Location: '/platform' + (f.back ? '?id=' + encodeURIComponent(id) : '') }); return res.end();
+  }
+  const rows = (await rawPool.query('SELECT * FROM bb_biz ORDER BY created DESC')).rows, devs = (await rawPool.query('SELECT id,biz,loc,name,seen,ip,created FROM bb_dev')).rows, now = Date.now();
+  const net = ip => String(ip || '').split('.').slice(0, 3).join('.') || String(ip || '').split(':').slice(0, 3).join(':');
+  const H = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }, price = parseFloat(process.env.PRICE_PER_STORE || '0') || 0;
+  const one = url.searchParams.get('id'), btn = (id, act, label, extra) => `<form method="post" style="display:inline"><input type="hidden" name="id" value="${esch(id)}"><input type="hidden" name="act" value="${act}">${extra || ''}<input type="hidden" name="back" value="${one ? 1 : ''}"><button style="padding:4px 8px;font-size:12px">${label}</button></form>`;
+  const card = r => {
+    const st = bizState(r), d = devs.filter(x => x.biz === r.id), recent = d.filter(x => now - Number(x.seen || 0) < 7 * 864e5), byLoc = {};
+    recent.forEach(x => { (byLoc[x.loc] = byLoc[x.loc] || new Set()).add(net(x.ip)); });
+    const shared = Object.entries(byLoc).filter(([l, s]) => s.size > 1);
+    return `<tr><td><a href="/platform?id=${esch(r.id)}"><b>${esch(r.name)}</b></a><br><small>${esch(r.owner || '')} · ${esch(r.email || '')}</small></td><td>${esch(r.status)}${st.lock ? ' <b style="color:#c00">(' + st.lock + ')</b>' : ''}${r.status === 'trial' ? '<br><small>trial ends ' + new Date(Number(r.trial_end)).toLocaleDateString() + '</small>' : ''}</td>
+      <td>${r.stores}${r.sub ? '' : ' <small>(trial ' + TRIAL_STORES + ')</small>'}</td><td>${d.length} <small>(max ${r.dps}/store)</small>${shared.length ? '<br><b style="color:#c60">⚠ ' + shared.length + ' store(s) used from more than one network this week</b>' : ''}</td><td>${new Date(Number(r.created)).toLocaleDateString()}</td>
+      <td>${btn(r.id, 'trial', '+14 days trial')} ${r.status === 'suspended' ? btn(r.id, 'resume', 'Resume') : btn(r.id, 'suspend', 'Suspend')} ${btn(r.id, 'dps', 'Set tills/store', '<input name="v" size="2" value="' + r.dps + '">')}</td></tr>`;
+  };
+  if (one) {
+    const r = rows.find(x => x.id === one); if (!r) return send(res, 404, 'Not found');
+    const d = devs.filter(x => x.biz === one).sort((a, b) => Number(b.seen || 0) - Number(a.seen || 0));
+    return send(res, 200, bizPage(r.name, `<p><a href="/platform">← All businesses</a></p><h1>${esch(r.name)}</h1><table style="width:100%;font-size:14px">${card(r)}</table><h2>Tills</h2><table style="width:100%;font-size:14px"><tr><th align=left>Till</th><th align=left>Store</th><th align=left>Last seen</th><th align=left>Network</th><th></th></tr>${d.map(x => `<tr><td>${esch(x.name || '')}</td><td>${esch(x.loc)}</td><td>${x.seen ? new Date(Number(x.seen)).toLocaleString() : '–'}</td><td>${esch(x.ip || '')}</td><td>${btn(one, 'unlink', 'Unlink', '<input type="hidden" name="dev" value="' + esch(x.id) + '">')}</td></tr>`).join('')}</table>`).replace('max-width:520px', 'max-width:1000px'), H);
+  }
+  const act = rows.filter(r => r.status === 'active'), mrr = act.reduce((a, r) => a + r.stores * price, 0);
+  return send(res, 200, bizPage('Bill Bex platform', `<h1>Businesses</h1><p>${rows.length} businesses · ${act.length} paying · ${rows.filter(r => r.status === 'trial').length} on trial${price ? ' · about $' + mrr.toFixed(0) + '/month' : ''}</p>
+<table style="width:100%;font-size:14px;border-collapse:collapse" border="0" cellpadding="6"><tr><th align=left>Business</th><th align=left>Status</th><th align=left>Stores</th><th align=left>Tills</th><th align=left>Joined</th><th></th></tr>${rows.map(card).join('')}</table>`).replace('max-width:520px', 'max-width:1100px'), H);
+}
+
 const routes = {
   'GET /api/status': async () => {
-    const us = await users();
-    return { ok: true, setup: hasAdmin(us), staff: us.filter(u => u.h).map(u => ({ n: u.n, role: u.role, ...(u.role === 'admin' && u.ac ? { em: 1 } : {}) })), mail: mailOn() };
+    const st = bctx.getStore() || {};
+    if (st.bad === 'unlinked' || st.bad === 'unknown' || (biz() === LEGACY && !st.dev && process.env.LEGACY_OPEN === '0')) return { ok: true, link: 1, signup: 1 };
+    const us = await users(), r = await bizRow(biz());
+    return { ok: true, setup: hasAdmin(us), staff: us.filter(u => u.h).map(u => ({ n: u.n, role: u.role, ...(u.role === 'admin' && u.ac ? { em: 1 } : {}) })), mail: mailOn(),
+      biz: { id: biz(), name: r ? r.name : '', legacy: biz() === LEGACY ? 1 : 0, ...bizState(r), stripe: stripeOn() ? 1 : 0 }, dev: st.dev ? { loc: st.dev.loc, name: st.dev.name } : null };
   },
+
 
   // First run only: create the owner (admin) and upload this device's existing data.
   'POST /api/setup': async (req, b) => {
@@ -784,8 +971,10 @@ const routes = {
     const docs = isObj(b.docs) ? b.docs : {};
     const res = await tx(async q => {
       if (hasAdmin(await users(q))) return null;
+      const g0 = biz() !== LEGACY ? await getDoc(q, 'pos_g') : null; // a new business keeps the stores and name from sign-up
       for (const id in docs) if (DOC_ID.test(id) && isObj(docs[id])) await putDoc(q, id, docs[id]);
       const g = (await getDoc(q, 'pos_g')) || {};
+      if (g0) { g.locs = g0.locs; g.biz = g0.biz; g.rcpt = { ...(g0.rcpt || {}), ...(g.rcpt || {}), name: (g0.rcpt || {}).name || (g.rcpt || {}).name }; }
       g.users = (Array.isArray(g.users) ? g.users : []).filter(u => u && typeof u.n === 'string')
         .map(u => ({ n: u.n, role: u.role === 'admin' ? 'admin' : 'employee', ...(typeof u.h === 'string' && typeof u.s === 'string' ? { h: u.h, s: u.s } : {}) }));
       let u = g.users.find(x => x.n.toLowerCase() === name.toLowerCase());
@@ -976,7 +1165,13 @@ const routes = {
   // Save changes. ops: [{id, merge:{...deep patch, null deletes}, inc:{stock:{productId:+/-n}}}]
   'POST /api/push': async (req, b, who) => {
     if (!who) return [401, { error: 'Sign in' }];
-    const ops = Array.isArray(b.ops) ? b.ops.slice(0, 500) : [], priceDocs = [];
+    const bst = bizState(await bizRow(biz()));
+    if (bst.lock) return [402, { error: 'Your Bill Bex subscription needs attention: ' + bst.lock, lock: bst.lock }];
+    const ops = Array.isArray(b.ops) ? b.ops.slice(0, 500) : [], priceDocs = [], dv = devOf();
+    for (const op of ops) {
+      if (op && op.id === 'pos_g' && isObj(op.merge) && Array.isArray(op.merge.locs) && op.merge.locs.length > bst.stores) delete op.merge.locs; // more stores than the plan: ignored
+      if (op && dv && who.role !== 'admin' && ((String(op.id).startsWith('pos_S_') && !String(op.id).startsWith('pos_S_' + dv.loc + '_')) || (String(op.id).startsWith('pos_L_') && op.id !== 'pos_L_' + dv.loc))) op.id = ''; // employees: their till's store only
+    }
     const seq = await tx(async q => {
       for (const op of ops) {
         if (!op || !DOC_ID.test(op.id)) continue;
@@ -1124,8 +1319,8 @@ const routes = {
     } else {
       let ph = to.replace(/[^\d+]/g, ''); if (/^\d{10}$/.test(ph)) ph = '+1' + ph; else if (/^1\d{10}$/.test(ph)) ph = '+' + ph;
       if (!/^\+\d{8,15}$/.test(ph)) return [400, { error: 'Check the mobile number' }];
-      const { TWILIO_SID: sid, TWILIO_TOKEN: tok, TWILIO_FROM: from } = process.env;
-      if (!sid || !tok || !from) return [400, { error: 'Text receipts are not set up yet. In Render add TWILIO_SID, TWILIO_TOKEN and TWILIO_FROM.' }];
+      const { sid, tk: tok, from } = await twCreds();
+      if (!sid || !tok || !from) return [400, { error: biz() === LEGACY ? 'Text receipts are not set up yet. In Render add TWILIO_SID, TWILIO_TOKEN and TWILIO_FROM.' : 'Text receipts are not set up yet: add your Twilio details in Settings > Integrations.' }];
       const r = await fetch('https://api.twilio.com/2010-04-01/Accounts/' + encodeURIComponent(sid) + '/Messages.json', { method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(sid + ':' + tok).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ To: ph, From: from, Body: text.slice(0, 1500) }) });
       if (!r.ok) return [502, { error: 'The text service refused it (' + r.status + ')' }];
     }
@@ -1207,6 +1402,97 @@ const routes = {
     return ['raw', Buffer.from('\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'utf8'), 'text/csv; charset=utf-8'];
   },
 
+  // A till joins a business with a one-time code from Settings > Devices
+  'POST /api/link': async (req, b) => {
+    const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), ip = ipOf(req);
+    const wait = gateCheck('link:' + ip, ip); if (wait) return [429, { error: wait }];
+    const r = (await rawPool.query('SELECT * FROM bb_code WHERE code=$1', [tokHash(code)])).rows[0];
+    if (!r || Number(r.exp) < Date.now()) { await gateFail('link:' + ip, ip, 'link-fail', null); return [400, { error: 'That code is not right or has expired. Make a new one in Settings > Devices.' }]; }
+    const row = await bizRow(r.biz, 1); if (!row) return [400, { error: 'This business no longer exists' }];
+    const st = bizState(row), n = Number((await rawPool.query('SELECT count(*) AS n FROM bb_dev WHERE biz=$1 AND loc=$2', [r.biz, r.loc])).rows[0].n);
+    if (n >= st.dps) return [402, { error: 'This store already has ' + n + ' tills, the most the plan allows. Remove an old till in Settings > Devices first.' }];
+    await rawPool.query('DELETE FROM bb_code WHERE code=$1', [r.code]);
+    const dev = await newDevice(r.biz, r.loc, String(b.name || 'Till ' + (n + 1)), req);
+    await bctx.run({ b: r.biz }, () => audit('device-link', r.by, ip, r.loc));
+    return { ok: true, dev, biz: r.biz };
+  },
+  // Admin: the tills linked to this business
+  'GET /api/dev': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const rows = (await rawPool.query('SELECT id,loc,name,created,seen,ip FROM bb_dev WHERE biz=$1 ORDER BY created', [biz()])).rows, me = devOf();
+    return { devs: rows.map(r => ({ id: r.id.slice(0, 16), loc: r.loc, name: r.name, created: Number(r.created), seen: Number(r.seen || 0), ip: r.ip, me: me && me.id === r.id ? 1 : 0 })), ...bizState(await bizRow(biz())) };
+  },
+  'POST /api/dev/code': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const loc = String(b.loc || ''); if (!(await locsOf()).some(l => l.id === loc)) return [400, { error: 'Choose a store' }];
+    const st = bizState(await bizRow(biz())); if (st.lock) return [402, { error: 'Your subscription needs attention first (Settings > Billing)' }];
+    const n = Number((await rawPool.query('SELECT count(*) AS n FROM bb_dev WHERE biz=$1 AND loc=$2', [biz(), loc])).rows[0].n);
+    if (n >= st.dps) return [402, { error: 'This store already has ' + n + ' tills, the most your plan allows. Remove an old till first.' }];
+    const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = Array.from(crypto.randomBytes(8), x => ABC[x % 32]).join('');
+    await rawPool.query('INSERT INTO bb_code (code,biz,loc,exp,by) VALUES ($1,$2,$3,$4,$5)', [tokHash(code), biz(), loc, Date.now() + 36e5, who.n]);
+    await audit('device-code', who.n, ipOf(req), loc);
+    return { code: code.slice(0, 4) + '-' + code.slice(4), exp: Date.now() + 36e5 };
+  },
+  'POST /api/dev/edit': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const id = String(b.id || '').replace(/[^a-f0-9]/g, '');
+    const r = id.length >= 16 && (await rawPool.query('SELECT id,loc FROM bb_dev WHERE biz=$1 AND id LIKE $2', [biz(), id + '%'])).rows[0];
+    if (!r) return [404, { error: 'Till not found' }];
+    if (b.remove) { await rawPool.query('DELETE FROM bb_dev WHERE id=$1', [r.id]); await audit('device-remove', who.n, ipOf(req), r.loc); return { ok: true }; }
+    if (b.name) await rawPool.query('UPDATE bb_dev SET name=$2 WHERE id=$1', [r.id, String(b.name).slice(0, 40)]);
+    if (b.loc && b.loc !== r.loc) {
+      if (!(await locsOf()).some(l => l.id === b.loc)) return [400, { error: 'Unknown store' }];
+      const st = bizState(await bizRow(biz())), n = Number((await rawPool.query('SELECT count(*) AS n FROM bb_dev WHERE biz=$1 AND loc=$2', [biz(), b.loc])).rows[0].n);
+      if (n >= st.dps) return [402, { error: 'That store already has the most tills your plan allows' }];
+      await rawPool.query('UPDATE bb_dev SET loc=$2 WHERE id=$1', [r.id, b.loc]); await audit('device-move', who.n, ipOf(req), r.loc + ' → ' + b.loc);
+    }
+    return { ok: true };
+  },
+  // Admin: subscription
+  'GET /api/billing': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const r = await bizRow(biz(), 1);
+    return { ...bizState(r), legacy: biz() === LEGACY ? 1 : 0, stripe: stripeOn() ? 1 : 0, hasSub: r && r.sub ? 1 : 0, price: process.env.PRICE_TEXT || '', locs: (await locsOf()).length };
+  },
+  'POST /api/billing/checkout': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    if (!stripeOn()) return [400, { error: 'Billing is not switched on yet' }];
+    const r = await bizRow(biz(), 1); if (!r || biz() === LEGACY) return [400, { error: 'Nothing to pay for this business' }];
+    const qty = Math.max(1, (await locsOf()).length), f = { mode: 'subscription', 'line_items[0][price]': process.env.STRIPE_PRICE, 'line_items[0][quantity]': String(qty), client_reference_id: biz(), 'subscription_data[metadata][biz]': biz(), allow_promotion_codes: 'true', success_url: base() + '/pos#billing=ok', cancel_url: base() + '/pos#billing=cancel' };
+    if (r.cus) f.customer = r.cus; else if (r.email) f.customer_email = r.email;
+    if (r.status === 'trial' && Number(r.trial_end) > Date.now() + 2 * 864e5) f['subscription_data[trial_end]'] = String(Math.floor(Number(r.trial_end) / 1000));
+    try { const ss = await stripe('POST', '/checkout/sessions', f); await audit('billing-checkout', who.n, ipOf(req), qty + ' stores'); return { url: ss.url }; } catch (e) { return [502, { error: e.message }]; }
+  },
+  'POST /api/billing/portal': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const r = await bizRow(biz(), 1); if (!stripeOn() || !r || !r.cus) return [400, { error: 'No billing account yet' }];
+    try { const ps = await stripe('POST', '/billing_portal/sessions', { customer: r.cus, return_url: base() + '/pos' }); return { url: ps.url }; } catch (e) { return [502, { error: e.message }]; }
+  },
+  'POST /api/billing/stores': async (req, b, who) => { // change how many stores are paid for
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const n = Math.min(100, Math.max(1, parseInt(b.n) || 1)), r = await bizRow(biz(), 1); if (!r || !r.sub || !stripeOn()) return [400, { error: 'Subscribe first (Settings > Billing)' }];
+    const have = (await locsOf()).length; if (n < have) return [400, { error: 'Remove a store first: you have ' + have + ' stores set up' }];
+    try { const sub = await stripe('GET', '/subscriptions/' + r.sub), item = sub.items.data[0]; await stripe('POST', '/subscription_items/' + item.id, { quantity: String(n), proration_behavior: 'create_prorations' }); await stripeSync(await stripe('GET', '/subscriptions/' + r.sub)); await audit('billing-stores', who.n, ipOf(req), String(n)); return { ok: true, stores: n }; } catch (e) { return [502, { error: e.message }]; }
+  },
+  // Admin: this business's own Twilio account for texts
+  'GET /api/integrations': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    if (biz() === LEGACY) return { legacy: 1 };
+    const r = await bizRow(biz(), 1), s = r && r.sec ? unseal(r.sec) || {} : {};
+    return { tw: !!(s.tw_sid && s.tw_tok && s.tw_from), tw_from: s.tw_from || '', hook: base() + '/api/twilio/in' + bq() };
+  },
+  'POST /api/integrations': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    if (biz() === LEGACY) return [400, { error: 'This business uses the settings in Render' }];
+    const r = await bizRow(biz(), 1), s = r && r.sec ? unseal(r.sec) || {} : {};
+    if (b.clear) { delete s.tw_sid; delete s.tw_tok; delete s.tw_from; }
+    else { const sid = String(b.sid || '').trim(), tk = String(b.tok || '').trim(), from = e164(b.from);
+      if (!/^AC[0-9a-f]{32}$/i.test(sid)) return [400, { error: 'The Account SID starts with AC' }]; if (!from) return [400, { error: 'Enter your Twilio phone number' }];
+      if (tk) s.tw_tok = tk; else if (!s.tw_tok) return [400, { error: 'Enter the Auth Token' }]; s.tw_sid = sid; s.tw_from = from; }
+    await rawPool.query('UPDATE bb_biz SET sec=$2 WHERE id=$1', [biz(), seal(s)]); bizCache.delete(biz()); await audit('integrations', who.n, ipOf(req), 'twilio');
+    return { ok: true };
+  },
+
   // Admin: download everything as one JSON file (keep it safe; free databases expire).
   'GET /api/export': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
@@ -1232,7 +1518,8 @@ function secure(res) {
   res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
 }
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer((req, res) => tenantRun(req, res, handleReq));
+async function handleReq(req, res) {
   const url = new URL(req.url, 'http://x');
   secure(res);
   if (url.pathname.startsWith('/img/')) res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); // product pictures are shown on your online shop
@@ -1269,6 +1556,12 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': r.rows[0].mime, 'Cache-Control': 'public, max-age=31536000, immutable' });
       return res.end(r.rows[0].data);
     }
+    if (url.pathname === '/signup') { if (tooMany(req)) return send(res, 429, 'Too many requests'); return signupPage(req, res, url); }
+    if (url.pathname === '/platform') return platform(req, res, url);
+    if (url.pathname === '/api/stripe/hook' && req.method === 'POST') return stripeHook(req, res);
+    { const st = bctx.getStore() || {};
+      if (url.pathname.startsWith('/api/') && !['/api/status', '/api/link', '/api/twilio/in'].includes(url.pathname) && (st.bad || (biz() !== LEGACY && !st.dev) || (biz() === LEGACY && !st.dev && process.env.LEGACY_OPEN === '0')))
+        return send(res, 401, { error: 'This till is not linked to a business', link: 1 }); }
     if (['/join', '/c', '/u', '/sms-terms'].includes(url.pathname) || url.pathname === '/api/twilio/in') {
       if (tooMany(req)) return send(res, 429, 'Too many requests');
       if (url.pathname === '/api/twilio/in' && req.method === 'POST') return mktTwilio(req, res);
@@ -1283,6 +1576,7 @@ const server = http.createServer(async (req, res) => {
     const body = req.method === 'POST' ? await readBody(req, lim) : {};
     const who = url.pathname === '/api/status' || url.pathname === '/api/setup' || url.pathname === '/api/login' || AUTH_ROUTES.has(url.pathname) ? null : await whoIs(req);
     const out = await h(req, body, who, url);
+    if (out && !Array.isArray(out) && out.token && !devOf() && biz() === LEGACY) { const ls = await locsOf(); out.dev = await newDevice(LEGACY, (ls[0] && ls[0].id) || 'main', 'Till', req); out.biz = LEGACY; }
     if (Array.isArray(out) && out[0] === 'raw') { res.writeHead(200, { 'Content-Type': out[2] || 'application/octet-stream', 'Cache-Control': 'private, max-age=3600', 'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'", 'Content-Disposition': 'inline' }); return res.end(out[1]); }
     if (Array.isArray(out)) return send(res, out[0], out[1], out[2]);
     return send(res, 200, out);
@@ -1290,8 +1584,8 @@ const server = http.createServer(async (req, res) => {
     console.error(e);
     send(res, e.code === 413 ? 413 : e.code === 400 ? 400 : 500, { error: e.code === 413 ? 'Too much data' : e.code === 400 ? 'Bad request' : 'Server error' });
   }
-});
+}
 
 server.requestTimeout = 60000; server.headersTimeout = 20000; // slow or stuck connections are closed
-initDb().then(() => server.listen(PORT, () => console.log('Till POS on port ' + PORT)))
+initGlobal().then(() => initDb()).then(() => server.listen(PORT, () => console.log('Till POS on port ' + PORT)))
   .catch(e => { console.error('Database setup failed', e); process.exit(1); });

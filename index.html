@@ -223,7 +223,9 @@ const $=s=>document.querySelector(s);
 const money=n=>n==null||Number.isNaN(n)?'–':'$'+(Math.round(n*100)/100).toFixed(2); // '–' when a cost is hidden
 const esc=s=>String(s).replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c])); // safe in any HTML attribute
 const hue=c=>{let h=0;for(const ch of c)h=(h*31+ch.charCodeAt(0))%360;return h};
-const KEY='till-vape-v1';
+let DEV='',BIZ='main';try{DEV=localStorage.getItem('bb-dev')||'';BIZ=localStorage.getItem('bb-biz')||'main'}catch(e){}
+const KEY='till-vape-v1'+(BIZ!=='main'?'-'+BIZ:'');
+{const _f=window.fetch.bind(window);window.fetch=(u,o)=>{if(typeof u==='string'&&u.startsWith('/api/')&&DEV){o=o||{};o.headers={...(o.headers||{}),'X-BB-Dev':DEV}}return _f(u,o)}}
 const seed=()=>({
   taxRate:8,receiptNo:1000,
   products:[
@@ -237,7 +239,8 @@ const seed=()=>({
   sales:[],held:[]
 });
 let CUR='';try{CUR=localStorage.getItem('till-loc')||''}catch(e){}
-let S;try{S=JSON.parse(localStorage.getItem(KEY))||seed()}catch(e){S=seed()}
+const fresh=()=>BIZ!=='main'?{...seed(),taxRate:0,products:[],sales:[],cust:{}}:seed();
+let S;try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}
 S.pos=S.pos||[];S.sup=S.sup||{};S.staff=S.staff||['Alex','Sam','Jo'];S.cust=S.cust||{};S.exp=S.exp||[];S.pf=S.pf||[];norm();S.products.forEach(p=>{if(p.cost==null)p.cost=Math.round(p.price*55)/100});
 let cdb=null,cuid=null,ctimer=0,last={},cex={},pushing=false,again=false;
 const cset=t=>{const e=document.getElementById('cloud');if(e)e.textContent=t};
@@ -354,12 +357,17 @@ async function lockNow(){
   if(srvOn()&&await srvStatus())drawLock()}
 function poke(){clearTimeout(idleT);if(me)idleT=setTimeout(()=>{if(me){lockNow();toast('Locked after '+IDLE_MIN+' minutes without use')}},IDLE_MIN*60e3)}
 const signList=()=>srvOn()?(SRV.staff||[]):users().filter(u=>u.h);
-function lockV(){
+let LINKMODE=location.hash==='#link';
+function linkMode(on){LINKMODE=on;try{history.replaceState(null,'',on?'#link':location.pathname+location.search)}catch(e){}drawLock()}
+function lockV(){const h=lockV0();if(LINKMODE||(SRV&&SRV.link)||DEV||!srvOn())return h;
+  return h+`<div style="text-align:center;margin-top:14px;font-size:14px"><button type="button" class="lnk" onclick="linkMode(true)">Link this till to a different business</button></div>`}
+function lockV0(){
+  if((SRV&&SRV.link)||(LINKMODE&&!DEV))return linkV();
   if(srvState==='checking')return`<div class="card"><div class="logo"><svg viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg></div><h2 style="margin:0">Connecting…</h2><span class="mute">Opening your POS. If it was asleep this can take up to a minute.</span></div>`;
   const ready=signList();
   if(srvOn()?!SRV.setup:!admins().length)return`<div class="card"><div class="logo"><svg viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg></div><h2 style="margin:0">Set up the owner account</h2>
     <span class="mute">This is an admin account. Admins can use every page, change prices and stock, refund sales and manage staff. Employees you add later can only use the Register and count their own cash drawer.</span>
-    <input id="sn0" placeholder="Your name" autocomplete="off" aria-label="Your name">
+    <input id="sn0" value="${esc((()=>{try{return localStorage.getItem('bb-owner')||''}catch(e){return''}})())}" placeholder="Your name" autocomplete="off" aria-label="Your name">
     <input id="sp0" type="password" inputmode="numeric" autocomplete="new-password" placeholder="PIN, 6 to 8 digits" aria-label="PIN">
     <input id="sp1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Repeat PIN" aria-label="Repeat PIN">
     <button class="pri big" onclick="setupAdmin()">Create admin account</button></div>`;
@@ -452,7 +460,7 @@ function acctV(){const a=lk.acct=lk.acct||{step:1};
     <button class="pri big">Turn on</button></form></div>`;
   return`<div class="card">${LOGO}<h2 style="margin:0">Secure your admin account</h2>
     <span class="mute">Admins now sign in with an email, a password and a code from an authenticator app on their phone. Employees keep using their PIN at the register.</span>
-    <form onsubmit="acctStart();return false"><input id="ae" type="email" autocomplete="username" placeholder="Your email" aria-label="Your email" autofocus>
+    <form onsubmit="acctStart();return false"><input id="ae" type="email" value="${esc((()=>{try{return localStorage.getItem('bb-email')||''}catch(e){return''}})())}" autocomplete="username" placeholder="Your email" aria-label="Your email" autofocus>
     <input id="ap" type="password" autocomplete="new-password" placeholder="New password, at least 10 characters" aria-label="New password">
     <input id="ap2" type="password" autocomplete="new-password" placeholder="Repeat password" aria-label="Repeat password">${lkMsg()}
     <button class="pri big">Continue</button></form><button type="button" class="lnk" onclick="lockNow()">Sign out</button></div>`}
@@ -656,7 +664,7 @@ const isO=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 function ddiff(a,b){if(isO(a)&&isO(b)){const o={};let any=false;for(const k in b){const d=ddiff(a[k],b[k]);if(d!==undefined){o[k]=d;any=true}}for(const k in a)if(!(k in b)){o[k]=null;any=true}return any?o:undefined}
   return JSON.stringify(a)===JSON.stringify(b)?undefined:(b===undefined?null:b)}
 async function api(m,u,b){const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json',...(stok?{Authorization:'Bearer '+stok}:{})},body:b?JSON.stringify(b):undefined});
-  let j={};try{j=await r.json()}catch(e){}if(r.status===401&&stok&&u!=='/api/login')srvLost();return{ok:r.ok,status:r.status,j}}
+  let j={};try{j=await r.json()}catch(e){}if(r.status===401&&j.link&&u!=='/api/link'){try{localStorage.removeItem('bb-dev')}catch(e){}DEV='';SRV={ok:true,link:1};me=null;stok='';render();return{ok:false,status:401,j}}if(r.status===401&&stok&&u!=='/api/login')srvLost();return{ok:r.ok,status:r.status,j}}
 async function srvStatus(){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),70000);const r=await fetch('/api/status',{signal:c.signal,cache:'no-store'});clearTimeout(t);
   if(!r.ok)throw 0;const j=await r.json();if(!j||!j.ok)throw 0;SRV=j;return true}catch(e){return false}}
 async function srvInit(){
@@ -692,7 +700,7 @@ async function srvPush(){
   }catch(e){ok=false;if(stok){cset('Not saved yet, retrying…');clearTimeout(ctimer);ctimer=setTimeout(()=>{ctimer=0;srvPush()},10000)}}
   pushing=false;if(again){again=false;return srvPush()}return ok}
 async function srvFlush(){clearTimeout(ctimer);ctimer=0;if(sdirty||pushing)await srvPush()}
-async function srvSignIn(j){stok=j.token;me=j.me;try{sessionStorage.setItem('till-tok',stok);sessionStorage.setItem('till-me',JSON.stringify(me))}catch(e){}
+async function srvSignIn(j){if(j.dev){DEV=j.dev;BIZ=j.biz||'main';try{localStorage.setItem('bb-dev',DEV);localStorage.setItem('bb-biz',BIZ)}catch(e){}}stok=j.token;me=j.me;try{sessionStorage.setItem('till-tok',stok);sessionStorage.setItem('till-me',JSON.stringify(me))}catch(e){}
   lk={u:null,pin:'',msg:''};fails=0;if(!(await srvLoadAll()))return;cashier=me.n;if(!canSee(view))view='sell';poke();startPoll();render()}
 function srvLost(){stok='';me=null;clearInterval(spollT);try{sessionStorage.removeItem('till-tok');sessionStorage.removeItem('till-me')}catch(e){}closeM();render();toast('Signed out. Please sign in again.')}
 async function srvUsers(b){await srvFlush();const r=await api('POST','/api/users',b).catch(()=>null);
@@ -733,14 +741,14 @@ function setView(v){if(v==='settings')ESLD=null;if(v==='settings')SEC=null;if(!c
 
 function render(){
   const IC0={sell:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',inventory:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .8 3.2 2.6 3.8 5.5"/>',insights:'<path d="M12 3a6 6 0 00-3 11.2V17h6v-2.8A6 6 0 0012 3zM9.5 21h5"/>',orders:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',daily:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',dashboard:'<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>',time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',drawer:'<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="2.5"/><path d="M6 10v6M18 10v6"/>'};const IC={...IC0,settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'};
-  checkMe();drawLock();if(!cart.length)splits=[];
+  checkMe();drawLock();if(me&&!isAdmin()&&SRV&&SRV.dev&&S.locs.some(l=>l.id===SRV.dev.loc))CUR=SRV.dev.loc;if(!cart.length)splits=[];
   if(!me||srvState==='checking'){$('#nav').innerHTML='';$('#app').innerHTML='';return}
   if(!canSee(view))view='sell';
   $('#nav').innerHTML=Object.keys(IC).filter(canSee).map(v=>`<button class="${view===v?'on':''}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}${v==='inventory'&&isAdmin()&&Object.keys(RQ()).length+Object.keys(CQ()).length?' ('+(Object.keys(RQ()).length+Object.keys(CQ()).length)+')':''}</button>`).join('')
     +(empRcv()?`<button onclick="rcvOpen()" title="Receive a delivery of stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive</button>`:'')
     +(empCnt()?`<button onclick="cntOpen()" title="Count the stock on the shelves"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM6 6h2M16 6h2M6 6v14h12V6"/><path d="M9 12l2 2 4-4"/></svg>Count</button>`:'')
     +`<button onclick="lockNow()" title="Signed in as ${esc(me.n)} (${ROLES[me.role]}). Tap to lock."><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Lock</button>`;
-  $('#app').innerHTML=(!isAdmin()&&!EMP_VIEWS.includes(view)?`<div class="panel mute" style="margin-bottom:10px;padding:8px 14px">View only. Ask an admin to make changes.</div>`:'')+(view==='dashboard'||view==='sell'||view==='customers'?'':locBar())+(view==='customers'?custV():view==='dashboard'?dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():view==='drawer'?drawerV():view==='time'?timeV():view==='settings'?settingsV():repV());
+  $('#app').innerHTML=bizBanner()+(!isAdmin()&&!EMP_VIEWS.includes(view)?`<div class="panel mute" style="margin-bottom:10px;padding:8px 14px">View only. Ask an admin to make changes.</div>`:'')+(view==='dashboard'||view==='sell'||view==='customers'?'':locBar())+(view==='customers'?custV():view==='dashboard'?dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():view==='drawer'?drawerV():view==='time'?timeV():view==='settings'?settingsV():repV());
   if(view==='time')sigInit();
   if(view==='sell')dispSend();
   const s=$('#search');if(s&&document.activeElement===document.body&&q){s.focus();s.setSelectionRange(q.length,q.length)}
@@ -965,7 +973,7 @@ ${rq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-dire
 ${n?`<div class="bulkbar"><b>${n} item${n>1?'s':''} selected</b><button class="pri" onclick="bulkModal()">Bulk edit</button><button onclick="labelModal(selP().map(p=>p.id))">Print labels</button><button onclick="psel.clear();render()">Deselect all</button></div>`:''}
 <div class="panel scroll"><div class="row" style="margin-bottom:8px"><b>${act?L.length+' of '+S.products.length+' items':'Items and stock'}</b><span><button onclick="prodModal()">Add item</button> <button class="pri" onclick="rcvOpen()">Receive stock</button> <button onclick="cntOpen()">Count stock</button> <button onclick="cntHistory()">Past counts</button> <button onclick="rcvHistory()">Delivery history</button> <button onclick="xferModal()">Transfer stock</button> <button onclick="taxModal()">Tax rate</button> <button onclick="onlineModal()">Online selling</button></span></div>
 <table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" aria-label="Select all shown items" ${allSel?'checked':''} ${L.length?'':'disabled'} onchange="selAll(this.checked)"></th><th>Item</th><th>Category</th><th>Tags</th><th class="num">Price</th><th class="num">Stock here</th><th>Stock by store</th><th></th></tr></thead><tbody>
-${L.map(p=>`<tr><td><input type="checkbox" style="width:auto" aria-label="Select ${esc(p.name)}" ${psel.has(p.id)?'checked':''} onchange="pick(${p.id},this.checked)"></td><td>${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}" alt="" loading="lazy" style="width:30px;height:30px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">`:''}${esc(p.name)}${p.sup?`<div class="mute" style="font-size:12px">${esc(p.sup)}</div>`:''}${p.nd?'<div class="mute" style="font-size:12px">No discount</div>':''}${p.na?'':'<div class="mute" style="font-size:12px">Age restricted</div>'}${p.tx||p.ebt?`<div class="mute" style="font-size:12px">${[p.tx?'Tax exempt':'',p.ebt?'EBT eligible':''].filter(Boolean).join(' · ')}</div>`:''}${p.web&&(p.ch||[]).length?`<div style="font-size:12px;color:var(--acc)">Online: ${p.ch.map(chName).join(', ')}</div>`:''}</td><td class="mute">${esc(p.cat)}</td>
+${L.map(p=>`<tr><td><input type="checkbox" style="width:auto" aria-label="Select ${esc(p.name)}" ${psel.has(p.id)?'checked':''} onchange="pick(${p.id},this.checked)"></td><td>${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}${BIZ!=='main'?'&b='+BIZ:''}" alt="" loading="lazy" style="width:30px;height:30px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">`:''}${esc(p.name)}${p.sup?`<div class="mute" style="font-size:12px">${esc(p.sup)}</div>`:''}${p.nd?'<div class="mute" style="font-size:12px">No discount</div>':''}${p.na?'':'<div class="mute" style="font-size:12px">Age restricted</div>'}${p.tx||p.ebt?`<div class="mute" style="font-size:12px">${[p.tx?'Tax exempt':'',p.ebt?'EBT eligible':''].filter(Boolean).join(' · ')}</div>`:''}${p.web&&(p.ch||[]).length?`<div style="font-size:12px;color:var(--acc)">Online: ${p.ch.map(chName).join(', ')}</div>`:''}</td><td class="mute">${esc(p.cat)}</td>
 <td>${(p.tags||[]).map(t=>`<span class="tag" role="button" tabindex="0" title="Show items tagged ${esc(t)}" onclick="fset('tag',INVT[${tg.indexOf(t)}])">${esc(t)}</span>`).join('')}</td><td class="num">${money(p.price)}</td>
 ${p.nt?'<td class="num mute">Not tracked</td>':`<td class="num ${p.stock<=5?'low':''}">${p.stock}${p.stock<=5?' · low':''}</td>`}<td>${p.nt?'<span class="mute">Not tracked</span>':`<span style="display:flex;gap:4px;flex-wrap:wrap">${S.locs.map(l=>{const o=p.L[l.id]||{},n=o.stock||0;return`<span class="tag" style="cursor:default;${n<=0?'opacity:.55':n<=5?'color:var(--warn)':''}" title="${esc(l.name)}${o.price!=null&&o.price!==p.base?' · price '+money(o.price):''}">${esc(l.name)} <b>${n}</b></span>`}).join('')}<span class="mute" style="font-size:12px;align-self:center">= ${S.locs.reduce((a,l)=>a+((p.L[l.id]||{}).stock||0),0)}</span></span>`}${S.locs.some(l=>{const o=p.L[l.id]||{};return o.price!=null&&o.price!==p.base})?`<div class="mute" style="font-size:12px">${S.locs.filter(l=>(p.L[l.id]||{}).price!=null).map(l=>esc(l.name)+' '+money(p.L[l.id].price)).join(' · ')}</div>`:''}</td><td class="num"><button onclick="prodModal(${p.id})" ${isAdmin()?'':'hidden'}>Edit</button>${!isAdmin()&&canStats()?`<button onclick="statsModal(${p.id})">Stats</button>`:''}</td></tr>`).join('')||`<tr><td colspan="8" class="empty">No items match these filters.</td></tr>`}</tbody></table></div>${(window.INVC=cats,window.INVT=tg,window.INVS=sups,'')}`;
 }
@@ -1358,7 +1366,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
     <span><b>See costs</b>: without it, unit costs are never sent to their device, and cost, profit and margin show as "–" on any page they can open.</span>
     <span>Changes apply right away. An employee who is signed in sees them within a few seconds.</span></div></div>
   ${srvOn()?eslPanel():''}
-  ${srvOn()?secPanel():''}
+  ${acctPanel()}${srvOn()?secPanel():''}
   <div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:8px"><h3 style="margin:0">Store settings</h3>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="locModal()">Locations and tax by store</button><button onclick="taxModal()">Default tax rate</button><button onclick="supModal()">Suppliers</button><button onclick="catModal()">Categories</button><button onclick="tagModal()">Tags</button><button onclick="rcModal()">Receipt design</button><button onclick="paxModal()">Card terminal</button><button onclick="prnModal()">Receipt printer</button><button onclick="promoModal()">Promotions</button><button onclick="onlineModal()">Online selling</button>${srvOn()?'<button onclick="srvExport()">Download a backup</button>':''}</div></div>`}
 /* ---- end settings ---- */
@@ -1870,7 +1878,7 @@ async function mktSendNow(){const M=MK(),body=(($('#mcb')||{}).value||'').trim()
   const r=await api('POST','/api/mkt/send',{ch:MC.ch,name:body.slice(0,60),subj,body,list}).catch(()=>null);
   if(!r||!r.ok){toast((r&&r.j.error)||'Could not reach the server');list.forEach(x=>{if(x.cpn)delete CP()[x.cpn]});save();return}
   list.forEach(x=>{if(x.cpn)CP()[x.cpn].camp=r.j.id});save();MC.body='';closeM();render();toast('Sending to '+r.j.n+'. Results show under Messages sent.');setTimeout(()=>{if(srvOn())srvLoad(false).then(()=>render())},15000)}
-function mktSettings(){const M=MK(),L=LOY(),join=location.origin+'/join';
+function mktSettings(){const M=MK(),L=LOY(),join=location.origin+'/join'+(BIZ!=='main'?'?b='+BIZ:'');
   modal(`<b>Customers settings</b>
   <label class="f" for="msn">Business name (starts every text)</label><input id="msn" maxlength="40" value="${esc(M.name)}">
   <label class="f" for="msa">Store mailing address (required in marketing emails)</label><input id="msa" value="${esc(M.addr)}" placeholder="Street, city, state, ZIP">
@@ -1882,8 +1890,8 @@ function mktSettings(){const M=MK(),L=LOY(),join=location.origin+'/join';
   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><div><label class="f" for="mm">Keep at least % profit</label><input id="mm" type="number" min="0" max="90" value="${M.minM}"></div><div><label class="f" for="mx">Never more than % off</label><input id="mx" type="number" min="1" max="50" value="${M.maxP}"></div><div><label class="f" for="md">Coupon valid days</label><input id="md" type="number" min="1" max="90" value="${M.days}"></div></div>
   <label class="chk"><input id="mxa" type="checkbox" ${M.xa?'':'checked'}> Coupons can also be used on age-restricted items</label>
   <span class="mute" style="font-size:12px">Washington allows discount coupons on vapor products in an in-person sale, but not coupons for free vapor products, and some cities and counties have their own rules. Check your local rules before ticking this.</span>
-  <div class="panel" style="padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:4px"><b>Sign-up link for customers</b><span>Customers can join on their own phone: <a href="${join}" target="_blank" rel="noopener" style="color:var(--acc)">${join}</a>. Print it or make it a QR code at the counter. Text terms: <a href="${location.origin}/sms-terms" target="_blank" rel="noopener" style="color:var(--acc)">${location.origin}/sms-terms</a></span>
-   <b style="margin-top:6px">Text setup (Twilio)</b><span>In Twilio, register the number for business texting (A2P 10DLC), then set its "A message comes in" webhook to <b>${location.origin}/api/twilio/in</b> so YES, STOP and HELP replies work. In Render add TWILIO_SID, TWILIO_TOKEN and TWILIO_FROM. Email uses RESEND_API_KEY and RECEIPT_FROM.</span></div>
+  <div class="panel" style="padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:4px"><b>Sign-up link for customers</b><span>Customers can join on their own phone: <a href="${join}" target="_blank" rel="noopener" style="color:var(--acc)">${join}</a>. Print it or make it a QR code at the counter. Text terms: <a href="${location.origin}/sms-terms${BIZ!=='main'?'?b='+BIZ:''}" target="_blank" rel="noopener" style="color:var(--acc)">${location.origin}/sms-terms${BIZ!=='main'?'?b='+BIZ:''}</a></span>
+   <b style="margin-top:6px">Text setup (Twilio)</b><span>In Twilio, register the number for business texting (A2P 10DLC), then set its "A message comes in" webhook to <b>${location.origin}/api/twilio/in${BIZ!=='main'?'?b='+BIZ:''}</b> so YES, STOP and HELP replies work. ${BIZ!=='main'?'Add your Twilio details in Settings › Integrations.':'In Render add TWILIO_SID, TWILIO_TOKEN and TWILIO_FROM. Email uses RESEND_API_KEY and RECEIPT_FROM.'}</span></div>
   <button class="pri big" onclick="mktSave()">Save</button><button onclick="closeM()">Cancel</button>`)}
 function mktSave(){const n=v=>parseFloat($(v).value);
   S.mktc={name:$('#msn').value.trim()||'Bill Bex',addr:$('#msa').value.trim(),help:$('#msh').value.trim(),tz:$('#mst').value,cap:Math.min(10,Math.max(1,parseInt($('#msc').value)||4)),minM:Math.min(90,Math.max(0,n('#mm')||0)),maxP:Math.min(50,Math.max(1,n('#mx')||20)),days:Math.min(90,Math.max(1,parseInt($('#md').value)||14)),xa:$('#mxa').checked?0:1};
@@ -1950,7 +1958,7 @@ function dealCreate(i){const x=DEALS[i];if(!x||!x.deal)return;const t=Date.now()
 /* ---- end deal ideas ---- */
 function sellTile(p){const inC=id=>(cart.find(l=>l.id===id)||{}).qty||0;const out=!p.nt&&p.stock<=0,n=inC(p.id),tg=[p.ebt?'EBT':'',p.tx?'No tax':''].filter(Boolean);
     return`<button class="pc ${n?'has':''}" style="--h:${hue(p.cat)}" ${out?'disabled':''} onclick="add(${p.id})" aria-label="${esc(p.name)}, ${money(p.price)}${p.nt?'':', '+(out?'sold out':p.stock+' in stock')}${n?', '+n+' in this sale':''}">
-      <div class="pb"><div class="ntop">${p.img?`<img class="th" src="/img/${p.id}.jpg?v=${p.img}" alt="" loading="lazy">`:''}<span class="pn">${esc(p.name)}</span></div>${tg.length?`<span class="tgs">${tg.join(' · ')}</span>`:''}<div class="pft"><span class="pr">${money(p.price)}</span>${n?`<span class="inq">×${n}</span>`:''}${p.nt?'':`<span class="st ${out?'out':p.stock<=5?'lo':''}">${out?'Sold out':p.stock<=5?'Only '+p.stock+' left':p.stock+' left'}</span>`}</div></div></button>`}
+      <div class="pb"><div class="ntop">${p.img?`<img class="th" src="/img/${p.id}.jpg?v=${p.img}${BIZ!=='main'?'&b='+BIZ:''}" alt="" loading="lazy">`:''}<span class="pn">${esc(p.name)}</span></div>${tg.length?`<span class="tgs">${tg.join(' · ')}</span>`:''}<div class="pft"><span class="pr">${money(p.price)}</span>${n?`<span class="inq">×${n}</span>`:''}${p.nt?'':`<span class="st ${out?'out':p.stock<=5?'lo':''}">${out?'Sold out':p.stock<=5?'Only '+p.stock+' left':p.stock+' left'}</span>`}</div></div></button>`}
 /* ---- Quick keys: the items you pick, first on the Register, in your order (S.qk = product ids) ---- */
 const QK=()=>S.qk=S.qk||[];
 let qkInit=false;
@@ -2106,6 +2114,59 @@ function tagRen(i,v){const T=allTags(),old=T[i];v=String(v||'').trim();if(!old||
   S.products.forEach(p=>{if((p.tags||[]).includes(old)){p.tags=[...new Set(p.tags.map(t=>t===old?to:t))]}});PR().forEach(p=>{if(p.at==='tag'&&p.v===old)p.v=to});save();render();tagModal();toast('Tag renamed')}
 function tagDel(i){const t=allTags()[i];if(!t||!confirm('Remove the tag "'+t+'" from every item?'))return;S.products.forEach(p=>{if(p.tags)p.tags=p.tags.filter(x=>x!==t)});save();render();tagModal();toast('Tag removed')}
 /* ---- end receipt design and tags ---- */
+/* ---- Bill Bex account: linked tills, billing, integrations (multi-business) ---- */
+function linkV(){const L=(t,b)=>`<div class="card">${t}${b}</div>`;
+  return`<div class="card" style="max-width:420px"><div class="logo"><svg viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg></div>
+   <h2 style="margin:0">Link this till</h2><span class="mute">Enter the code from <b>Settings › Devices › Link a new till</b> on a till that is already set up.</span>
+   <input id="lkc" placeholder="Code, e.g. ABCD-2345" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.08em;font-size:18px" autofocus onkeydown="if(event.key==='Enter')linkGo()">
+   <input id="lkn" placeholder="Name for this till (optional), e.g. Front counter" autocomplete="off">
+   <div id="lkm" class="low" style="font-size:14px"></div>
+   <button class="pri big" onclick="linkGo()">Link this till</button>
+   <div class="mute" style="text-align:center;font-size:14px;margin-top:6px">New to Bill Bex? <a href="/signup" style="color:var(--acc);font-weight:600">Start a free trial</a></div>${LINKMODE&&!(SRV&&SRV.link)?'<button type="button" class="lnk" onclick="linkMode(false)">Back to sign in</button>':''}</div>`}
+async function linkGo(){const c=($('#lkc').value||'').trim(),m=$('#lkm');if(!c){m.textContent='Enter the code';return}m.textContent='Linking…';
+  const r=await api('POST','/api/link',{code:c,name:($('#lkn').value||'').trim()}).catch(()=>null);
+  if(!r){m.textContent='Cannot reach Bill Bex. Check the internet connection.';return}if(!r.ok){m.textContent=r.j.error||'Could not link this till';return}
+  try{localStorage.setItem('bb-dev',r.j.dev);localStorage.setItem('bb-biz',r.j.biz)}catch(e){}location.replace('/pos')}
+const BZ=()=>(SRV&&SRV.biz)||{};
+function acctPanel(){const b=BZ();if(!srvOn())return'';const days=b.trialEnd?Math.ceil((b.trialEnd-Date.now())/864e5):0;
+  return`<div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:8px"><div class="row" style="align-items:center"><h3 style="margin:0">Bill Bex account</h3><span class="mute" style="font-size:13px">${esc(b.name||'')}${b.legacy?'':' · '+(b.lock?'<span class=low>'+esc(lockTxt(b.lock))+'</span>':b.status==='trial'?'Free trial, '+Math.max(0,days)+' day'+(days===1?'':'s')+' left':esc(b.status||''))}</span></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="devModal()">Devices (tills)</button>${b.legacy?'':`<button onclick="billModal()">Billing</button><button onclick="intModal()">Integrations</button>`}</div>
+   <span class="mute" style="font-size:13px">Each till is linked to your business and one store.${b.legacy?'':' Your plan covers '+b.stores+' store'+(b.stores===1?'':'s')+' and up to '+b.dps+' tills per store.'}</span></div>`}
+const lockTxt=l=>({'trial-ended':'Free trial ended','canceled':'Subscription canceled','past-due':'Payment overdue','suspended':'Account paused'}[l]||l);
+function bizBanner(){const b=BZ();if(!me||!b||b.legacy)return'';
+  if(b.lock)return`<div class="panel low" style="margin-bottom:10px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>${esc(lockTxt(b.lock))}.</b> Bill Bex is read-only: new sales and changes are not saved.</span>${isAdmin()?`<button class="pri" onclick="billModal()">Fix billing</button>`:'<span>Ask the owner to check billing.</span>'}</div>`;
+  const days=b.trialEnd?Math.ceil((b.trialEnd-Date.now())/864e5):99;
+  if(b.status==='trial'&&days<=7&&isAdmin())return`<div class="panel" style="margin-bottom:10px;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span>Free trial: <b>${Math.max(0,days)} day${days===1?'':'s'} left</b>.</span><button onclick="billModal()">Subscribe</button></div>`;
+  return''}
+async function devModal(){modal('<b>Devices</b><span class="mute">Loading…</span>');const r=await api('GET','/api/dev').catch(()=>null);
+  if(!r||!r.ok){modal(`<b>Devices</b><div class="low">${esc((r&&r.j.error)||'Cannot reach Bill Bex')}</div><button onclick="closeM()">Close</button>`);return}
+  const D=r.j.devs,byLoc=l=>D.filter(d=>d.loc===l).length,seen=t=>!t?'never':Date.now()-t<3e5?'now':new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  modal(`<b>Devices (tills)</b><span class="mute">Every till is linked to one store. ${BZ().legacy?'':'Your plan allows up to '+r.j.dps+' tills per store.'} Remove tills you no longer use.</span>
+  <div style="display:flex;flex-direction:column;gap:8px;max-height:48vh;overflow:auto">${D.map(d=>`<div class="panel" style="padding:8px 12px;display:flex;flex-direction:column;gap:6px"><div class="row" style="align-items:center;gap:6px"><input value="${esc(d.name||'Till')}" aria-label="Till name" style="flex:1" onchange="devEdit('${d.id}',{name:this.value})">${d.me?'<span class="tg">This till</span>':''}</div>
+    <div class="row" style="align-items:center;gap:6px;font-size:13px"><select aria-label="Store" style="width:auto" onchange="devEdit('${d.id}',{loc:this.value})">${S.locs.map(l=>`<option value="${l.id}" ${l.id===d.loc?'selected':''}>${esc(l.name)}</option>`).join('')}</select><span class="mute">Last used ${seen(d.seen)}${d.ip?' · '+esc(d.ip):''}</span>${d.me?'':`<button class="x" style="color:var(--warn)" onclick="devEdit('${d.id}',{remove:1})">Remove</button>`}</div></div>`).join('')||'<div class="empty">No tills linked yet.</div>'}</div>
+  <b>Link a new till</b><div class="two"><select id="dvl">${S.locs.map(l=>`<option value="${l.id}">${esc(l.name)} (${byLoc(l.id)} till${byLoc(l.id)===1?'':'s'})</option>`).join('')}</select><button class="pri" onclick="devCode()">Make a link code</button></div><div id="dvc"></div>
+  <button onclick="closeM()">Done</button>`)}
+async function devCode(){const r=await api('POST','/api/dev/code',{loc:$('#dvl').value}).catch(()=>null),el=$('#dvc');if(!r||!r.ok){el.innerHTML=`<div class="low">${esc((r&&r.j.error)||'Cannot reach Bill Bex')}</div>`;return}
+  el.innerHTML=`<div class="panel" style="text-align:center;padding:12px"><div class="mute" style="font-size:13px">On the new till, open <b>${esc(location.origin)}/pos#link</b> and enter</div><div style="font-size:30px;font-weight:800;letter-spacing:.12em;margin:6px 0">${esc(r.j.code)}</div><div class="mute" style="font-size:12px">Works once, for the next hour.</div></div>`}
+async function devEdit(id,ch){if(ch.remove&&!confirm('Remove this till? It will need a new link code to be used again.'))return;const r=await api('POST','/api/dev/edit',{id,...ch}).catch(()=>null);if(!r||!r.ok){toast((r&&r.j.error)||'Cannot reach Bill Bex');return}if(ch.remove||ch.loc)devModal();else toast('Saved')}
+async function billModal(){modal('<b>Billing</b><span class="mute">Loading…</span>');const r=await api('GET','/api/billing').catch(()=>null);
+  if(!r||!r.ok){modal(`<b>Billing</b><div class="low">${esc((r&&r.j.error)||'Cannot reach Bill Bex')}</div><button onclick="closeM()">Close</button>`);return}const b=r.j,days=b.trialEnd?Math.ceil((b.trialEnd-Date.now())/864e5):0;
+  modal(`<b>Billing</b>
+  <div class="stats"><div class="panel stat"><span class="mute">Status</span><b style="font-size:18px">${b.lock?esc(lockTxt(b.lock)):b.status==='trial'?'Free trial':esc(b.status)}</b></div><div class="panel stat"><span class="mute">${b.status==='trial'?'Trial ends':'Paid until'}</span><b style="font-size:18px">${b.status==='trial'&&b.trialEnd?new Date(b.trialEnd).toLocaleDateString():b.paidUntil?new Date(b.paidUntil).toLocaleDateString():'–'}</b></div><div class="panel stat"><span class="mute">Stores</span><b style="font-size:18px">${b.locs} of ${b.stores}</b></div></div>
+  ${b.price?`<div>Price: <b>${esc(b.price)}</b></div>`:''}
+  ${!b.stripe?'<div class="mute">Online billing is not switched on yet. Your free trial continues.</div>':b.hasSub?`<button class="pri big" onclick="billGo('portal')">Manage billing, card and invoices</button><div class="two"><input id="bln" type="number" min="${b.locs}" value="${b.stores}" aria-label="Stores to pay for"><button onclick="billStores()">Change number of stores</button></div><span class="mute" style="font-size:13px">Adding stores is charged from today (part of the month); removing them gives a credit.</span>`
+   :`<button class="pri big" onclick="billGo('checkout')">Subscribe${b.status==='trial'&&days>2?' (billing starts when the trial ends)':''}</button><span class="mute" style="font-size:13px">You pay for ${Math.max(1,b.locs)} store${b.locs>1?'s':''}. Card payments are handled by Stripe; Bill Bex never sees your card.</span>`}
+  <button onclick="closeM()">Close</button>`)}
+async function billGo(k){const r=await api('POST','/api/billing/'+k,{}).catch(()=>null);if(!r||!r.ok){toast((r&&r.j.error)||'Cannot reach Bill Bex');return}location.href=r.j.url}
+async function billStores(){const n=parseInt($('#bln').value);if(!(n>0))return;if(!confirm('Pay for '+n+' store'+(n>1?'s':'')+'?'))return;const r=await api('POST','/api/billing/stores',{n}).catch(()=>null);if(!r||!r.ok){toast((r&&r.j.error)||'Cannot reach Bill Bex');return}await srvStatus();billModal();toast('Plan updated')}
+async function intModal(){modal('<b>Integrations</b><span class="mute">Loading…</span>');const r=await api('GET','/api/integrations').catch(()=>null);if(!r||!r.ok){modal(`<b>Integrations</b><div class="low">${esc((r&&r.j.error)||'Cannot reach Bill Bex')}</div><button onclick="closeM()">Close</button>`);return}const t=r.j;
+  modal(`<b>Integrations</b><b style="font-size:15px;margin-top:4px">Texts (Twilio)</b><span class="mute" style="font-size:13px">For text receipts and offers to your customers, use your own Twilio account and number. ${t.tw?'<b style="color:var(--good)">Connected: '+esc(t.tw_from)+'</b>':'Not connected.'}</span>
+  <input id="itw1" placeholder="Account SID (AC…)" autocomplete="off"><input id="itw2" type="password" placeholder="Auth Token${t.tw?' (leave empty to keep)':''}" autocomplete="new-password"><input id="itw3" type="tel" placeholder="Your Twilio number" value="${esc(t.tw_from||'')}">
+  <div class="two"><button class="pri" onclick="intSave()">Save</button>${t.tw?`<button onclick="intSave(1)">Disconnect</button>`:''}</div>
+  <span class="mute" style="font-size:12px">In Twilio, register the number for business texting (A2P 10DLC) and set "A message comes in" to <b>${esc(t.hook)}</b> so YES, STOP and HELP replies work.</span>
+  <button onclick="closeM()">Close</button>`)}
+async function intSave(clear){const r=await api('POST','/api/integrations',clear?{clear:1}:{sid:$('#itw1').value.trim(),tok:$('#itw2').value.trim(),from:$('#itw3').value.trim()}).catch(()=>null);if(!r||!r.ok){toast((r&&r.j.error)||'Cannot reach Bill Bex');return}toast(clear?'Disconnected':'Saved');intModal()}
+/* ---- end Bill Bex account ---- */
 /* ---- categories ----
    S.cats keeps the order of categories (the Register tabs) and categories that have no items yet.
    Categories used by items but not in S.cats go at the end, A to Z. */
@@ -2221,7 +2282,7 @@ function prodModal(id){
   </div>
   <div class="panel"><h3>Selling online</h3>
     <label class="f">Picture (shown on your online shop)</label>
-    <div style="display:flex;gap:12px;align-items:center"><div id="pimgv" style="width:150px;height:150px;flex:none;border:1px dashed var(--line);border-radius:12px;display:grid;place-items:center;overflow:hidden;background:var(--bg)">${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}" alt="" style="width:100%;height:100%;object-fit:contain;background:#fff">`:'<span class="mute" style="font-size:12px">No picture</span>'}</div>
+    <div style="display:flex;gap:12px;align-items:center"><div id="pimgv" style="width:150px;height:150px;flex:none;border:1px dashed var(--line);border-radius:12px;display:grid;place-items:center;overflow:hidden;background:var(--bg)">${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}${BIZ!=='main'?'&b='+BIZ:''}" alt="" style="width:100%;height:100%;object-fit:contain;background:#fff">`:'<span class="mute" style="font-size:12px">No picture</span>'}</div>
     <div style="display:flex;flex-direction:column;gap:6px"><label class="btn" style="display:inline-block"><input id="pimgf" type="file" accept="image/*" style="display:none" onchange="imgPick(this)"><span style="display:inline-block;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;background:var(--surf)">${p.img?'Change picture':'Add picture'}</span></label>
     <label class="btn" style="display:inline-block"><input type="file" accept="image/*" capture="environment" style="display:none" onchange="imgPick(this)"><span style="display:inline-block;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;background:var(--surf)">Take photo</span></label>
     <button type="button" onclick="imgClear()">Remove picture</button></div></div>
@@ -2945,9 +3006,9 @@ function norm(){
     Object.defineProperty(p,'stock',{configurable:true,enumerable:false,get(){return (this.L[CUR]||{}).stock||0},set(v){(this.L[CUR]=this.L[CUR]||{}).stock=v}});
     Object.defineProperty(p,'price',{configurable:true,enumerable:false,get(){const o=(this.L[CUR]||{}).price;return o==null?this.base:o},set(v){(this.L[CUR]=this.L[CUR]||{}).price=v}})})}
 function locBar(){return`<div class='locbar'><span class='mute'>Location</span><select aria-label='Location' onchange='setLoc(this.value)'>${S.locs.map(l=>`<option value='${l.id}' ${l.id===CUR?'selected':''}>${esc(l.name)}</option>`).join('')}</select>${isAdmin()?`<button onclick='locModal()'>Manage</button><button onclick='staffModal()'>Staff</button>`:''}</div>`}
-function setLoc(id){if(id===CUR)return;if(cart.length)toast('Order cleared when switching location');cart=[];sel=null;disc={type:'%',val:0};cust='';CUR=id;try{localStorage.setItem('till-loc',id)}catch(e){}render()}
+function setLoc(id){if(id===CUR)return;if(!isAdmin()&&SRV&&SRV.dev){toast('This till belongs to '+locName(SRV.dev.loc));render();return}if(cart.length)toast('Order cleared when switching location');cart=[];sel=null;disc={type:'%',val:0};cust='';CUR=id;try{localStorage.setItem('till-loc',id)}catch(e){}render()}
 function locModal(){modal(`<b>Locations</b>${S.locs.map((l,i)=>`<div class='row'><input value='${esc(l.name)}' aria-label='Location name' onchange='locRename(${i},this.value)'><input type='number' step='0.001' min='0' style='width:110px;flex:none' placeholder='Tax ${S.taxRate}%' title='Sales tax %' aria-label='Sales tax % at ${esc(l.name)}' value='${l.tax??''}' onchange='locTax(${i},this.value)'>${S.locs.length>1?`<button onclick='locDel(${i})' aria-label='Delete ${esc(l.name)}'>Delete</button>`:''}</div>`).join('')}<input id='ln' placeholder='New location name'><button class='pri big' onclick='locAdd()'>Add location</button><span class='mute'>New locations start with zero stock and use each item standard price until you set a different price there. The number box is that location's sales tax %; leave it empty to use the default rate (${S.taxRate}%).</span><button onclick='closeM()'>Close</button>`)}
-function locAdd(){const n=$('#ln').value.trim();if(!n){toast('Enter a location name');return}S.locs.push({id:'l'+Date.now().toString(36),name:n});norm();save();locModal();render()}
+function locAdd(){const n=$('#ln').value.trim();if(!n){toast('Enter a location name');return}if(srvOn()&&BZ().stores&&S.locs.length>=BZ().stores){toast('Your plan covers '+BZ().stores+' store'+(BZ().stores>1?'s':'')+'. Add a store in Settings › Billing first.');return}S.locs.push({id:'l'+Date.now().toString(36),name:n});norm();save();locModal();render()}
 function locRename(i,v){v=v.trim();if(!v)return;S.locs[i].name=v;save();render()}
 function locDel(i){const l=S.locs[i];if(!confirm('Delete '+l.name+'? Its stock counts and closings are removed.'))return;S.locs.splice(i,1);S.products.forEach(p=>delete p.L[l.id]);if(S.dl)delete S.dl[l.id];if(CUR===l.id){CUR=S.locs[0].id;cart=[]}try{localStorage.setItem('till-loc',CUR)}catch(e){}save();locModal();render()}
 function xferModal(){const o=S.products.filter(p=>!p.nt).map(p=>`<option value='${p.id}'>${esc(p.name)}</option>`).join(''),lo=S.locs.map(l=>`<option value='${l.id}'>${esc(l.name)}</option>`).join('');
@@ -2997,8 +3058,9 @@ document.addEventListener('keydown',e=>{
   if(e.key.length===1)scB+=e.key});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate','eslSetup','eslSave','eslTest','eslSend','eslCsv','rcModal','rdSave','tagModal','tagRen','tagDel'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate','eslSetup','eslSave','eslTest','eslSend','eslCsv','rcModal','rdSave','tagModal','tagRen','tagDel','devModal','devCode','devEdit','billModal','billGo','billStores','intModal','intSave'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
+if(/^#billing=ok/.test(location.hash)){setTimeout(()=>toast('Thank you! Your subscription is active.'),1500);history.replaceState(null,'','/pos')}else if(/^#billing=/.test(location.hash))history.replaceState(null,'','/pos');
 if(location.hash==='#display')dispInit();else{
 syncStaff();checkMe();poke();
 render();
