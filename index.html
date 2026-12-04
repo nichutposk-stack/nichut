@@ -839,7 +839,7 @@ function invV(){
 const L=fList(),cats=usedCats(),sups=[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])].sort(),tg=allTags(),n=selP().length,allSel=L.length>0&&L.every(p=>psel.has(p.id)),act=fActive();
 const opt=(a,v,lab)=>'<option value="">'+lab+'</option>'+a.map((x,i)=>'<option value="'+i+'" '+(v===x?'selected':'')+'>'+esc(x)+'</option>').join('');
 const rq=isAdmin()?Object.entries(RQ()).sort((a,b)=>a[1].at-b[1].at):[],cq=isAdmin()?Object.entries(CQ()).sort((a,b)=>a[1].at-b[1].at):[];
-return`<div class="top"><h2>Inventory</h2></div>
+return`<div class="top"><h2>Inventory</h2>${isAdmin()?`<span style="display:flex;gap:6px"><button onclick="invImport()">⬆ Import</button><button onclick="invExport(${fActive()?1:0})">⬇ Export${fActive()?' these '+L.length:''}</button></span>`:''}</div>
 ${cq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px"><b>${cq.length} stock count${cq.length>1?'s':''} from staff waiting for approval</b>${cq.map(([k,d])=>`<div class="row" style="align-items:center;gap:8px"><span><b>${esc(d.by)}</b> · ${esc(locName(d.loc))} · ${d.lines.length} item${d.lines.length>1?'s':''} counted <span class="mute">· ${new Date(d.at).toLocaleString()}</span></span><span><button class="pri" onclick="cnReview2('${k}')">Review</button> <button onclick="cnReject('${k}')">Reject</button></span></div>`).join('')}</div>`:''}
 ${rq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px"><b>${rq.length} deliver${rq.length>1?'ies':'y'} from staff waiting for approval</b>${rq.map(([k,d])=>`<div class="row" style="align-items:center;gap:8px"><span><b>${esc(d.by)}</b> · ${esc(locName(d.loc))} · ${d.lines.reduce((a,l)=>a+l.qty,0)} units, ${d.lines.length} item${d.lines.length>1?'s':''} <span class="mute">· ${new Date(d.at).toLocaleString()}</span></span><span><button class="pri" onclick="rcvReview('${k}')">Review</button> <button onclick="rcvReject('${k}')">Reject</button></span></div>`).join('')}</div>`:''}
 <div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:10px">
@@ -1845,6 +1845,70 @@ function qkPrevHtml(){const s=QSE,p=S.products.find(x=>x.id===s.id),saved=QKS()[
 function qkStyleSave(){const s=QSE,v={c:s.c||'',f:s.c&&s.f?1:0,l:(($('#qsl')||{}).value||'').trim(),w:s.w?1:0};if(!v.c&&!v.l&&!v.w)delete QKS()[s.id];else QKS()[s.id]=v;save();render();qkModal();toast('Style saved')}
 /* ---- end quick key styles ---- */
 /* ---- end quick keys ---- */
+/* ---- Inventory import and export (CSV, opens in Excel, Google Sheets and Numbers) ---- */
+const yn=v=>v?'yes':'no',isYes=v=>/^(y|yes|true|1|x)$/i.test(String(v||'').trim()),isNo=v=>/^(n|no|false|0)$/i.test(String(v||'').trim());
+const slugLoc=l=>l.name.replace(/[^A-Za-z0-9]+/g,' ').trim();
+function invCols(){return['id','name','category','variant_group','variant','supplier','tags','cost','price',...S.locs.flatMap(l=>['price @ '+slugLoc(l),'stock @ '+slugLoc(l)]),'barcodes','pack_barcodes','track_stock','age_restricted','discountable','tax_exempt','ebt_eligible','sell_online']}
+function invExport(onlyShown){const L=onlyShown?fList():S.products,H=invCols();
+  const rows=L.map(p=>[p.id,p.name,p.cat,p.vg||'',p.vn||'',p.sup||'',(p.tags||[]).join('; '),p.cost??'',p.base??p.price,...S.locs.flatMap(l=>{const o=(p.L||{})[l.id]||{};return[o.price??'',p.nt?'':(o.stock||0)]}),(p.bc||[]).join('; '),(p.pk||[]).map(k=>k.c+':'+k.n).join('; '),yn(!p.nt),yn(!p.na),yn(!p.nd),yn(p.tx),yn(p.ebt),yn(p.web)]);
+  dlFile('billbex-inventory-'+dkey(Date.now())+'.csv','﻿'+[H,...rows].map(r=>r.map(csvq).join(',')).join('\r\n'));toast('Exported '+L.length+' items')}
+function invTemplate(){dlFile('billbex-inventory-template.csv','﻿'+[invCols(),['','Example item','Snacks','','','My supplier','new; promo','1.20','2.49',...S.locs.flatMap(()=>['','24']),'012345678905','012345678912:12','yes','no','yes','no','no','no']].map(r=>r.map(csvq).join(',')).join('\r\n'))}
+function csvParse(t){t=t.replace(/^﻿/,'');const d=(t.split('\n')[0].match(/;/g)||[]).length>(t.split('\n')[0].match(/,/g)||[]).length?';':t.split('\n')[0].includes('\t')?'\t':',';
+  const out=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===d){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>x.trim()))out.push(row);row=[]}else f+=c}
+  row.push(f);if(row.some(x=>x.trim()))out.push(row);return out}
+let IMP=null;
+function invImport(){modal(`<b>Import inventory</b><span class="mute">Use a CSV file, for example one exported from Bill Bex and edited in Excel (File › Save as › CSV). Items are matched by <b>id</b>, then <b>barcode</b>, then <b>name</b>. New names become new items.</span>
+  <label class="btn" style="display:block"><input type="file" accept=".csv,text/csv,.txt" style="display:none" onchange="invRead(this)"><span style="display:block;text-align:center;border:2px dashed var(--line);border-radius:12px;padding:18px;cursor:pointer">📄 Choose a CSV file</span></label>
+  <span class="mute" style="font-size:13px">Columns Bill Bex understands: name, category, price, cost, stock, barcode, supplier, tags, and the rest from the export. Only the columns in your file are changed. Common names work too (item, product, qty, quantity, UPC, SKU, retail, unit cost).</span>
+  <div class="two"><button onclick="invTemplate()">Download a template</button><button onclick="invExport()">Download current inventory</button></div><button onclick="closeM()">Cancel</button>`)}
+function invRead(inp){const f=inp.files&&inp.files[0];if(!f)return;if(f.size>5e6){toast('That file is too big (5 MB max)');return}const r=new FileReader();r.onload=()=>{try{invPlan(csvParse(String(r.result)),f.name)}catch(e){toast('Could not read that file')}};r.readAsText(f)}
+function invPlan(rows,fname){if(rows.length<2){toast('The file has no rows');return}
+  const head=rows[0].map(h=>h.trim().toLowerCase()),col=(...names)=>{for(const n of names){const i=head.indexOf(n);if(i>=0)return i}return -1};
+  const C={id:col('id'),name:col('name','item','item name','product','product name','description','title'),cat:col('category','department','dept','type'),vg:col('variant_group','variant group'),vn:col('variant','flavour','flavor','size'),sup:col('supplier','vendor'),tags:col('tags','tag'),
+    cost:col('cost','unit cost','unit_cost','cost price','wholesale'),price:col('price','retail','retail price','sell price','unit price','msrp'),stock:col('stock','qty','quantity','on hand','on_hand','count'),bc:col('barcodes','barcode','upc','ean','sku','gtin'),pk:col('pack_barcodes','pack barcodes'),
+    tr:col('track_stock'),ar:col('age_restricted','age restricted'),dc:col('discountable'),tx:col('tax_exempt','tax exempt'),ebt:col('ebt_eligible','ebt'),web:col('sell_online')};
+  const LC=S.locs.map(l=>({l,p:head.indexOf(('price @ '+slugLoc(l)).toLowerCase()),s:head.indexOf(('stock @ '+slugLoc(l)).toLowerCase())}));
+  if(C.name<0&&C.id<0&&C.bc<0){toast('The file needs a name, id or barcode column');return}
+  const num=v=>{let t=String(v||'').replace(/[$€£\s]/g,'');if(/^-?\d+,\d{1,2}$/.test(t))t=t.replace(',','.');else t=t.replace(/,/g,'');const x=parseFloat(t);return isNaN(x)?null:x},get=(r,i)=>i<0?undefined:String(r[i]??'').trim();
+  const plan=[],err=[],seenBc=new Map(),byName=new Map(S.products.map(p=>[p.name.toLowerCase(),p]));
+  rows.slice(1).forEach((r,n)=>{const line=n+2,id=parseInt(get(r,C.id)),nm=get(r,C.name),bcs=C.bc>=0?splitBC(get(r,C.bc).replace(/;/g,',')):[];
+    let p=id?S.products.find(x=>x.id===id):null;if(!p&&bcs.length)p=(byBC(bcs[0])||{}).p||null;if(!p&&nm)p=byName.get(nm.toLowerCase())||null;
+    if(!p&&!nm){err.push('Row '+line+': no name');return}
+    const ch={},price=num(get(r,C.price)),cost=num(get(r,C.cost));
+    if(nm&&(!p||nm!==p.name))ch.name=nm;const cat=get(r,C.cat);if(cat&&(!p||cat!==p.cat))ch.cat=cat;
+    if(C.sup>=0&&(!p||get(r,C.sup)!==(p.sup||'')))ch.sup=get(r,C.sup);if(C.tags>=0){const t=splitTags(get(r,C.tags).replace(/;/g,','));if(!p||t.join()!==(p.tags||[]).join())ch.tags=t}
+    if(C.vg>=0&&(p?get(r,C.vg)!==(p.vg||''):get(r,C.vg)))ch.vg=get(r,C.vg);if(C.vn>=0&&(p?get(r,C.vn)!==(p.vn||''):get(r,C.vn)))ch.vn=get(r,C.vn);
+    if(price!=null&&(!p||price!==p.base)){if(price<0){err.push('Row '+line+': price below zero');return}ch.base=price}
+    if(cost!=null&&(!p||cost!==p.cost))ch.cost=cost;
+    if(!p&&ch.base==null){err.push('Row '+line+' ('+nm+'): new item needs a price');return}
+    if(C.bc>=0){for(const b of bcs){const o=bcOwner(b,p?p.id:-1);if(o){err.push('Row '+line+': barcode '+b+' is already on '+o.name);return}if(seenBc.has(b)&&seenBc.get(b)!==line){err.push('Row '+line+': barcode '+b+' is also on row '+seenBc.get(b));return}seenBc.set(b,line)}if(!p||bcs.join()!==(p.bc||[]).join())ch.bc=bcs}
+    if(C.pk>=0){const pk=get(r,C.pk).split(/[;,]/).map(x=>x.trim()).filter(Boolean).map(x=>{const[c,q]=x.split(':');return{c:c.trim(),n:parseInt(q)}}).filter(k=>k.c&&k.n>1);if(!p||JSON.stringify(pk)!==JSON.stringify(p.pk||[]))ch.pk=pk}
+    [['tr','nt',1],['ar','na',1],['dc','nd',1],['tx','tx',0],['ebt','ebt',0],['web','web',0]].forEach(([k,f,inv])=>{const v=get(r,C[k]);if(v===undefined||v==='')return;if(!isYes(v)&&!isNo(v))return;const on=inv?isNo(v):isYes(v),cur=p?!!p[f]:false;if(!p||on!==cur)ch[f]=on?1:0});
+    const L={};LC.forEach(x=>{const pv=x.p>=0?num(get(r,x.p)):null,sv=x.s>=0?num(get(r,x.s)):null,o=p?(p.L||{})[x.l.id]||{}:{};if(pv!=null&&pv!==o.price)(L[x.l.id]=L[x.l.id]||{}).price=pv;if(sv!=null&&Math.round(sv)!==(o.stock||0))(L[x.l.id]=L[x.l.id]||{}).stock=Math.round(sv)});
+    const st=C.stock>=0?num(get(r,C.stock)):null;if(st!=null)(L['*']={stock:Math.round(st)});
+    if(Object.keys(L).length)ch.L=L;
+    if(!p||Object.keys(ch).length)plan.push({line,p,ch,nm:nm||p.name})});
+  IMP={plan,err,fname,mode:'set',loc:CUR,hasGenericStock:C.stock>=0};invPreview()}
+function invPreview(){const I=IMP,nw=I.plan.filter(x=>!x.p),up=I.plan.filter(x=>x.p),desc=x=>Object.keys(x.ch).map(k=>({name:'name',cat:'category',sup:'supplier',tags:'tags',vg:'variant group',vn:'variant',base:'price',cost:'cost',bc:'barcodes',pk:'pack barcodes',nt:'stock tracking',na:'age check',nd:'discountable',tx:'tax',ebt:'EBT',web:'online',L:'store price/stock'}[k]||k)).join(', ');
+  modal(`<b>Import ${esc(I.fname)}</b>
+  <div class="stats"><div class="panel stat"><span class="mute">New items</span><b>${nw.length}</b></div><div class="panel stat"><span class="mute">Items changed</span><b>${up.length}</b></div><div class="panel stat"><span class="mute">Rows skipped</span><b class="${I.err.length?'low':''}">${I.err.length}</b></div></div>
+  ${I.hasGenericStock?`<div class="panel" style="padding:10px 12px;display:flex;flex-direction:column;gap:6px"><b style="font-size:14px">The "stock" column</b>
+   <div class="two"><button class="${I.mode==='set'?'pri':''}" onclick="IMP.mode='set';invPreview()">Replace stock with it</button><button class="${I.mode==='add'?'pri':''}" onclick="IMP.mode='add';invPreview()">Add it to current stock</button></div>
+   ${S.locs.length>1?`<label class="f">For store</label><select onchange="IMP.loc=this.value">${S.locs.map(l=>`<option value="${l.id}" ${l.id===I.loc?'selected':''}>${esc(l.name)}</option>`).join('')}</select>`:''}</div>`:''}
+  <div style="max-height:34vh;overflow:auto;font-size:13px">${I.plan.slice(0,300).map(x=>`<div class="row"><span>${x.p?'✎':'＋'} ${esc(x.nm)}</span><span class="mute">${x.p?esc(desc(x)):'new'}</span></div>`).join('')}${I.plan.length>300?`<div class="mute">…and ${I.plan.length-300} more</div>`:''}
+   ${I.err.map(e=>`<div class="low">${esc(e)}</div>`).join('')}</div>
+  <button class="pri big" ${I.plan.length?'':'disabled'} onclick="invApply()">Import ${I.plan.length} item${I.plan.length===1?'':'s'}</button><button onclick="invImport()">Choose another file</button><button onclick="closeM()">Cancel</button>`)}
+function invApply(){const I=IMP;let next=Math.max(0,...S.products.map(q=>q.id))+1,n=0;
+  I.plan.forEach(x=>{const p=x.p||{id:next++,name:x.nm,cat:'General',cost:0,sup:'',tags:[],bc:[],pk:[],L:{}},ch={...x.ch},L=ch.L;delete ch.L;
+    if(!x.p&&ch.cost==null)ch.cost=Math.round((ch.base||0)*55)/100;
+    Object.entries(ch).forEach(([k,v])=>{if(['nt','na','nd','tx','ebt','web'].includes(k)){if(v)p[k]=1;else delete p[k]}else if(k==='vg'&&!v){delete p.vg;delete p.vn}else p[k]=v});
+    if(ch.sup&&!S.sup[ch.sup])S.sup[ch.sup]={};
+    if(L)Object.entries(L).forEach(([lid,o])=>{const id=lid==='*'?I.loc:lid,cur=(p.L[id]=p.L[id]||{stock:0});if(o.price!=null){if(o.price===p.base)delete cur.price;else cur.price=o.price}if(o.stock!=null)cur.stock=lid==='*'&&I.mode==='add'?(cur.stock||0)+o.stock:o.stock});
+    if(!x.p)S.products.push(p);n++});
+  norm();save();closeM();render();toast('Imported '+n+' item'+(n===1?'':'s'))}
+/* ---- end inventory import and export ---- */
 /* ---- categories ----
    S.cats keeps the order of categories (the Register tabs) and categories that have no items yet.
    Categories used by items but not in S.cats go at the end, A to Z. */
@@ -2736,7 +2800,7 @@ document.addEventListener('keydown',e=>{
   if(e.key.length===1)scB+=e.key});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 if(location.hash==='#display')dispInit();else{
 syncStaff();checkMe();poke();
