@@ -114,6 +114,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 .pc:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .pc{border-top:4px solid hsl(var(--h) 60% 50%)}
 .pc .ntop{display:flex;gap:10px;align-items:flex-start}
+.pc.qkf *{color:inherit!important}.pc.qkf .st,.pc.qkf .inq{background:rgba(255,255,255,.22)!important}.pc.qkf .tgs{opacity:.85}
 .pc .th{width:46px;height:46px;flex:none;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;padding:3px}
 .pc .pb{padding:12px 14px 12px;display:flex;flex-direction:column;gap:8px;flex:1}
 .pc .pn{font-size:15px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -233,7 +234,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},cats:X.cats||[],promos:X.promos||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},mkt:X.mktc||{}};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},cats:X.cats||[],promos:X.promos||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{}};
   P.pos_gc={cards:X.gc||{}};
   P.pos_cpn={c:X.cpn||{}};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
@@ -245,7 +246,7 @@ function parts(X){
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),mktc:nn(g.mkt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price),wh=nn(d.wh);
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id]});
@@ -1805,6 +1806,45 @@ function dealStop(cat){const L=PR().filter(p=>prActive(p)&&p.at==='cat'&&p.v===c
 function dealCreate(i){const x=DEALS[i];if(!x||!x.deal)return;const t=Date.now();
   PE={nm:x.deal.nm,t:x.deal.t,x:x.deal.x||2,y:x.deal.y||1,cnt:x.deal.cnt||3,p:x.deal.p||20,pct:x.deal.pct||10,at:'cat',v:x.c.cat,on:1,from:dkey(t),to:dkey(t+(x.deal.days-1)*864e5),i:-1};promoForm()}
 /* ---- end deal ideas ---- */
+function sellTile(p){const inC=id=>(cart.find(l=>l.id===id)||{}).qty||0;const out=!p.nt&&p.stock<=0,n=inC(p.id),tg=[p.ebt?'EBT':'',p.tx?'No tax':''].filter(Boolean);
+    return`<button class="pc ${n?'has':''}" style="--h:${hue(p.cat)}" ${out?'disabled':''} onclick="add(${p.id})" aria-label="${esc(p.name)}, ${money(p.price)}${p.nt?'':', '+(out?'sold out':p.stock+' in stock')}${n?', '+n+' in this sale':''}">
+      <div class="pb"><div class="ntop">${p.img?`<img class="th" src="/img/${p.id}.jpg?v=${p.img}" alt="" loading="lazy">`:''}<span class="pn">${esc(p.name)}</span></div>${tg.length?`<span class="tgs">${tg.join(' · ')}</span>`:''}<div class="pft"><span class="pr">${money(p.price)}</span>${n?`<span class="inq">×${n}</span>`:''}${p.nt?'':`<span class="st ${out?'out':p.stock<=5?'lo':''}">${out?'Sold out':p.stock<=5?'Only '+p.stock+' left':p.stock+' left'}</span>`}</div></div></button>`}
+/* ---- Quick keys: the items you pick, first on the Register, in your order (S.qk = product ids) ---- */
+const QK=()=>S.qk=S.qk||[];
+let qkInit=false;
+const qkItems=()=>QK().map(id=>S.products.find(p=>p.id===id)).filter(Boolean);
+function qkModal(f){f=f||'';const ids=QK(),ff=f.toLowerCase(),more=f?S.products.filter(p=>!ids.includes(p.id)&&(p.name.toLowerCase().includes(ff)||(p.bc||[]).includes(f.trim()))).slice(0,12):[];
+  modal(`<b>Quick keys</b><span class="mute">These items show first on the Register, in this order.</span>
+  <div style="display:flex;flex-direction:column;gap:4px;max-height:45vh;overflow:auto">${qkItems().map((p,i,a)=>`<div class="row" style="align-items:center;gap:6px"><span style="flex:1">${i+1}. ${esc(p.name)} <span class="mute">${money(p.price)}</span></span><button aria-label="Move up" ${i?'':'disabled'} onclick="qkMove(${p.id},-1)">↑</button><button aria-label="Move down" ${i<a.length-1?'':'disabled'} onclick="qkMove(${p.id},1)">↓</button><button onclick="qkStyle(${p.id})" title="Colour, label and size">🎨 Style</button><button class="x" aria-label="Remove ${esc(p.name)}" onclick="qkSet(${p.id},0);qkModal($('#qkf').value)">✕</button></div>`).join('')||'<div class="empty">No quick keys yet. Search below to add items.</div>'}</div>
+  <input id="qkf" placeholder="Search or scan an item to add" value="${esc(f)}" autocomplete="off" oninput="qkModal(this.value)">
+  ${more.map(p=>`<div class="row" style="align-items:center"><span>${esc(p.name)} <span class="mute">${money(p.price)}</span></span><button onclick="qkSet(${p.id},1);qkModal($('#qkf').value)">+ Add</button></div>`).join('')}
+  <button class="pri big" onclick="closeM();render()">Done</button>`);const e=$('#qkf');e.focus();e.setSelectionRange(e.value.length,e.value.length)}
+function qkSet(id,on){const a=QK(),i=a.indexOf(id);if(on&&i<0)a.push(id);if(!on&&i>=0)a.splice(i,1);save()}
+function qkMove(id,d){const a=QK(),i=a.indexOf(id),j=i+d;if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];save();qkModal($('#qkf').value)}
+/* ---- Quick key styles (S.qks[id] = {c: colour, f: filled 1/0, l: label, w: wide 1/0}) ---- */
+const QKS=()=>S.qks=S.qks||{};
+const QK_COLORS=['#FF5A1F','#E11D48','#DB2777','#9333EA','#4F46E5','#2563EB','#0891B2','#059669','#16A34A','#CA8A04','#EA580C','#57534E','#111827'];
+const ink=hex=>{const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return(r*299+g*587+b*114)/1000>150?'#111':'#fff'};
+function qkTile(html,p){const st=QKS()[p.id]||{},css=[];let cls='';
+  if(st.c){if(st.f){css.push(`background:${st.c};color:${ink(st.c)}!important;border-color:${st.c}`);cls=' qkf'}else css.push(`border-color:${st.c};border-width:2px;border-top-color:${st.c}`)}
+  if(st.w)css.push('grid-column:span 2');
+  if(st.l)html=html.replace(`<span class="pn">${esc(p.name)}</span>`,`<span class="pn" style="font-size:${st.w?18:16}px">${esc(st.l)}</span>`);
+  return html.replace('class="pc ','class="pc'+cls+' ').replace('style="--h:','style="'+css.join(';')+(css.length?';':'')+'--h:')}
+let QSE=null;
+function qkStyle(id){const p=S.products.find(x=>x.id===id);if(!p)return;QSE={id,...(QKS()[id]||{})};qkStyleDraw()}
+function qkStyleDraw(){const s=QSE,p=S.products.find(x=>x.id===s.id),sw=(c,on)=>`<button aria-label="${c||'Category colour'}" onclick="QSE.c=${c?`'${c}'`:"''"};qkStyleDraw()" style="width:34px;height:34px;padding:0;border-radius:50%;background:${c||`hsl(${hue(p.cat)} 60% 50%)`};border:3px solid ${on?'var(--ink)':'transparent'};outline:1px solid var(--line)">${c?'':'<span style="color:#fff;font-size:11px">auto</span>'}</button>`;
+  const prev=qkPrevHtml();
+  modal(`<b>Style: ${esc(p.name)}</b>
+  <div id="qsp" style="display:grid;grid-template-columns:repeat(2,160px);gap:10px;pointer-events:none" aria-hidden="true">${prev}</div>
+  <label class="f" for="qsl">Label on the button (optional, emoji work too)</label><input id="qsl" maxlength="30" value="${esc(s.l||'')}" placeholder="${esc(p.name)}" oninput="QSE.l=this.value;$('#qsp').innerHTML=qkPrevHtml()">
+  <label class="f">Colour</label><div style="display:flex;gap:8px;flex-wrap:wrap">${sw('',!s.c)}${QK_COLORS.map(c=>sw(c,s.c===c)).join('')}<label title="Any colour" style="display:inline-flex;align-items:center;gap:4px;font-size:13px">Custom <input type="color" value="${s.c||'#FF5A1F'}" style="width:38px;height:34px;padding:0;border:0" onchange="QSE.c=this.value;qkStyleDraw()"></label></div>
+  <div class="two"><button class="${s.f?'':'pri'}" onclick="QSE.f=0;qkStyleDraw()">Outline</button><button class="${s.f?'pri':''}" onclick="QSE.f=1;if(!QSE.c)QSE.c='${QK_COLORS[0]}';qkStyleDraw()">Filled</button></div>
+  <div class="two"><button class="${s.w?'':'pri'}" onclick="QSE.w=0;qkStyleDraw()">Normal size</button><button class="${s.w?'pri':''}" onclick="QSE.w=1;qkStyleDraw()">Wide</button></div>
+  <button class="pri big" onclick="qkStyleSave()">Save style</button><button onclick="QSE.c='';QSE.f=0;QSE.l='';QSE.w=0;qkStyleDraw()">Reset to plain</button><button onclick="qkModal()">Back</button>`)}
+function qkPrevHtml(){const s=QSE,p=S.products.find(x=>x.id===s.id),saved=QKS()[s.id];QKS()[s.id]={c:s.c||'',f:s.c&&s.f?1:0,l:s.l||'',w:s.w?1:0};const h=qkTile(sellTile(p),p);if(saved)QKS()[s.id]=saved;else delete QKS()[s.id];return h}
+function qkStyleSave(){const s=QSE,v={c:s.c||'',f:s.c&&s.f?1:0,l:(($('#qsl')||{}).value||'').trim(),w:s.w?1:0};if(!v.c&&!v.l&&!v.w)delete QKS()[s.id];else QKS()[s.id]=v;save();render();qkModal();toast('Style saved')}
+/* ---- end quick key styles ---- */
+/* ---- end quick keys ---- */
 /* ---- categories ----
    S.cats keeps the order of categories (the Register tabs) and categories that have no items yet.
    Categories used by items but not in S.cats go at the end, A to Z. */
@@ -1906,6 +1946,7 @@ function prodModal(id){
     <label class="chk"><input id="ptx" type="checkbox" ${p.tx?'checked':''}> Tax exempt (no sales tax)</label>
     <label class="chk"><input id="pebt" type="checkbox" ${p.ebt?'checked':''}> EBT eligible (can be paid with EBT / SNAP)</label>
     <label class="chk"><input id="ptr" type="checkbox" ${p.nt?'':'checked'}> Track stock for this item</label>
+    <label class="chk"><input id="pqk" type="checkbox" ${id&&QK().includes(id)?'checked':''}> ★ Quick key on the Register</label>
     <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th>Price</th><th>Stock</th></tr></thead><tbody>${S.locs.map(row).join('')}</tbody></table></div>
     ${S.locs.length<2?`<span class="mute" style="font-size:13px">To set a different price for another store, add the store under <b>Manage → Locations</b>.</span>`:''}
     ${S.locs.length>1?`<button onclick="samePrice()">Use the first price at every store</button>`:''}
@@ -2016,6 +2057,7 @@ function saveProd(id){
   p.web=$('#pweb').checked?1:0;p.ch=[...document.querySelectorAll('.pch:checked')].map(e=>e.value);{const w=parseFloat($('#pwp').value);p.wp=isNaN(w)?null:w}p.desc=$('#pdesc').value.trim();p.meta=$('#pmeta').value.replace(/\s+/g,' ').trim();p.base=base;
   S.locs.forEach((l,i)=>{const o=p.L[l.id]=p.L[l.id]||{};o.stock=sts[i];delete o.wh;if(isNaN(prs[i])||prs[i]===base)delete o.price;else o.price=prs[i]});
   if(!id){S.products.push(p);norm()}
+  {const a=QK(),i=a.indexOf(p.id),on=$('#pqk').checked;if(on&&i<0)a.push(p.id);if(!on&&i>=0)a.splice(i,1)}
   const pic=window.PIMG;
   save();closeM();render();
   if(pic!==undefined&&(pic||p.img))imgSave(p,pic);
@@ -2245,12 +2287,11 @@ const IK={search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path 
 function sxToggle(k){sxOpen=sxOpen===k?'':k;render();setTimeout(()=>{const e=$(k==='cust'?'#scust':k==='disc'?'#sdisc':'');if(e)e.focus()},30)}
 function sellV2(){
   const all=S.products,cats=usedCats(),cnt=c=>all.filter(p=>p.cat===c).length,qq=q.trim().toLowerCase();
-  const list=all.filter(p=>(cat==='All'||p.cat===cat)&&(p.name.toLowerCase().includes(qq)||(qq&&((p.bc||[]).includes(q.trim())||(p.pk||[]).some(k=>k.c===q.trim())))));
+  if(!qkInit){qkInit=true;if(QK().length&&cat==='All')cat='★'}
+  const list=cat==='★'&&!qq?qkItems():all.filter(p=>(cat==='All'||cat==='★'||p.cat===cat)&&(p.name.toLowerCase().includes(qq)||(qq&&((p.bc||[]).includes(q.trim())||(p.pk||[]).some(k=>k.c===q.trim())))));
   const c=calc(),inC=id=>(cart.find(l=>l.id===id)||{}).qty||0,items=cart.reduce((a,l)=>a+l.qty,0),P=id=>S.products.find(x=>x.id===id)||{};
   const ini=n=>n.split(/\s+/).filter(w=>/^[A-Za-z0-9]/.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'•';
-  const tile=p=>{const out=!p.nt&&p.stock<=0,n=inC(p.id),tg=[p.ebt?'EBT':'',p.tx?'No tax':''].filter(Boolean);
-    return`<button class="pc ${n?'has':''}" style="--h:${hue(p.cat)}" ${out?'disabled':''} onclick="add(${p.id})" aria-label="${esc(p.name)}, ${money(p.price)}${p.nt?'':', '+(out?'sold out':p.stock+' in stock')}${n?', '+n+' in this sale':''}">
-      <div class="pb"><div class="ntop">${p.img?`<img class="th" src="/img/${p.id}.jpg?v=${p.img}" alt="" loading="lazy">`:''}<span class="pn">${esc(p.name)}</span></div>${tg.length?`<span class="tgs">${tg.join(' · ')}</span>`:''}<div class="pft"><span class="pr">${money(p.price)}</span>${n?`<span class="inq">×${n}</span>`:''}${p.nt?'':`<span class="st ${out?'out':p.stock<=5?'lo':''}">${out?'Sold out':p.stock<=5?'Only '+p.stock+' left':p.stock+' left'}</span>`}</div></div></button>`};
+  const tile=sellTile;
   const line=l=>{const p=P(l.id),tg=l.gc?['Gift card']:[p.ebt?'EBT':'',p.tx?'No tax':'',p.na?'':'ID'].filter(Boolean);
     return`<div class="sl ${l.id===sel?'sel':''}" onclick="sel=${l.id};buf='';render()">
       <span class="nm">${esc(l.name)}</span><span class="lt">${money(l.price*l.qty)}</span>
@@ -2261,8 +2302,8 @@ function sellV2(){
   <section class="rp">
     <div class="rhead"><h2>Register</h2><span class="who-chip"><i>${esc(ini(cashier||'?'))}</i>${esc(cashier)} ·${S.locs.length>1?` <select aria-label="Store" onchange="setLoc(this.value)">${S.locs.map(l=>`<option value="${l.id}" ${l.id===CUR?'selected':''}>${esc(l.name)}</option>`).join('')}</select>`:' '+esc(locName())}</span>
       <div class="sbox">${IK.search}<input id="search" placeholder="Search items or scan a barcode" aria-label="Search items or scan a barcode" value="${esc(q)}" onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();if(byBC(this.value)){scan(this.value);q='';render()}else if(list.length===1&&!list[0].nt&&list[0].stock<=0){toast(list[0].name+' is sold out')}else toast('No item has barcode '+this.value.trim())}" oninput="q=this.value;render();const e=document.getElementById('search');e.focus();e.setSelectionRange(e.value.length,e.value.length)"><kbd>${IK.scan}Scan ready</kbd></div></div>
-    <div class="cats" role="tablist" aria-label="Categories"><button data-all class="${cat==='All'?'on':''}" onclick="cat='All';render()"><i></i>All <small>${all.length}</small></button>${cats.map(x=>`<button class="${cat===x?'on':''}" style="--h:${hue(x)}" onclick="cat=${esc(JSON.stringify(x))};render()"><i></i>${esc(x)} <small>${cnt(x)}</small></button>`).join('')}</div>
-    <div class="pgrid">${vlist(list).map(x=>x.g?gtile(x):tile(x)).join('')||`<div class="empty" style="grid-column:1/-1">No items match “${esc(q)}”.</div>`}</div>
+    <div class="cats" role="tablist" aria-label="Categories">${QK().length||isAdmin()?`<button class="${cat==='★'?'on':''}" style="--h:38" onclick="cat='★';render()">★ Quick keys <small>${qkItems().length}</small></button>`:''}<button data-all class="${cat==='All'?'on':''}" onclick="cat='All';render()"><i></i>All <small>${all.length}</small></button>${cats.map(x=>`<button class="${cat===x?'on':''}" style="--h:${hue(x)}" onclick="cat=${esc(JSON.stringify(x))};render()"><i></i>${esc(x)} <small>${cnt(x)}</small></button>`).join('')}</div>
+    <div class="pgrid">${vlist(list).map(x=>x.g?gtile(x):cat==='★'&&!qq?qkTile(tile(x),x):tile(x)).join('')}${cat==='★'&&!qq&&isAdmin()?`<button class="pc" onclick="qkModal()" style="border-style:dashed;justify-content:center;align-items:center"><div class="pb" style="justify-content:center;align-items:center;text-align:center"><span class="pn">${QK().length?'✎ Edit quick keys':'+ Add quick keys'}</span><span class="tgs">Pick the items you sell most</span></div></button>`:''}${list.length||cat==='★'?'':`<div class="empty" style="grid-column:1/-1">No items match “${esc(q)}”.</div>`}</div>
     <div class="paybar">${charge}</div>
   </section>
   <aside class="sale" aria-label="Current sale">
@@ -2695,7 +2736,7 @@ document.addEventListener('keydown',e=>{
   if(e.key.length===1)scB+=e.key});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 if(location.hash==='#display')dispInit();else{
 syncStaff();checkMe();poke();
