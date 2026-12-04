@@ -552,7 +552,7 @@ const routes = {
 // Security headers on every response. The pages may only talk to this server (connect-src 'self'), cannot be shown
 // inside another site (clickjacking), and browsers must use HTTPS. Inline code is allowed because the till is one file.
 const CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com",
-  "img-src 'self' data: blob:", "connect-src 'self'", "frame-src 'self' blob:", "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
+  "img-src 'self' data: blob:", "connect-src 'self' http://127.0.0.1:17890", "frame-src 'self' blob:", "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
 function secure(res) {
   res.setHeader('Content-Security-Policy', CSP);
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -588,6 +588,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pub) {
       res.writeHead(200, { 'Content-Type': pub[1], 'Cache-Control': url.pathname === '/sw.js' ? 'no-cache' : 'public, max-age=86400' });
       return res.end(fs.readFileSync(path.join(__dirname, 'public', pub[0])));
+    }
+    // Bill Bex Bridge for Windows (connects the till to a PAX card terminal on the store network)
+    if (req.method === 'GET' && url.pathname === '/bridge/BillBexBridge.cmd') {
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="BillBexBridge.cmd"', 'Cache-Control': 'no-cache' });
+      return res.end(fs.readFileSync(path.join(__dirname, 'public', 'bridge', 'BillBexBridge.cmd')));
     }
     const im = req.method === 'GET' && /^\/img\/(\d+)\.jpg$/.exec(url.pathname);
     if (im) { // product pictures are public so online shops can show them

@@ -684,6 +684,7 @@ function payModal(){
   camStop();
   const c0=calc(0);if(method==='ebt'&&!c0.elig)method='cash';
   const c=calc(curEbt()),E=method==='ebt',rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004,cashDue=SP?0:E?(rest>.004&&ebtRest==='cash'?rest:0):method==='cash'?c.total:0,t=cashDue;
+  const cardNow=!SP&&(method==='card'||(E&&rest>.004&&ebtRest==='card'))?rest:0,PX=paxOn()&&cardNow>.004;
   const mb=(m,l)=>`<button class="${method===m?'pri':''}" onclick="method='${m}';${m==='ebt'?'ebtAmt=null;':''}payModal()">${l}</button>`;
   modal(`<b>Take payment</b><div class="tot">${money(c.total)}</div>
   <div style="display:grid;grid-template-columns:repeat(${c0.elig?4:3},1fr);gap:8px">${mb('cash','Cash')}${mb('card','Card')}${mb('split','Split')}${c0.elig?mb('ebt','EBT'):''}</div>
@@ -693,9 +694,9 @@ function payModal(){
     ${rest>.004?`<div class="row"><span>Rest to pay</span><b>${money(rest)}</b></div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><button class="${ebtRest==='cash'?'pri':''}" onclick="ebtRest='cash';payModal()">Rest in cash</button><button class="${ebtRest==='card'?'pri':''}" onclick="ebtRest='card';payModal()">Rest by card</button><button class="${ebtRest==='split'?'pri':''}" onclick="ebtRest='split';payModal()">Split the rest</button></div>`:'<div class="mute">The EBT card covers the whole order.</div>'}`:''}
   ${SP?splitBox(rest):cashDue?`<input id="tend" type="number" min="0" step="0.01" placeholder="Cash received" oninput="chgDue(${t})">
     <div class="quick"><button onclick="tend(${t})">Exact</button>${[5,10,20,50,100].filter(n=>n>=t).slice(0,3).map(n=>`<button onclick="tend(${n})">$${n}</button>`).join('')}</div>
-    <div class="row"><span class="mute">Change due</span><b id="due">${money(0)}</b></div>`:E?'<div class="empty">Run the EBT card'+(rest>.004?' and then the card':'')+' on your reader, then confirm.</div>':method==='split'?'':'<div class="empty">Run the card on your reader, then confirm.</div>'}
+    <div class="row"><span class="mute">Change due</span><b id="due">${money(0)}</b></div>`:E?'<div class="empty">Run the EBT card'+(rest>.004?(PX?' on your EBT reader, then tap the button below to send the rest to the card terminal.':' and then the card'):'')+(PX?'':' on your reader, then confirm.')+'</div>':method==='split'?'':PX?'<div class="empty">Tap the button below to send the amount to the card terminal.</div>':'<div class="empty">Run the card on your reader, then confirm.</div>'}
   ${needId()?(idValid()||(idOk=null),idBox()):''}
-  <button id="fin" class="pri big" onclick="finish()" disabled>Complete sale</button><button onclick="closeM()">Cancel</button>`);
+  <button id="fin" class="pri big" onclick="finish()" disabled>${PX?'Charge '+money(cardNow)+' on card terminal':'Complete sale'}</button><button onclick="closeM()">Cancel</button>`);
   chk();
   if(needId()&&!idValid()&&$('#idscan'))$('#idscan').focus();else if($('#tend'))$('#tend').focus();else if($('#spv'))$('#spv').select();
 }
@@ -703,11 +704,11 @@ function splitBox(due){
   const paid=spPaid(),left=r2(due-paid),chg=splits.reduce((a,p)=>a+(p.t?p.t-p.a:0),0);
   return`<div class="panel" style="display:flex;flex-direction:column;gap:8px;padding:12px">
   <div class="row"><b>Split payment</b><span class="mute">${money(due)} to pay</span></div>
-  ${splits.map((p,i)=>`<div class="row" style="align-items:center"><span>${i+1}. ${p.m==='cash'?'Cash':'Card'} <b>${money(p.a)}</b>${p.t&&p.t-p.a>.004?` <span class="mute">(received ${money(p.t)}, change ${money(p.t-p.a)})</span>`:''}</span><button class="x" aria-label="Remove payment ${i+1}" onclick="spDel(${i})">✕</button></div>`).join('')||'<span class="mute">Add each payment the customer makes. Any mix of cards and cash works.</span>'}
+  ${splits.map((p,i)=>`<div class="row" style="align-items:center"><span>${i+1}. ${p.m==='cash'?'Cash':p.card?esc(cardTxt(p.card)):'Card'} <b>${money(p.a)}</b>${p.t&&p.t-p.a>.004?` <span class="mute">(received ${money(p.t)}, change ${money(p.t-p.a)})</span>`:''}</span><button class="x" aria-label="Remove payment ${i+1}" onclick="spDel(${i})">✕</button></div>`).join('')||'<span class="mute">Add each payment the customer makes. Any mix of cards and cash works.</span>'}
   ${left>.004?`<div class="row"><span>Left to pay</span><b>${money(left)}</b></div>
     <label class="mute" for="spv">Amount for the next payment</label><input id="spv" type="number" min="0" step="0.01" inputmode="decimal" value="${left.toFixed(2)}" onkeydown="if(event.key==='Enter'){event.preventDefault();spAdd('card')}">
     <div class="two"><button onclick="spAdd('card')">Add card payment</button><button onclick="spAdd('cash')">Add cash payment</button></div>
-    <span class="mute" style="font-size:13px">Charge each card on your reader for its amount first, then tap Add card payment. For cash, type what the customer hands you and the change is worked out.</span>`
+    <span class="mute" style="font-size:13px">${paxOn()?'Add card payment sends that amount to the card terminal.':'Charge each card on your reader for its amount first, then tap Add card payment.'} For cash, type what the customer hands you and the change is worked out.</span>`
   :left<-.004?`<div class="low">The payments add up to ${money(-left)} more than the total. Remove one to continue.</div>`
   :`<div class="row" style="color:var(--good)"><b>Fully paid</b>${chg>.004?`<b>Change due ${money(chg)}</b>`:''}</div>`}</div>`}
 function spAdd(m){
@@ -715,8 +716,9 @@ function spAdd(m){
   if(!(v>0)){toast('Enter an amount');return}
   if(left<=.004){toast('This sale is already fully paid');return}
   if(m==='card'&&v>left+.004){toast('A card payment can\'t be more than what is left: '+money(left));return}
+  if(m==='card'&&paxOn()){spCard(v);return}
   splits.push(m==='cash'?{m,a:Math.min(v,left),t:v}:{m,a:v});payModal()}
-function spDel(i){const p=splits[i];if(!p)return;if(p.m==='card'&&!confirm('Remove this '+money(p.a)+' card payment? If the card was already charged, refund it on the card reader.'))return;splits.splice(i,1);payModal()}
+function spDel(i){const p=splits[i];if(!p)return;if(p.card&&paxOn()){if(confirm('Refund this '+money(p.a)+' card payment on the card terminal?'))spUndo(i);return}if(p.m==='card'&&!confirm('Remove this '+money(p.a)+' card payment? If the card was already charged, refund it on the card reader.'))return;splits.splice(i,1);payModal()}
 /* Age check: the customer's photo ID must be scanned. Reads the PDF417 barcode on the back of US and Canadian driver's licences and ID cards (AAMVA). */
 function idBox(){
   if(idOk)return`<div class="row" style="color:var(--good);align-items:center"><b>✓ ID scanned: customer is ${idOk.age}</b><a href="#" style="color:var(--acc)" onclick="idOk=null;idErr='';payModal();return false">Scan again</a></div>`;
@@ -766,12 +768,15 @@ function finish(){
   if(needId()&&!idValid()){idOk=null;toast("Scan the customer's ID first");return}
   const c=calc(curEbt()),{elig,...cs}=c,rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004;
   if(SP&&Math.abs(rest-spPaid())>.004){toast('The payments must add up to '+money(rest));return}
+  const cardNow=!SP&&(method==='card'||(method==='ebt'&&rest>.004&&ebtRest==='card'))?rest:0;
+  if(paxOn()&&cardNow>.004&&!(tCard&&Math.abs(tCard.a-cardNow)<.005)){payTerm(cardNow);return}
+  const tc=tCard;tCard=null;
   const due=cashDueNow(),pays=SP?splits.map(p=>({...p})):null;
   const m=SP?(pays.every(p=>p.m===pays[0].m)?pays[0].m:'split'):method==='ebt'?(rest>.004?ebtRest:'ebt'):method;
   const tendered=SP?r2(pays.reduce((a,p)=>a+(p.t||p.a),0)):due?+$('#tend').value:rest,change=SP?r2(tendered-rest):Math.max(0,tendered-(due||rest));
   const lines=cart.map(l=>{const p=S.products.find(x=>x.id===l.id)||{};return{...l,...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{})}});
   if(!cs.ebt)delete cs.ebt;if(method==='ebt'){method='cash';if(ebtRest==='split')ebtRest='cash'}if(method==='split')method='cash';ebtAmt=null;
-  const sale={no:++S.receiptNo,at:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines,...cs,method:m,...(pays?{pays}:{}),tendered,change,cashier,cust,redeemed:!!disc.r,idChecked:needId()?'scan':false,...(needId()?{idAge:idOk.age}:{}),loc:CUR};
+  const sale={no:++S.receiptNo,at:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines,...cs,method:m,...(pays?{pays}:{}),...(tc&&tc.card?{card:tc.card}:{}),tendered,change,cashier,cust,redeemed:!!disc.r,idChecked:needId()?'scan':false,...(needId()?{idAge:idOk.age}:{}),loc:CUR};
   splits=[];idOk=null;idErr='';
   cart.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p&&!p.nt)p.stock-=l.qty});
   if(cust){const cu=S.cust[cust]=S.cust[cust]||{pts:0,spent:0,visits:0};if(disc.r)cu.pts-=100;cu.pts+=Math.floor(c.total);cu.spent+=c.total;cu.visits++}
@@ -785,8 +790,8 @@ function receipt(s,isNew){
   ${s.d?`<div class="row"><span>Discount</span><span>−${money(s.d)}</span></div>`:''}
   <div class="row"><span>Tax</span><span>${money(s.tax)}</span></div>
   <div class="row"><b>Total</b><b>${money(s.total)}</b></div>
-  ${s.ebt?`<div class="row"><span>Paid by EBT</span><span>${money(s.ebt)}</span></div>`:''}${s.pays?s.pays.map(p=>`<div class="row"><span>Paid by ${p.m}</span><span>${money(p.t||p.a)}</span></div>`).join(''):s.method!=='ebt'?`<div class="row"><span>Paid by ${s.method}</span><span>${money(s.tendered)}</span></div>`:''}
-  ${s.change?`<div class="row"><span>Change</span><span>${money(s.change)}</span></div>`:''}${s.idChecked==='scan'?`<div class="mute" style="font-size:12px;margin-top:6px">Age verified by ID scan</div>`:''}${s.lines.some(l=>l.ebt||l.tx)?`<div class="mute" style="font-size:12px;margin-top:6px">F = EBT eligible · N = no sales tax${s.ebt?' · no tax charged on items paid with EBT':''}</div>`:''}</div>
+  ${s.ebt?`<div class="row"><span>Paid by EBT</span><span>${money(s.ebt)}</span></div>`:''}${s.pays?s.pays.map(p=>`<div class="row"><span>Paid by ${p.m}${p.card?' <span class="mute" style="font-size:12px">'+esc(cardTxt(p.card))+'</span>':''}</span><span>${money(p.t||p.a)}</span></div>`).join(''):s.method!=='ebt'?`<div class="row"><span>Paid by ${s.method}</span><span>${money(s.tendered)}</span></div>`:''}
+  ${s.card?`<div class="mute" style="font-size:12px">${esc(cardTxt(s.card))}</div>`:''}${s.change?`<div class="row"><span>Change</span><span>${money(s.change)}</span></div>`:''}${s.idChecked==='scan'?`<div class="mute" style="font-size:12px;margin-top:6px">Age verified by ID scan</div>`:''}${s.lines.some(l=>l.ebt||l.tx)?`<div class="mute" style="font-size:12px;margin-top:6px">F = EBT eligible · N = no sales tax${s.ebt?' · no tax charged on items paid with EBT':''}</div>`:''}</div>
   ${isAdmin()&&!isNew&&!s.refunded?`<button onclick="refund(${s.no})" style="color:var(--warn)">Refund this sale</button>`:''}${s.refunded?'<div class="low">Refunded</div>':''}<div class="two"><button onclick="window.print()">Print</button><button class="pri" onclick="closeM()">${isNew?'New order':'Close'}</button></div>`);
 }
 
@@ -1200,8 +1205,76 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
     <span>Changes apply right away. An employee who is signed in sees them within a few seconds.</span></div></div>
   ${srvOn()?secPanel():''}
   <div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:8px"><h3 style="margin:0">Store settings</h3>
-   <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="locModal()">Locations and tax by store</button><button onclick="taxModal()">Default tax rate</button><button onclick="supModal()">Suppliers</button><button onclick="catModal()">Categories</button><button onclick="onlineModal()">Online selling</button>${srvOn()?'<button onclick="srvExport()">Download a backup</button>':''}</div></div>`}
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="locModal()">Locations and tax by store</button><button onclick="taxModal()">Default tax rate</button><button onclick="supModal()">Suppliers</button><button onclick="catModal()">Categories</button><button onclick="paxModal()">Card terminal</button><button onclick="onlineModal()">Online selling</button>${srvOn()?'<button onclick="srvExport()">Download a backup</button>':''}</div></div>`}
 /* ---- end settings ---- */
+/* ---- PAX card terminal, through the Bill Bex Bridge on this computer ----
+   The till can't talk to the terminal directly (a secure web page may not call plain addresses on the store network),
+   so the Bridge (public/bridge/BillBexBridge.cmd) listens on 127.0.0.1:17890 and passes amounts to the PAX by IP.
+   Settings are per computer (localStorage). Card numbers never reach Bill Bex: only approved/declined, last 4, card type, approval code. */
+const BRIDGE='http://127.0.0.1:17890';
+let PAX={on:0,ip:'',port:10009,mode:'http'};try{Object.assign(PAX,JSON.parse(localStorage.getItem('till-pax'))||{})}catch(e){}
+const paxOn=()=>!!(PAX.on&&PAX.ip);
+let tCard=null,tRetry=null,tManual=null,tBack=null; // tCard: approved terminal payment waiting to be recorded with the sale
+async function br(path,body){
+  let r;try{r=await fetch(BRIDGE+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,targetAddressSpace:'local'})}
+  catch(e){throw new Error("Can't reach the Bill Bex Bridge on this computer. Make sure it is running (it starts with Windows), and if Chrome asks, allow Bill Bex to connect to apps on this device.")}
+  const j=await r.json().catch(()=>null);if(!j)throw new Error('The Bill Bex Bridge gave an answer the till could not read.');
+  if(j.ok===false)throw new Error(j.error||j.message||'The card terminal reported a problem.');return j}
+const cardInfo=r=>({l4:r.last4||'',type:r.cardType||'',auth:r.auth||'',ref:r.hostRef||'',txn:r.txn||'',entry:r.entry||''});
+const cardTxt=k=>k?[k.type||'Card',k.l4?'•••• '+k.l4:'',k.auth?'Auth '+k.auth:''].filter(Boolean).join(' · '):'';
+function termWait(a,type){modal(`<b>Card terminal</b><div class="tot">${money(a)}</div>
+  <div class="empty">${type==='return'?'Sending the refund to the card terminal. Ask the customer to tap, insert or swipe the card they paid with.':'Sent to the card terminal. Ask the customer to tap, insert or swipe their card.'}<br><br>To cancel, press the red ✕ on the terminal.</div>`)}
+function termMsg(msg,conn){modal(`<b>Card terminal</b><div class="low">${esc(msg)}</div>
+  <button class="pri big" onclick="tRetry&&tRetry()">Try again</button>
+  ${conn&&tManual?`<button onclick="tManual&&tManual()">I put it through on the terminal myself, record it</button>`:''}
+  <button onclick="tBack?tBack():payModal()">Back</button>`)}
+// Ask the terminal for amount a (dollars). Resolves {a: approved dollars, card} or null (problem already shown, with Try again).
+async function termCharge(a,ref,type,retry,manual,back){
+  tRetry=retry;tManual=manual;tBack=back;termWait(a,type);
+  try{await br('/config',{ip:PAX.ip,port:PAX.port,mode:PAX.mode});
+    const r=await br('/pax/sale',{cents:Math.round(a*100),ref:String(ref),type:type||'sale'});
+    if(!r.approved){termMsg((type==='return'?'Refund':'Card')+' not approved: '+(r.hostMessage||r.message||'declined')+'.');return null}
+    return{a:r2((r.approvedCents||Math.round(a*100))/100),card:cardInfo(r)}}
+  catch(e){termMsg(e.message,1);return null}}
+// One card pays the whole amount (Card, or the rest after EBT)
+function payTerm(a){
+  termCharge(a,S.receiptNo+1,'sale',()=>payTerm(a),()=>{tCard={a,card:null};finish()},()=>payModal()).then(r=>{if(!r)return;
+    if(r.a<a-.004){splits=[{m:'card',a:r.a,card:r.card}];if(method==='ebt')ebtRest='split';else method='split';payModal();toast('The card was approved for '+money(r.a)+' only. Take the rest another way.');return}
+    tCard={a:r.a,card:r.card};finish()})}
+// One card part of a split payment
+function spCard(v){
+  termCharge(v,S.receiptNo+1,'sale',()=>spCard(v),()=>{splits.push({m:'card',a:v});payModal()},()=>payModal()).then(r=>{if(!r)return;
+    splits.push({m:'card',a:r.a,card:r.card});payModal();if(r.a<v-.004)toast('The card was approved for '+money(r.a)+' only.')})}
+function spUndo(i){const p=splits[i];
+  termCharge(p.a,S.receiptNo+1,'return',()=>spUndo(i),()=>{splits.splice(i,1);payModal()},()=>payModal()).then(r=>{if(!r)return;splits.splice(i,1);payModal();toast('Card payment refunded')})}
+// Refund a finished sale's card payments on the terminal, one after another
+function refundTerm(s,parts,i){
+  if(i>=parts.length){doRefund(s);toast('Refunded on the card terminal');return}
+  const p=parts[i];
+  termCharge(p.a,s.no,'return',()=>refundTerm(s,parts,i),()=>refundTerm(s,parts,i+1),()=>receipt(s)).then(r=>{if(!r)return;(s.cardRef=s.cardRef||[]).push({a:r.a,...r.card,at:Date.now()});refundTerm(s,parts,i+1)})}
+function paxModal(){modal(`<b>Card terminal (PAX)</b>
+  <span class="mute">Sends card amounts from this till straight to your PAX terminal (S300, A35 and similar) by its IP address. This setting is for this computer only, and each till computer needs the Bill Bex Bridge.</span>
+  <label class="row" style="justify-content:flex-start;gap:10px"><input id="pxon" type="checkbox" style="width:auto" ${PAX.on?'checked':''}>Use the card terminal on this till</label>
+  <div class="two"><div><label class="f" for="pxip">Terminal IP address</label><input id="pxip" placeholder="e.g. 192.168.1.50" value="${esc(PAX.ip||'')}"></div><div><label class="f" for="pxpt">Port</label><input id="pxpt" type="number" min="1" max="65535" value="${PAX.port||10009}"></div></div>
+  <label class="f" for="pxmd">Connection type (must match the terminal's ECR setting)</label><select id="pxmd"><option value="http" ${PAX.mode!=='tcp'?'selected':''}>HTTP GET (recommended)</option><option value="tcp" ${PAX.mode==='tcp'?'selected':''}>TCP/IP</option></select>
+  <div id="pxst" class="mute"></div>
+  <button class="pri big" onclick="paxSave()">Save and test</button>
+  <a href="/bridge/BillBexBridge.cmd" download style="color:var(--acc);font-weight:600">Download the Bill Bex Bridge for Windows</a>
+  <ol class="mute" style="font-size:13px;margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
+   <li>On the till computer, download the Bridge and double-click it. If Windows warns, choose <b>More info</b> then <b>Run anyway</b>. A small window opens; you can minimise it. It starts by itself with Windows from then on.</li>
+   <li>On the PAX, note its IP address and make sure its ECR / POS connection is <b>HTTP GET</b> (or TCP/IP), port 10009. Your payment company may need to set it to semi-integrated ("External POS") mode, the same as for KORONA.</li>
+   <li>Give the PAX a fixed IP in your router if you can, so it doesn't change.</li>
+   <li>Enter the IP here and tap <b>Save and test</b>. If Chrome asks to let Bill Bex connect to apps on this device, choose <b>Allow</b>.</li></ol>
+  <button onclick="closeM()">Close</button>`)}
+async function paxSave(){
+  PAX={on:$('#pxon').checked?1:0,ip:$('#pxip').value.trim(),port:parseInt($('#pxpt').value)||10009,mode:$('#pxmd').value==='tcp'?'tcp':'http'};
+  try{localStorage.setItem('till-pax',JSON.stringify(PAX))}catch(e){}
+  const st=$('#pxst');if(!PAX.ip){st.textContent='Saved. Enter the terminal IP address to use it.';return}
+  st.textContent='Testing the connection…';
+  try{await br('/config',{ip:PAX.ip,port:PAX.port,mode:PAX.mode});const r=await br('/pax/init',{});
+    st.innerHTML=`<b style="color:var(--good)">✓ Connected to ${esc(r.model||'the PAX terminal')}${r.serial?' (serial '+esc(r.serial)+')':''}.</b>${PAX.on?' Card payments on this till now go to the terminal.':' Tick "Use the card terminal on this till" and save to switch it on.'}`}
+  catch(e){st.innerHTML='<span class="low">'+esc(e.message)+'</span>'}}
+/* ---- end PAX ---- */
 /* ---- categories ----
    S.cats keeps the order of categories (the Register tabs) and categories that have no items yet.
    Categories used by items but not in S.cats go at the end, A to Z. */
@@ -1452,7 +1525,11 @@ const pts=c=>(S.cust[c]||{pts:0}).pts;
 const li=(a,b,c)=>`<div class='row'><span>${a}</span><span class='${c||'mute'}'>${b}</span></div>`;
 let ans='';
 function velocity(days){const since=Date.now()-days*864e5,v={};LS().filter(s=>!s.refunded&&s.at>=since).forEach(s=>s.lines.forEach(l=>v[l.id]=(v[l.id]||0)+l.qty));return v}
-function refund(no){const s=S.sales.find(x=>x.no==no);if(!s||s.refunded||!confirm('Refund '+money(s.total)+(s.pays?' ('+s.pays.map(p=>money(p.a)+' '+p.m).join(' + ')+(s.ebt?' + '+money(s.ebt)+' EBT':'')+')':'')+'?'))return;s.refunded=true;s.refBy=cashier;s.refAt=Date.now();s.lines.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p&&!p.nt)p.stock+=l.qty});save();closeM();render()}
+function refund(no){const s=S.sales.find(x=>x.no==no);if(!s||s.refunded||!confirm('Refund '+money(s.total)+(s.pays?' ('+s.pays.map(p=>money(p.a)+' '+p.m).join(' + ')+(s.ebt?' + '+money(s.ebt)+' EBT':'')+')':'')+'?'))return;
+  const parts=s.pays?s.pays.filter(p=>p.m==='card'):s.method==='card'?[{a:r2(s.total-(s.ebt||0)),card:s.card}]:[];
+  if(paxOn()&&parts.length&&confirm('Send the card refund of '+money(parts.reduce((a,p)=>a+p.a,0))+' to the card terminal now? The customer taps or inserts the card they paid with.\n\nChoose Cancel if you will refund the card another way.')){refundTerm(s,parts,0);return}
+  doRefund(s)}
+function doRefund(s){s.refunded=true;s.refBy=cashier;s.refAt=Date.now();s.lines.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p&&!p.nt)p.stock+=l.qty});save();closeM();render()}
 function addExp(){const n=$('#en').value.trim(),a=parseFloat($('#ea').value);if(!n||isNaN(a)){toast('Enter a name and amount');return}S.exp.push({n,a,at:Date.now()});save();render()}
 function askIt(){ans=window.ASK($('#ask').value);render()}
 function demo(){
@@ -2082,7 +2159,7 @@ document.addEventListener('keydown',e=>{
   if(e.key.length===1)scB+=e.key});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 syncStaff();checkMe();poke();
 render();
