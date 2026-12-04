@@ -176,6 +176,10 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 #lock{position:fixed;inset:0;z-index:40;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto}#lock[hidden]{display:none}
 #lock .card{width:min(400px,100%);background:var(--surf);border:1px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:10px}
 #lock input{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--surf)}
+#lock form{display:flex;flex-direction:column;gap:10px}#lock .lnk,.lnk{background:none;border:0;color:var(--acc);padding:6px;font-weight:600;cursor:pointer;align-self:center}
+.qrbox{align-self:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px;line-height:0}.qrbox svg{width:200px;height:200px}
+.bkc{display:grid;grid-template-columns:1fr 1fr;gap:6px}.bkc code{font:600 16px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center;letter-spacing:.04em}
+.key{font:600 15px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;word-break:break-all;user-select:all}
 .who{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.who button{display:flex;flex-direction:column;gap:2px;padding:14px 8px}
 .dots{font-size:30px;letter-spacing:8px;text-align:center;min-height:40px}
 .urow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:6px 0}.urow>span{flex:1;min-width:120px}
@@ -349,6 +353,8 @@ function lockV(){
     <input id="sp0" type="password" inputmode="numeric" autocomplete="new-password" placeholder="PIN, 6 to 8 digits" aria-label="PIN">
     <input id="sp1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Repeat PIN" aria-label="Repeat PIN">
     <button class="pri big" onclick="setupAdmin()">Create admin account</button></div>`;
+  if(RST)return resetV();
+  if(lk.m)return emailV();
   if(!lk.u)return`<div class="card"><div class="logo"><svg viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg></div><h2 style="margin:0">Who is working?</h2><span class="mute">Tap your name to sign in.</span>
     <div class="who">${ready.map((u,i)=>`<button onclick="lkPick(${i})"><b>${esc(u.n)}</b><span class="mute">${ROLES[u.role]||u.role}</span></button>`).join('')}</div></div>`;
   return`<div class="card"><button style="align-self:flex-start" onclick="lk={u:null,pin:'',msg:''};drawLock()">‹ Back</button>
@@ -357,14 +363,17 @@ function lockV(){
     ${lk.msg?`<div class="low" role="alert">${esc(lk.msg)}</div>`:''}
     <div class="padk">${['1','2','3','4','5','6','7','8','9','C','0','<'].map(k=>`<button onclick="lkKey('${k}')" aria-label="${k==='<'?'Backspace':k==='C'?'Clear':k}">${k==='<'?'⌫':k}</button>`).join('')}</div>
     <button class="pri big" onclick="lkGo()">Unlock</button></div>`}
-function drawLock(){const L=$('#lock');if(me&&srvState!=='checking'){L.hidden=true;L.innerHTML='';return}L.hidden=false;L.innerHTML=lockV()}
-function lkPick(i){lk={u:signList()[i],pin:'',msg:''};drawLock()}
+function drawLock(){const L=$('#lock');if(me&&srvState!=='checking'&&!needAcct()){L.hidden=true;L.innerHTML='';L._h='';return}
+  const h=me&&srvState!=='checking'?acctV():lockV();L.hidden=false;if(L._h!==h){const keep={};L.querySelectorAll('input[id]').forEach(i=>keep[i.id]=i.value);L.innerHTML=h;L._h=h;
+    L.querySelectorAll('input[id]').forEach(i=>{if(keep[i.id])i.value=keep[i.id]});const f=L.querySelector('[autofocus]');if(f&&!L.contains(document.activeElement))f.focus()}}
+function lkPick(i){const u=signList()[i];lk=u&&u.em?{u:null,m:'email',pin:'',msg:''}:{u,pin:'',msg:''};drawLock()}
 function lkKey(k){if(k==='<')lk.pin=lk.pin.slice(0,-1);else if(k==='C')lk.pin='';else if(lk.pin.length<8)lk.pin+=k;lk.msg='';drawLock()}
 async function lkGo(){const u=lk.u;if(!u)return;
   if(Date.now()<waitTil){lk.pin='';lk.msg='Too many wrong tries. Wait '+Math.ceil((waitTil-Date.now())/1000)+' seconds.';drawLock();return}
   if(lk.pin.length<4){lk.msg='Enter your full PIN';drawLock();return}
   if(srvOn()){const r=await api('POST','/api/login',{name:u.n,pin:lk.pin}).catch(()=>null);
     if(!r){lk.msg='Cannot reach the server. Check the internet connection.';drawLock();return}
+    if(!r.ok&&r.j.email){lk={u:null,m:'email',pin:'',msg:''};drawLock();return}
     if(!r.ok){lk.pin='';lk.msg=r.j.error||'Sign in failed';drawLock();return}
     await srvSignIn(r.j);return}
   if(await hashPin(lk.pin,u.s)!==u.h){if(++fails>=5){fails=0;waitTil=Date.now()+30000}lk.pin='';lk.msg='Wrong PIN';drawLock();return}
@@ -377,11 +386,100 @@ async function setupAdmin(){if(srvOn()?SRV.setup:admins().length)return;
     SRV.setup=true;await srvSignIn(r.j);toast('Admin account created. Your data now saves to Render.');return}
   let u=users().find(x=>x.n.toLowerCase()===n.toLowerCase());if(!u){u={n,role:'admin'};users().unshift(u)}
   u.role='admin';await setPin(u,p);syncStaff();save();signIn(u);toast('Admin account created. Add your staff under Staff.')}
+/* ---- Admin sign-in: email + password + authenticator app code. Employees keep PINs. ---- */
+let RST='';function rstHash(){try{const m=/^#reset=([a-f0-9]{64})$/.exec(location.hash);if(m){RST=m[1];history.replaceState(null,'',location.pathname);return true}}catch(e){}return false}rstHash();
+addEventListener('hashchange',()=>{if(rstHash()){if(me)lockNow();else{lk={u:null,pin:'',msg:''};drawLock()}}});
+const LOGO='<div class="logo"><svg viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg></div>';
+const lkMsg=()=>(lk.msg?`<div class="low" role="alert">${esc(lk.msg)}</div>`:'')+(lk.info?`<div role="status">${esc(lk.info)}</div>`:'');
+const lkBack=to=>`<button type="button" style="align-self:flex-start" onclick="${to}">‹ Back</button>`;
+function emailV(){
+  if(lk.m==='code')return`<div class="card">${lkBack("lk={u:null,m:'email',pin:'',msg:''};drawLock()")}<h2 style="margin:0">Enter your code</h2>
+    <span class="mute">Open your authenticator app and type the 6-digit code for Bill Bex. Lost your phone? Type one of your backup codes instead.</span>
+    <form onsubmit="lkCode();return false"><input id="lc" autocomplete="one-time-code" inputmode="numeric" maxlength="12" placeholder="6-digit code" aria-label="Code" autofocus>
+    ${lkMsg()}<button class="pri big">Sign in</button></form></div>`;
+  if(lk.m==='forgot')return`<div class="card">${lkBack("lk={u:null,m:'email',pin:'',msg:''};drawLock()")}<h2 style="margin:0">Reset your password</h2>
+    ${SRV&&SRV.mail===false?`<span class="mute">Email is not set up for this POS yet, so a reset link can't be sent. Ask another admin to open Staff and turn off your email sign-in. You can then sign in with your PIN and set it up again.</span>`
+    :`<span class="mute">We'll email you a link to choose a new password. You'll also need your authenticator app or a backup code.</span>
+    <form onsubmit="lkForgot();return false"><input id="lfe" type="email" autocomplete="username" placeholder="Email" aria-label="Email" autofocus>${lkMsg()}<button class="pri big">Email me a reset link</button></form>`}</div>`;
+  return`<div class="card">${lkBack("lk={u:null,pin:'',msg:''};drawLock()")}${LOGO}<h2 style="margin:0">Admin sign-in</h2><span class="mute">Use your email and password. Employees sign in with their PIN.</span>
+    <form onsubmit="lkEmail();return false"><input id="le" type="email" autocomplete="username" placeholder="Email" aria-label="Email" autofocus>
+    <input id="lp" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">${lkMsg()}
+    <button class="pri big">Continue</button></form><button type="button" class="lnk" onclick="lk={u:null,m:'forgot',pin:'',msg:''};drawLock()">Forgot password?</button></div>`}
+async function lkPost(u,b){lk.msg='';lk.info='';const r=await api('POST',u,b).catch(()=>null);if(!r){lk.msg='Cannot reach the server. Check the internet connection.';drawLock()}return r}
+async function lkEmail(){const e=$('#le').value.trim(),p=$('#lp').value;if(!e||!p){lk.msg='Enter your email and password';drawLock();return}
+  const r=await lkPost('/api/login-email',{email:e,password:p});if(!r)return;
+  if(!r.ok){lk.msg=r.j.error||'Sign in failed';drawLock();$('#lp').value='';return}
+  lk={u:null,m:'code',ticket:r.j.ticket,pin:'',msg:''};drawLock()}
+async function lkCode(){const c=$('#lc').value.trim();if(!c){lk.msg='Enter the code';drawLock();return}
+  const r=await lkPost('/api/login-code',{ticket:lk.ticket,code:c});if(!r)return;
+  if(!r.ok){if(r.j.restart)lk={u:null,m:'email',pin:'',msg:r.j.error};else lk.msg=r.j.error||'Sign in failed';drawLock();return}
+  const left=r.j.backupLeft;await srvSignIn(r.j);if(left<3)toast(left?'Only '+left+' backup codes left. Make new ones in Settings.':'No backup codes left. Make new ones in Settings.')}
+async function lkForgot(){const e=$('#lfe').value.trim();if(!e){lk.msg='Enter your email';drawLock();return}
+  const r=await lkPost('/api/forgot',{email:e});if(!r)return;
+  lk.info='If that email belongs to an admin, a reset link is on its way. It works for 30 minutes. Check your spam folder too.';drawLock()}
+function resetV(){return`<div class="card">${LOGO}<h2 style="margin:0">Choose a new password</h2>
+  <span class="mute">At least 10 characters. Then type the code from your authenticator app, or a backup code.</span>
+  <form onsubmit="lkReset();return false"><input id="rp" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password" autofocus>
+  <input id="rp2" type="password" autocomplete="new-password" placeholder="Repeat new password" aria-label="Repeat new password">
+  <input id="rc" autocomplete="one-time-code" inputmode="numeric" maxlength="12" placeholder="6-digit code or backup code" aria-label="Code">${lkMsg()}
+  <button class="pri big">Save new password</button></form><button type="button" class="lnk" onclick="RST='';lk={u:null,pin:'',msg:''};drawLock()">Cancel</button></div>`}
+async function lkReset(){const p=$('#rp').value,p2=$('#rp2').value,c=$('#rc').value.trim();
+  if(p.length<10){lk.msg='Use at least 10 characters';drawLock();return}if(p!==p2){lk.msg='The passwords do not match';drawLock();return}if(!c){lk.msg='Enter the code';drawLock();return}
+  const r=await lkPost('/api/reset',{token:RST,password:p,code:c});if(!r)return;
+  if(!r.ok){lk.msg=r.j.error||'Could not reset';drawLock();return}
+  RST='';lk={u:null,m:'email',pin:'',msg:'',info:'Password changed. Sign in with your new password.'};drawLock()}
+// Signed-in admin who still uses a PIN: set up email sign-in before using the back office.
+const myUser=()=>me?users().find(u=>u.n===me.n):null;
+function needAcct(){if(!srvOn()||!me||me.role!=='admin')return false;if(lk.acct&&lk.acct.codes)return true;const u=myUser();return !!(u&&u.h!==undefined&&!u.ac)}
+function acctV(){const a=lk.acct=lk.acct||{step:1};
+  if(a.codes)return`<div class="card"><h2 style="margin:0">Save your backup codes</h2><span class="mute">If you lose your phone, each code lets you sign in once. Keep them somewhere safe, away from this device.</span>
+    <div class="bkc">${a.codes.map(c=>`<code>${esc(c)}</code>`).join('')}</div>
+    <button type="button" onclick="bkDownload(lk.acct.codes)">Download codes</button><button type="button" class="pri big" onclick="acctDone()">I saved them, continue</button></div>`;
+  if(a.step===2)return`<div class="card">${lkBack("lk.acct={step:1};lk.msg='';drawLock()")}<h2 style="margin:0">Scan with your authenticator app</h2>
+    <span class="mute">In Google Authenticator, Microsoft Authenticator or a similar app, tap + and scan this code.</span>
+    <div class="qrbox">${a.qr}</div><span class="mute" style="font-size:13px">Can't scan? Choose "enter a setup key" and type: <span class="key">${esc(a.secret)}</span></span>
+    <form onsubmit="acctConfirm();return false"><input id="ac" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="6-digit code from the app" aria-label="Code from the app" autofocus>${lkMsg()}
+    <button class="pri big">Turn on</button></form></div>`;
+  return`<div class="card">${LOGO}<h2 style="margin:0">Secure your admin account</h2>
+    <span class="mute">Admins now sign in with an email, a password and a code from an authenticator app on their phone. Employees keep using their PIN at the register.</span>
+    <form onsubmit="acctStart();return false"><input id="ae" type="email" autocomplete="username" placeholder="Your email" aria-label="Your email" autofocus>
+    <input id="ap" type="password" autocomplete="new-password" placeholder="New password, at least 10 characters" aria-label="New password">
+    <input id="ap2" type="password" autocomplete="new-password" placeholder="Repeat password" aria-label="Repeat password">${lkMsg()}
+    <button class="pri big">Continue</button></form><button type="button" class="lnk" onclick="lockNow()">Sign out</button></div>`}
+async function acctStart(){const e=$('#ae').value.trim(),p=$('#ap').value,p2=$('#ap2').value;
+  if(!e){lk.msg='Enter your email';drawLock();return}if(p.length<10){lk.msg='Use a password of at least 10 characters';drawLock();return}if(p!==p2){lk.msg='The passwords do not match';drawLock();return}
+  const r=await lkPost('/api/account/start',{email:e,password:p});if(!r)return;
+  if(!r.ok){lk.msg=r.j.error||'Could not continue';drawLock();return}lk.acct={step:2,qr:r.j.qr,secret:r.j.secret};drawLock()}
+async function acctConfirm(){const c=$('#ac').value.trim();if(!/^\d{6}$/.test(c)){lk.msg='Enter the 6-digit code';drawLock();return}
+  const r=await lkPost('/api/account/confirm',{code:c});if(!r)return;
+  if(!r.ok){lk.msg=r.j.error||'Could not turn on';if(/timed out/.test(lk.msg))lk.acct={step:1};drawLock();return}
+  const u=myUser();if(u)u.ac=1;lk.acct={codes:r.j.codes};drawLock()}
+function acctDone(){lk.acct=null;lk.msg='';drawLock();render();toast('Email sign-in is on. Next time, sign in with your email.')}
+function bkDownload(codes){const t='Bill Bex backup codes\nEach code works once. Keep them safe.\n\n'+codes.join('\n')+'\n',a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='bill-bex-backup-codes.txt';document.body.appendChild(a);a.click();a.remove()}
+// Settings: change password, new backup codes
+function pwModal(){modal(`<b>Change your password</b><span class="mute">Other devices signed in as you will be signed out.</span>
+  <input id="pc0" type="password" autocomplete="current-password" placeholder="Current password" aria-label="Current password">
+  <input id="pc1" type="password" autocomplete="new-password" placeholder="New password, at least 10 characters" aria-label="New password">
+  <input id="pc2" type="password" autocomplete="new-password" placeholder="Repeat new password" aria-label="Repeat new password">
+  <input id="pc3" autocomplete="one-time-code" inputmode="numeric" maxlength="12" placeholder="Code from your app" aria-label="Code from your app">
+  <button class="pri big" onclick="pwSave()">Change password</button><button onclick="closeM()">Cancel</button>`)}
+async function pwSave(){const c=$('#pc0').value,p=$('#pc1').value,p2=$('#pc2').value,k=$('#pc3').value.trim();
+  if(p.length<10){toast('Use at least 10 characters');return}if(p!==p2){toast('The new passwords do not match');return}
+  const r=await api('POST','/api/account/password',{current:c,password:p,code:k}).catch(()=>null);if(!r){toast('Cannot reach the server');return}
+  if(!r.ok){toast(r.j.error||'Could not change it');return}closeM();toast('Password changed')}
+function bkModal(){modal(`<b>Make new backup codes</b><span class="mute">Your old backup codes stop working. Type the code from your authenticator app.</span>
+  <input id="bk0" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="6-digit code" aria-label="Code from your app">
+  <button class="pri big" onclick="bkNew()">Make new codes</button><button onclick="closeM()">Cancel</button>`)}
+async function bkNew(){const r=await api('POST','/api/account/backup',{code:$('#bk0').value.trim()}).catch(()=>null);if(!r){toast('Cannot reach the server');return}
+  if(!r.ok){toast(r.j.error||'Could not make codes');return}SEC=null;
+  modal(`<b>Your new backup codes</b><span class="mute">Each works once. Keep them somewhere safe.</span><div class="bkc">${r.j.codes.map(c=>`<code>${esc(c)}</code>`).join('')}</div>
+  <button onclick='bkDownload(${JSON.stringify(r.j.codes)})'>Download codes</button><button class="pri big" onclick="closeM();render()">Done</button>`)}
 function staffModal(){const U=users();modal(`<b>Staff and access</b>
-  <span class='mute'><b>Admin</b>: every page, refunds, prices, stock, reports, settings and staff. <b>Employee</b>: Register (sell, hold, take payment) and counting their own cash drawer. Everyone signs in with their own PIN.</span>
-  ${U.map((u,i)=>{const self=me&&u.n===me.n;return`<div class='urow'><span><b>${esc(u.n)}</b>${self?' <span class=mute>(you)</span>':''}<br><span class='${u.h?'mute':'low'}' style='font-size:12px'>${u.h?'PIN set':'No PIN yet, cannot sign in'}</span></span>
+  <span class='mute'><b>Admin</b>: every page, refunds, prices, stock, reports, settings and staff. <b>Employee</b>: Register (sell, hold, take payment) and counting their own cash drawer. Employees sign in with their own PIN. Admins sign in with email, password and a code from an authenticator app.</span>
+  ${U.map((u,i)=>{const self=me&&u.n===me.n;return`<div class='urow'><span><b>${esc(u.n)}</b>${self?' <span class=mute>(you)</span>':''}<br><span class='${u.h?'mute':'low'}' style='font-size:12px'>${u.ac?'Email sign-in with app code':u.h?'PIN set':'No PIN yet, cannot sign in'}</span></span>
     <select aria-label='Role for ${esc(u.n)}' style='width:auto' onchange='uRole(${i},this.value)' ${self?'disabled':''}>${Object.entries(ROLES).map(([k,v])=>`<option value='${k}' ${u.role===k?'selected':''}>${v}</option>`).join('')}</select>
-    <button onclick='uPin(${i})'>${u.h?'Change PIN':'Set PIN'}</button>${self?'':`<button onclick='uDel(${i})' aria-label='Remove ${esc(u.n)}'>Remove</button>`}</div>`}).join('')}
+    ${u.ac?(self?'':`<button onclick='uSignin(${i})'>Turn off email sign-in</button>`):`<button onclick='uPin(${i})'>${u.h?'Change PIN':'Set PIN'}</button>`}${self?'':`<button onclick='uDel(${i})' aria-label='Remove ${esc(u.n)}'>Remove</button>`}</div>`}).join('')}
   <b style='margin-top:6px'>Add a person</b><input id='un' placeholder='Name' aria-label='Name'>
   <div class='two'><select id='ur' aria-label='Role'><option value='employee'>Employee</option><option value='admin'>Admin</option></select><input id='up' type='password' inputmode='numeric' autocomplete='new-password' placeholder='PIN, 4 to 8 digits' aria-label='PIN'></div>
   <button class='pri big' onclick='uAdd()'>Add person</button>${srvOn()?`<button onclick='srvExport()'>Download backup of all data</button>`:''}<button onclick='closeM()'>Close</button>`)}
@@ -394,6 +492,8 @@ async function uRole(i,r){const u=users()[i];if(!u)return;
   if(srvOn()){await srvUsers({op:'role',n:u.n,role:r});staffModal();return}
   if(u.role==='admin'&&r!=='admin'&&u.h&&admins().length<2){toast('Keep at least one admin with a PIN');staffModal();return}
   u.role=r;save();staffModal();render()}
+async function uSignin(i){const u=users()[i];if(!u||!u.ac)return;if(!confirm('Turn off email sign-in for '+u.n+'? Use this if they lost their phone and backup codes. They will sign in with their PIN once and set it up again.'))return;
+  if(await srvUsers({op:'signin',n:u.n})){toast('Email sign-in turned off for '+u.n);staffModal()}}
 async function uDel(i){const u=users()[i];if(!u||(me&&u.n===me.n))return;
   if(u.role==='admin'&&u.h&&admins().length<2){toast('Keep at least one admin with a PIN');return}
   if(!confirm('Remove '+u.n+'? They will no longer be able to sign in. Their past sales stay in reports.'))return;
@@ -619,7 +719,7 @@ function chg(id,n){
   if(p&&!p.nt&&l.qty+n>p.stock){toast('Only '+p.stock+' in stock');return}
   l.qty+=n;if(l.qty<=0)cart=cart.filter(x=>x!==l);render();
 }
-function setView(v){if(v==='settings')SEC=null;if(!canSee(v)){toast('Admin access needed');return}if($('#layer .ipage'))closeM();view=v;render()}
+function setView(v){if(v==='settings')ESLD=null;if(v==='settings')SEC=null;if(!canSee(v)){toast('Admin access needed');return}if($('#layer .ipage'))closeM();view=v;render()}
 
 function render(){
   const IC0={sell:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',inventory:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .8 3.2 2.6 3.8 5.5"/>',insights:'<path d="M12 3a6 6 0 00-3 11.2V17h6v-2.8A6 6 0 0012 3zM9.5 21h5"/>',orders:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',daily:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',dashboard:'<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>',time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',drawer:'<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="2.5"/><path d="M6 10v6M18 10v6"/>'};const IC={...IC0,settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'};
@@ -1187,18 +1287,49 @@ const ACC_COLS=[...BO_PAGES.map(([v,t])=>['v_'+v,t,'Pages']),['st','Item stats',
 function rsAll(k,on){const emp=users().filter(u=>u.role!=='admin').map(u=>u.n);S.rset={...RS(),[k]:on?emp:[]};save();render()}
 // Security: weak admin PINs, recent sign-ins and blocked attempts, and signing out every other device.
 let SEC=null;
-async function secLoad(){const r=await api('GET','/api/audit').catch(()=>null);SEC=r&&r.ok?r.j:{events:[],sessions:[],err:1};if(view==='settings')render()}
+async function secLoad(){const [r,a]=await Promise.all([api('GET','/api/audit').catch(()=>null),api('GET','/api/account').catch(()=>null)]);SEC=r&&r.ok?r.j:{events:[],sessions:[],err:1};SEC.acct=a&&a.ok?a.j:null;if(view==='settings')render()}
 async function secOut(){if(!confirm('Sign out every other device? Staff will need to enter their PIN again. This device stays signed in.'))return;
   const r=await api('POST','/api/logout-all').catch(()=>null);if(r&&r.ok){toast(r.j.n+' device'+(r.j.n===1?'':'s')+' signed out');secLoad()}else toast('Could not sign out other devices')}
 function secPanel(){if(!SEC){secLoad();return'<div class="panel" style="margin-top:14px"><h3>Security</h3><span class="mute">Loading…</span></div>'}
   const weak=users().filter(u=>u.wk),E=SEC.events||[],bad=E.filter(e=>/fail|lock|block|upload-blocked/.test(e.kind)&&e.at>Date.now()-7*864e5);
-  const lab={receipt:'Sent receipt',login:'Signed in',fail:'Wrong PIN',lock:'Name locked',block:'Device blocked',setup:'Set up','logout-all':'Signed out all devices',export:'Downloaded backup','upload-blocked':'Unsafe file refused','staff-add':'Added staff','staff-del':'Removed staff','staff-pin':'Changed PIN','staff-role':'Changed role'};
+  const lab={receipt:'Sent receipt',login:'Signed in',fail:'Wrong PIN or password','fail-code':'Wrong app code','account-on':'Email sign-in turned on',password:'Changed password','password-reset':'Reset password by email','reset-sent':'Reset email sent','mail-error':'Email could not be sent','backup-codes':'New backup codes','staff-signin':'Turned off email sign-in',lock:'Name locked',block:'Device blocked',setup:'Set up','logout-all':'Signed out all devices',export:'Downloaded backup','upload-blocked':'Unsafe file refused','staff-add':'Added staff','staff-del':'Removed staff','staff-pin':'Changed PIN','staff-role':'Changed role'};
   return`<div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:10px"><div class="row" style="align-items:center"><h3 style="margin:0">Security</h3><button onclick="secOut()">Sign out all other devices</button></div>
+   ${SEC.acct&&SEC.acct.on?`<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span><b>Your sign-in</b><br><span class="mute" style="font-size:13px">${esc(SEC.acct.email)}, with an authenticator app code. <span class="${SEC.acct.backupLeft<3?'low':''}">${SEC.acct.backupLeft} backup code${SEC.acct.backupLeft===1?'':'s'} left.</span>${SEC.acct.mail?'':' <span class="low">Password reset emails are off until email sending is set up.</span>'}</span></span><span><button onclick="pwModal()">Change password</button> <button onclick="bkModal()">New backup codes</button></span></div>`:''}
    ${weak.length?`<div class="low" style="font-size:14px"><b>Use a 6-digit PIN for admins:</b> ${weak.map(u=>esc(u.n)).join(', ')} still ${weak.length>1?'have':'has'} a short PIN. Change it in <a href="#" onclick="staffModal();return false" style="color:var(--acc)">Staff</a>.</div>`:''}
    <div class="kpis" style="margin:0">${kpi('Signed-in devices',(SEC.sessions||[]).length,'<span class="mute" style="font-size:12px">sessions end after 12 hours</span>')}${kpi('Failed or blocked, 7 days',bad.length,bad.length?'<span class="dl b">check below</span>':'<span class="dl g">all clear</span>')}</div>
    <div style="max-height:320px;overflow:auto"><table><thead><tr><th>When</th><th>What</th><th>Who</th><th>Device address</th></tr></thead><tbody>
    ${E.slice(0,60).map(e=>`<tr><td class="mute" style="white-space:nowrap">${new Date(e.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</td><td class="${/fail|lock|block|blocked/.test(e.kind)?'low':''}">${esc(lab[e.kind]||e.kind)}${e.info?` <span class="mute">${esc(e.info)}</span>`:''}</td><td>${esc(e.name||'')}</td><td class="mute">${esc(e.ip||'')}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No events yet.</td></tr>'}</tbody></table></div>
-   <span class="mute" style="font-size:13px">After 5 wrong PINs a name is locked, for longer each time (up to an hour). A device with 15 wrong PINs in 15 minutes is blocked for 30 minutes. Events are kept for 90 days.</span></div>`}
+   <span class="mute" style="font-size:13px">After 5 wrong PINs, passwords or codes an account is locked, for longer each time (up to an hour). A device with 15 wrong tries in 15 minutes is blocked for 30 minutes. Events are kept for 90 days.</span></div>`}
+/* ---- Shelf labels (ESL): one standard format, a translator per brand, set up per store ---- */
+let ESLD=null,ESLB='';
+async function eslLoad(){const r=await api('GET','/api/esl').catch(()=>null);ESLD=r&&r.ok?r.j:{brands:[],stores:[],err:1};if(view==='settings'&&!$('#layer .modal'))render()}
+const eslB=id=>(ESLD.brands||[]).find(b=>b.id===id);
+function eslPanel(){if(!ESLD){eslLoad();return'<div class="panel" style="margin-top:14px"><h3>Shelf labels</h3><span class="mute">Loading…</span></div>'}
+  const t=x=>new Date(x).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  return`<div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:10px"><div class="row" style="align-items:center"><h3 style="margin:0">Shelf labels</h3><span class="mute" style="font-size:13px">Electronic price tags update when you change prices</span></div>
+   <table><thead><tr><th>Store</th><th>Label system</th><th>Status</th><th></th></tr></thead><tbody>
+   ${(ESLD.stores||[]).map(s=>{const b=eslB(s.brand);return`<tr><td><b>${esc(s.name)}</b><div class="mute" style="font-size:12px">${s.items} items${s.noBarcode?` · <span class="low">${s.noBarcode} without a barcode</span>`:''}</div></td>
+    <td>${b?esc(b.label):'<span class="mute">Not connected</span>'}</td>
+    <td style="font-size:13px">${s.busy?'<span class="mute">Sending…</span>':s.last?`<span class="${s.last.ok?'':'low'}">${s.last.ok?'✓ ':'⚠ '}${esc(s.last.msg)}</span><div class="mute">${t(s.last.at)}</div>`:b&&s.brand!=='file'?'<span class="mute">Nothing sent yet</span>':'<span class="mute">–</span>'}</td>
+    <td style="white-space:nowrap"><button onclick="eslSetup('${s.loc}')">${b?'Change':'Set up'}</button>${b&&s.brand!=='file'?` <button onclick="eslSend('${s.loc}')">Send all prices</button>`:''} <button onclick="eslCsv('${s.loc}')">Price file</button></td></tr>`}).join('')}</tbody></table>
+   <span class="mute" style="font-size:13px">Labels are matched to items by barcode, so give each labelled item a barcode. After a price, name or barcode change, only the changed items are sent, a few seconds later. Passwords for the label system are stored encrypted on your server and never shown again.</span></div>`}
+function eslSetup(loc,brand){const s=(ESLD.stores||[]).find(x=>x.loc===loc);if(!s)return;ESLB=brand??s.brand;const b=eslB(ESLB),same=ESLB===s.brand;
+  modal(`<b>Shelf labels for ${esc(s.name)}</b>
+  <label class="mute" for="eslbr">Label system</label><select id="eslbr" onchange="eslSetup('${loc}',this.value)"><option value="">Not connected</option>${ESLD.brands.map(x=>`<option value="${x.id}" ${x.id===ESLB?'selected':''}>${esc(x.label)}</option>`).join('')}</select>
+  ${b?`<span class="mute" style="font-size:13px">${esc(b.note)}</span>
+  ${b.fields.map(f=>`<label class="mute" for="eslf_${f.k}">${esc(f.label)}</label><input id="eslf_${f.k}" ${f.secret?'type="password" autocomplete="new-password"':''} placeholder="${f.secret&&same&&s.has[f.k]?'Saved. Leave empty to keep it':esc(f.ph||'')}" value="${f.secret?'':esc(same?s.vals[f.k]||'':'')}">`).join('')}
+  ${b.fields.some(f=>f.k==='secret')?`<button type="button" onclick="const e=$('#eslf_secret');const a=new Uint8Array(24);crypto.getRandomValues(a);e.type='text';e.value=[...a].map(x=>x.toString(16).padStart(2,'0')).join('');e.select()">Create a signing secret</button><span class="mute" style="font-size:12px">Give the link and secret to your installer. Each update carries an X-BillBex-Signature header (HMAC-SHA256 of timestamp + "." + body) so their system can check it really came from Bill Bex.</span>`:''}`:''}
+  <button class="pri big" onclick="eslSave('${loc}')">Save</button>${b&&b.fields.length&&same&&s.brand?`<button onclick="eslTest('${loc}')">Test connection</button>`:''}<button onclick="closeM();render()">${same&&s.brand?'Done':'Cancel'}</button>`)}
+async function eslSave(loc){const b=eslB(ESLB),vals={};if(b)b.fields.forEach(f=>vals[f.k]=($('#eslf_'+f.k)||{}).value||'');
+  const r=await api('POST','/api/esl/save',{loc,brand:ESLB,vals}).catch(()=>null);
+  if(!r||!r.ok){toast((r&&r.j.error)||'Could not save');return}
+  toast(ESLB?'Saved. Use Test connection, then Send all prices.':'Shelf labels turned off for this store');await eslLoad();if(ESLB&&b.fields.length)eslSetup(loc);else{closeM();render()}}
+async function eslTest(loc){toast('Testing…');const r=await api('POST','/api/esl/test',{loc}).catch(()=>null);toast(r&&r.ok?'✓ '+r.j.msg:'⚠ '+((r&&r.j.error)||'Test failed'))}
+async function eslSend(loc){if(!confirm('Send every item and price for this store to its labels now?'))return;toast('Sending prices to the labels…');
+  const r=await api('POST','/api/esl/sync',{loc,all:true}).catch(()=>null);toast(r&&r.ok?'✓ '+r.j.msg:'⚠ '+((r&&r.j.error)||'Sending failed'));eslLoad()}
+async function eslCsv(loc){const r=await fetch('/api/esl/csv?loc='+encodeURIComponent(loc),{headers:{Authorization:'Bearer '+stok}}).catch(()=>null);if(!r||!r.ok){toast('Could not make the price file');return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='shelf-labels-'+locName(loc).replace(/\W+/g,'-')+'-'+dkey(Date.now())+'.csv';a.click()}
+/* ---- end shelf labels ---- */
 function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().filter(u=>u.role==='admin');
   const grp=[...new Set(ACC_COLS.map(c=>c[2]))];
   return`<div class="top"><div><div class="mute">Back office</div><h2>Settings</h2></div></div>
@@ -1216,6 +1347,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
     <span><b>Receive stock</b> and <b>Count stock</b> add a button to their menu. What they enter waits for an admin to approve it under Inventory before stock changes.</span>
     <span><b>See costs</b>: without it, unit costs are never sent to their device, and cost, profit and margin show as "–" on any page they can open.</span>
     <span>Changes apply right away. An employee who is signed in sees them within a few seconds.</span></div></div>
+  ${srvOn()?eslPanel():''}
   ${srvOn()?secPanel():''}
   <div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:8px"><h3 style="margin:0">Store settings</h3>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="locModal()">Locations and tax by store</button><button onclick="taxModal()">Default tax rate</button><button onclick="supModal()">Suppliers</button><button onclick="catModal()">Categories</button><button onclick="paxModal()">Card terminal</button><button onclick="prnModal()">Receipt printer</button><button onclick="promoModal()">Promotions</button><button onclick="onlineModal()">Online selling</button>${srvOn()?'<button onclick="srvExport()">Download a backup</button>':''}</div></div>`}
@@ -2800,7 +2932,7 @@ document.addEventListener('keydown',e=>{
   if(e.key.length===1)scB+=e.key});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate','eslSetup','eslSave','eslTest','eslSend','eslCsv'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 if(location.hash==='#display')dispInit();else{
 syncStaff();checkMe();poke();

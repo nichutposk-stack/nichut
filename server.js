@@ -47,6 +47,7 @@ async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sig (id text PRIMARY KEY, name text NOT NULL, data text NOT NULL, at bigint NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sessions (token text PRIMARY KEY, name text NOT NULL, exp bigint NOT NULL)`);
   await pool.query(`DELETE FROM pos_sessions WHERE exp < $1 OR length(token) <> 64`, [Date.now()]); // drop expired and old unhashed sessions
+  await pool.query(`CREATE TABLE IF NOT EXISTS pos_esl (loc text PRIMARY KEY, brand text NOT NULL, cfg text NOT NULL, sent jsonb NOT NULL DEFAULT '{}', last jsonb)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_audit (at bigint NOT NULL, kind text NOT NULL, name text, ip text, info text)`);
   await pool.query(`DELETE FROM pos_audit WHERE at < $1`, [Date.now() - 90 * 864e5]);
   // One-time clean-up: warehouse stock was removed, so add any warehouse numbers into the store's stock.
@@ -81,7 +82,7 @@ const hasAdmin = us => us.some(u => u.role === 'admin' && u.h && u.s);
 function publicDoc(id, data) {
   if (id !== 'pos_g' || !data) return data;
   const d = { ...data };
-  d.users = (data.users || []).map(u => ({ n: u.n, role: u.role, h: !!u.h, ...(u.role === 'admin' && u.h && !(u.pl >= 6) ? { wk: 1 } : {}) }));
+  d.users = (data.users || []).map(u => ({ n: u.n, role: u.role, h: !!u.h, ...(u.role === 'admin' && u.ac ? { ac: 1 } : u.role === 'admin' && u.h && !(u.pl >= 6) ? { wk: 1 } : {}) }));
   return d;
 }
 // Admin settings, person by person: pos_g.rset.rc = employees who may receive stock,
@@ -259,6 +260,133 @@ async function keepSigs(q, cur, sh, who) {
   }
 }
 
+// ---------- Electronic shelf labels (ESL) ----------
+// One standard item format for every brand, and a small translator per brand that turns it into that brand's API.
+// Standard item: { id, sku, barcode, name, price (dollars, number), category, taxExempt, ebt }
+// Label-system passwords and keys are encrypted in the database and never sent to any browser.
+const SECRET_KEY = crypto.createHash('sha256').update(process.env.SECRET_KEY || process.env.DATABASE_URL || 'billbex').digest();
+const seal = o => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', SECRET_KEY, iv); const e = Buffer.concat([c.update(JSON.stringify(o)), c.final()]); return Buffer.concat([iv, c.getAuthTag(), e]).toString('base64'); };
+const unseal = s => { try { const b = Buffer.from(String(s), 'base64'), d = crypto.createDecipheriv('aes-256-gcm', SECRET_KEY, b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28)); return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString()); } catch (e) { return null; } };
+// Only HTTPS addresses on the public internet: the server will not call into private networks (no SSRF).
+const dns = require('dns').promises, net = require('net');
+const privateIp = ip => { if (net.isIPv4(ip)) { const [a, b] = ip.split('.').map(Number); return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224; }
+  const x = ip.toLowerCase(); return x === '::1' || x === '::' || x.startsWith('fc') || x.startsWith('fd') || x.startsWith('fe80') || x.startsWith('::ffff:') && privateIp(x.slice(7)); };
+async function safeUrl(u) {
+  let url; try { url = new URL(String(u)); } catch (e) { throw new Error('Enter a full web address starting with https://'); }
+  if (process.env.ESL_ALLOW_LOCAL === '1' && process.env.NODE_ENV !== 'production' && /^https?:$/.test(url.protocol)) return url; // automated tests only; never set on Render
+  if (url.protocol !== 'https:') throw new Error('The address must start with https:// so prices travel encrypted');
+  const addrs = await dns.lookup(url.hostname, { all: true }).catch(() => { throw new Error('Cannot find ' + url.hostname); });
+  if (!addrs.length || addrs.some(a => privateIp(a.address))) throw new Error('That address points to a private network, which is not allowed');
+  return url;
+}
+async function eslFetch(u, opts = {}) {
+  const url = await safeUrl(u), ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(url, { ...opts, redirect: 'error', signal: ctl.signal });
+    const text = await r.text(); let j = null; try { j = JSON.parse(text); } catch (e) {}
+    return { status: r.status, ok: r.ok, j, text: text.slice(0, 500) };
+  } catch (e) { throw new Error(e.name === 'AbortError' ? 'The label system did not answer within 20 seconds' : 'Could not reach the label system: ' + (e.cause && e.cause.code || e.message)); }
+  finally { clearTimeout(t); }
+}
+const chunks = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
+
+// Integration link (used for Hanshow, Minew and any other brand): Bill Bex POSTs the standard format as JSON,
+// signed with HMAC-SHA256 so the receiver can prove it came from Bill Bex and was not changed on the way.
+function hookPush(cfg, store, items, event = 'prices') {
+  const body = JSON.stringify({ event, source: 'Bill Bex', store: { id: store.id, name: store.name }, sentAt: new Date().toISOString(), items }), ts = String(Math.floor(Date.now() / 1000));
+  const sig = crypto.createHmac('sha256', cfg.secret || '').update(ts + '.' + body).digest('hex');
+  return eslFetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BillBex-Timestamp': ts, 'X-BillBex-Signature': 'sha256=' + sig }, body }).then(r => { if (!r.ok) throw new Error('The integration link answered ' + r.status + (r.text ? ': ' + r.text.slice(0, 120) : '')); return r; });
+}
+const HOOK_FIELDS = [{ k: 'url', label: 'Integration link (https://…)', ph: 'https://' }, { k: 'secret', label: 'Signing secret (shared with your installer)', secret: 1 }];
+const zkTokens = new Map(); // cache key -> {token, at}
+async function zkLogin(cfg, fresh) {
+  const key = cfg.server + '|' + cfg.account, c = zkTokens.get(key);
+  if (!fresh && c && Date.now() - c.at < 6 * 864e5) return c.token;
+  const base = cfg.server.replace(/\/+$/, '');
+  const k = await eslFetch(base + '/zk/user/getErpPublicKey');
+  if (!k.j || !k.j.success || !k.j.data) throw new Error('ZKONG did not give a login key (' + (k.j && k.j.message || k.status) + ')');
+  const pem = '-----BEGIN PUBLIC KEY-----\n' + String(k.j.data).trim().match(/.{1,64}/g).join('\n') + '\n-----END PUBLIC KEY-----';
+  const pw = crypto.publicEncrypt({ key: pem, padding: crypto.constants.RSA_PKCS1_PADDING }, Buffer.from(cfg.password || '', 'utf8')).toString('base64');
+  const r = await eslFetch(base + '/zk/user/login', { method: 'POST', headers: { 'Content-Type': 'application/json;charset=utf-8' }, body: JSON.stringify({ account: cfg.account, password: pw, loginType: 3 }) });
+  if (!r.j || !r.j.success || !r.j.data || !r.j.data.token) throw new Error('ZKONG sign-in failed: ' + (r.j && r.j.message || r.status));
+  zkTokens.set(key, { token: r.j.data.token, at: Date.now() });
+  return r.j.data.token;
+}
+const ESL_BRANDS = {
+  zkong: {
+    label: 'ZKONG (direct)', direct: 1,
+    note: 'Connects straight to your ZKONG cloud. Use the merchant admin account. Labels are matched to items by barcode.',
+    fields: [{ k: 'server', label: 'ZKONG server', ph: 'https://esl-eu.zkong.com' }, { k: 'account', label: 'Account' }, { k: 'password', label: 'Password', secret: 1 },
+      { k: 'merchantId', label: 'Merchant ID' }, { k: 'agencyId', label: 'Agency ID (if you have one)' }, { k: 'storeId', label: 'Store ID in ZKONG' }],
+    need: ['server', 'account', 'password', 'merchantId', 'storeId'],
+    async test(cfg) { await zkLogin(cfg, true); return 'Signed in to ZKONG'; },
+    async push(cfg, store, items) {
+      const base = cfg.server.replace(/\/+$/, '');
+      for (const part of chunks(items, 200)) {
+        const body = JSON.stringify({ merchantId: cfg.merchantId, agencyId: cfg.agencyId || '', storeId: cfg.storeId, unitName: 1,
+          itemList: part.map(i => ({ barCode: i.barcode, itemTitle: i.name, price: i.price.toFixed(2), attrCategory: i.category || 'default', attrName: 'default', productCode: i.sku, productSku: i.sku })) });
+        let r;
+        for (let tryNo = 0; tryNo < 2; tryNo++) {
+          r = await eslFetch(base + '/zk/item/batchImportItem', { method: 'POST', headers: { 'Content-Type': 'application/json;charset=utf-8', Authorization: await zkLogin(cfg, tryNo > 0) }, body });
+          if (r.status !== 401) break;
+        }
+        if (!r.j || !r.j.success) throw new Error('ZKONG refused the update: ' + (r.j && r.j.message || r.status));
+      }
+    },
+  },
+  hanshow: { label: 'Hanshow (integration link)', note: 'Hanshow runs its own integration server. Give your Hanshow installer the link details below; Bill Bex sends signed price updates to it in the standard format. A direct Hanshow translator can be added once you have the Hanshow API document.', fields: HOOK_FIELDS, need: ['url', 'secret'], test: async cfg => { await hookPush(cfg, { id: 'test', name: 'Test' }, [], 'test'); return 'The integration link answered'; }, push: (cfg, store, items) => hookPush(cfg, store, items) },
+  minew: { label: 'Minew (integration link)', note: 'Minew gives its API to customers on request. Until then, send prices through an integration link set up by your installer, or import the price file into the Minew cloud. A direct Minew translator can be added once you have the Minew API document.', fields: HOOK_FIELDS, need: ['url', 'secret'], test: async cfg => { await hookPush(cfg, { id: 'test', name: 'Test' }, [], 'test'); return 'The integration link answered'; }, push: (cfg, store, items) => hookPush(cfg, store, items) },
+  webhook: { label: 'Other brand (integration link)', note: 'For any label system that accepts web updates. Bill Bex sends signed JSON price updates to the link.', fields: HOOK_FIELDS, need: ['url', 'secret'], test: async cfg => { await hookPush(cfg, { id: 'test', name: 'Test' }, [], 'test'); return 'The integration link answered'; }, push: (cfg, store, items) => hookPush(cfg, store, items) },
+  file: { label: 'Price file only', note: 'No automatic sending. Download the price file (CSV) and import it into your label software.', fields: [], need: [] },
+};
+// What a store's labels should show, built from the saved data.
+async function eslItems(loc) {
+  const q = (s, a) => pool.query(s, a), g = (await getDoc(q, 'pos_g')) || {}, L = (await getDoc(q, 'pos_L_' + loc)) || {}, pr = L.price || {};
+  return (g.products || []).filter(p => p && Number.isInteger(p.id)).map(p => {
+    const price = Number(pr[p.id] ?? p.base) || 0, bc = (p.bc || []).find(Boolean);
+    return { id: p.id, sku: 'BB-' + p.id, barcode: String(bc || 'BB-' + p.id), name: String(p.name || ''), price: Math.round(price * 100) / 100, category: String(p.cat || ''), taxExempt: !!p.tx, ebt: !!p.ebt };
+  });
+}
+const itemHash = i => crypto.createHash('sha1').update(JSON.stringify([i.barcode, i.name, i.price, i.category, i.taxExempt, i.ebt])).digest('hex').slice(0, 16);
+async function eslRow(loc) { const r = await pool.query('SELECT brand,cfg,sent,last FROM pos_esl WHERE loc=$1', [loc]); return r.rows[0] || null; }
+const eslBusy = new Map(), eslWant = new Map();
+// Send what changed since the last successful send (or everything when all = true). One run per store at a time.
+async function eslSync(loc, all = false) {
+  if (eslBusy.get(loc)) { eslWant.set(loc, eslWant.get(loc) || all); return eslBusy.get(loc); }
+  const run = (async () => {
+    const row = await eslRow(loc), b = row && ESL_BRANDS[row.brand];
+    if (!b || !b.push) return { skipped: 1 };
+    const cfg = unseal(row.cfg) || {}, g = (await getDoc((s, a) => pool.query(s, a), 'pos_g')) || {}, store = { id: loc, name: ((g.locs || []).find(l => l.id === loc) || {}).name || loc };
+    const items = await eslItems(loc), sent = all ? {} : (row.sent || {}), changed = items.filter(i => sent[i.id] !== itemHash(i));
+    let last;
+    if (!changed.length) last = { at: Date.now(), ok: true, n: 0, msg: 'Everything was already up to date' };
+    else try {
+      await b.push(cfg, store, changed);
+      const next = { ...(all ? {} : sent) }; changed.forEach(i => next[i.id] = itemHash(i));
+      await pool.query('UPDATE pos_esl SET sent=$2 WHERE loc=$1', [loc, JSON.stringify(next)]);
+      last = { at: Date.now(), ok: true, n: changed.length, msg: 'Sent ' + changed.length + ' item' + (changed.length > 1 ? 's' : '') };
+    } catch (e) { last = { at: Date.now(), ok: false, n: changed.length, msg: String(e.message || e).slice(0, 300) }; await audit('esl-error', null, null, store.name + ': ' + last.msg); }
+    await pool.query('UPDATE pos_esl SET last=$2 WHERE loc=$1', [loc, JSON.stringify(last)]);
+    return last;
+  })().finally(() => { eslBusy.delete(loc); if (eslWant.has(loc)) { const a = eslWant.get(loc); eslWant.delete(loc); setTimeout(() => eslSync(loc, a).catch(e => console.error('esl', e.message)), 1000); } });
+  eslBusy.set(loc, run);
+  return run;
+}
+// After prices change, send to the labels a few seconds later (changes are grouped).
+const eslTimers = new Map();
+function eslSoon(locs) { for (const loc of locs) { clearTimeout(eslTimers.get(loc)); eslTimers.set(loc, setTimeout(() => { eslTimers.delete(loc); eslSync(loc).catch(e => console.error('esl', e.message)); }, 4000)); } }
+async function eslAfterPush(ids) {
+  try {
+    const r = await pool.query('SELECT loc FROM pos_esl WHERE brand <> $1', ['file']);
+    if (!r.rows.length) return;
+    const all = ids.includes('pos_g'), locs = r.rows.map(x => x.loc).filter(l => all || ids.includes('pos_L_' + l));
+    if (locs.length) eslSoon(locs);
+  } catch (e) { console.error('esl', e.message); }
+}
+// Retry failed stores every 10 minutes.
+setInterval(async () => { try { const r = await pool.query('SELECT loc,last FROM pos_esl WHERE brand <> $1', ['file']); r.rows.filter(x => x.last && x.last.ok === false).forEach(x => eslSync(x.loc).catch(() => {})); } catch (e) {} }, 10 * 6e4).unref();
+const csvCell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + (/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"' : s; }; // also stops spreadsheet formula tricks
+
 // ---------- WooCommerce sync ----------
 // Set WOO_URL (https://yourshop.com), WOO_KEY (ck_...), WOO_SECRET (cs_...) in Render > Environment.
 // Optional WOO_LOC: which till location's stock/price to publish (default: the first location).
@@ -334,6 +462,89 @@ setInterval(() => { const t = Date.now();
 function tooMany(req) { const ip = ipOf(req), t = Date.now(), h = ipHits.get(ip) || { at: t, n: 0 };
   if (t - h.at > 6e4) { h.at = t; h.n = 0 } h.n++; ipHits.set(ip, h); return h.n > 600; }
 async function audit(kind, name, ip, info) { try { await pool.query('INSERT INTO pos_audit (at,kind,name,ip,info) VALUES ($1,$2,$3,$4,$5)', [Date.now(), kind, name ? String(name).slice(0, 60) : null, ip || null, info ? String(info).slice(0, 200) : null]); } catch (e) { console.error('audit', e.message); } }
+
+// ---------- admin sign-in: email + password + authenticator app ----------
+// Admins sign in with email and password, then a 6-digit code from an authenticator app
+// (or a one-time backup code). Employees keep their PIN for the register.
+// Stored on the admin's entry in pos_g.users (never sent to browsers, see publicDoc):
+//   ac = account is on, em = email, ps/ph = password salt/hash, tk = sealed app secret,
+//   tl = last code step used (a code works once), bk = hashed backup codes, pend = sealed setup in progress.
+const QR = require('./qr');
+const MAIL = { key: process.env.RESEND_API_KEY || '', from: process.env.MAIL_FROM || 'Bill Bex <onboarding@resend.dev>' };
+const APP_URL = (process.env.APP_URL || PUBLIC_URL || 'https://billbex.com').replace(/\/+$/, '');
+const mailOn = () => !!MAIL.key;
+const okEmail = e => typeof e === 'string' && e.length <= 120 && /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(e);
+const okPassword = p => typeof p === 'string' && p.length >= 10 && p.length <= 128;
+const hashPw = (pw, salt) => 'p1$' + crypto.scryptSync(String(pw), 'billbex-pw:' + salt, 32, { N: 16384, r: 8, p: 1 }).toString('hex');
+const DUMMY_SALT = newSalt();
+const pwMatches = (u, pw) => { const ok = !!(u && u.ph && u.ps) && same(hashPw(pw, u.ps), u.ph); if (!u || !u.ph) hashPw(pw, DUMMY_SALT); return ok; }; // same work either way
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const b32enc = buf => { let bits = '', out = ''; for (const b of buf) bits += b.toString(2).padStart(8, '0'); for (let i = 0; i < bits.length; i += 5) out += B32[parseInt(bits.slice(i, i + 5).padEnd(5, '0'), 2)]; return out; };
+const b32dec = s => { let bits = ''; for (const c of String(s).toUpperCase().replace(/[^A-Z2-7]/g, '')) bits += B32.indexOf(c).toString(2).padStart(5, '0'); const out = []; for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2)); return Buffer.from(out); };
+function totpAt(secret, step) {
+  const c = Buffer.alloc(8); c.writeBigUInt64BE(BigInt(step));
+  const h = crypto.createHmac('sha1', b32dec(secret)).update(c).digest(), o = h[19] & 15;
+  return String((((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1e6).padStart(6, '0');
+}
+// Returns the matching time step (so it can't be used twice), or 0.
+function totpCheck(secret, code, last = 0) {
+  code = String(code || '').replace(/\s/g, '');
+  if (!secret || !/^\d{6}$/.test(code)) return 0;
+  const now = Math.floor(Date.now() / 30000);
+  for (const s of [now, now - 1, now + 1]) if (s > last && same(totpAt(secret, s), code)) return s;
+  return 0;
+}
+const bkHash = c => crypto.createHash('sha256').update('bk:' + String(c).toLowerCase().replace(/[^a-z0-9]/g, '')).digest('hex');
+const newBackupCodes = () => [...Array(8)].map(() => { const t = b32enc(crypto.randomBytes(5)).toLowerCase(); return t.slice(0, 4) + '-' + t.slice(4, 8); });
+// Check an authenticator code or a backup code for admin u (changes u: marks the code used). Returns 'app', 'backup' or ''.
+function secondStep(u, code) {
+  const sec = (unseal(u.tk) || {}).s, step = totpCheck(sec, code, u.tl || 0);
+  if (step) { u.tl = step; return 'app'; }
+  const h = bkHash(code), i = (u.bk || []).findIndex(x => same(x, h));
+  if (String(code || '').replace(/[^a-z0-9]/gi, '').length === 8 && i >= 0) { u.bk.splice(i, 1); return 'backup'; }
+  return '';
+}
+const adminByEmail = (us, em) => us.find(u => u.role === 'admin' && u.ac && u.h && u.em === em);
+// Short-lived steps between screens, kept in memory: password checked -> waiting for code; reset links.
+const tickets = new Map(), resets = new Map();
+setInterval(() => { const t = Date.now(); for (const m of [tickets, resets]) for (const [k, v] of m) if (v.exp < t) m.delete(k); }, 6e4).unref();
+// Wrong password/code limits, shared with PIN sign-in: 5 per account then a growing lock, 15 per device per 15 minutes.
+function gateCheck(key, ip, now = Date.now()) {
+  const f = ipFails.get(ip); if (f && now < f.until) return 'Too many wrong tries from this device. Try again in ' + Math.ceil((f.until - now) / 6e4) + ' minutes.';
+  const t = tries.get(key); if (t && now < t.until) { const w = Math.ceil((t.until - now) / 1000); return 'Too many wrong tries. Wait ' + (w > 90 ? Math.ceil(w / 60) + ' minutes.' : w + ' seconds.'); }
+  return '';
+}
+async function gateFail(key, ip, kind, name) {
+  const now = Date.now(), t = tries.get(key) || { n: 0, locks: 0, until: 0, at: now }, f = ipFails.get(ip) || { n: 0, at: now, until: 0 };
+  t.n++; t.at = now;
+  if (t.n >= 5) { t.n = 0; t.locks++; t.until = now + Math.min(36e5, 6e4 * Math.pow(2, t.locks - 1)); await audit('lock', name, ip, 'locked ' + Math.round((t.until - now) / 6e4) + ' min'); }
+  tries.set(key, t);
+  if (now - f.at > 15 * 6e4) { f.n = 0; f.at = now; } f.n++;
+  if (f.n >= 15) { f.n = 0; f.until = now + 30 * 6e4; await audit('block', name, ip, 'device blocked 30 min'); }
+  ipFails.set(ip, f);
+  await audit(kind, name, ip);
+}
+// Change one admin's entry inside a transaction. fn(u, g) returns an error text or a result object.
+async function withAdmin(name, fn) {
+  return tx(async q => {
+    const g = await getDoc(q, 'pos_g'), u = g && (g.users || []).find(x => x.n === name && x.role === 'admin');
+    if (!u) return { err: 'Admin not found' };
+    const out = await fn(u, g, q);
+    if (typeof out === 'string') return { err: out };
+    await putDoc(q, 'pos_g', g);
+    return out || {};
+  });
+}
+async function sendMail(to, subject, text, html) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+  try {
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', signal: c.signal, headers: { Authorization: 'Bearer ' + MAIL.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: MAIL.from, to: [to], subject, text, html }) });
+    if (!r.ok) throw new Error('Resend said ' + r.status + ': ' + (await r.text()).slice(0, 200));
+  } finally { clearTimeout(t); }
+}
+const escH = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const forgotHits = new Map(); // per email and per device: 3 emails an hour
+const AUTH_ROUTES = new Set(['/api/login-email', '/api/login-code', '/api/forgot', '/api/reset']);
 async function newSession(name) {
   const token = crypto.randomBytes(32).toString('hex');
   await pool.query('INSERT INTO pos_sessions (token,name,exp) VALUES ($1,$2,$3)', [tokHash(token), name, Date.now() + SESSION_HOURS * 36e5]);
@@ -563,7 +774,7 @@ async function mktTwilio(req, res) {
 const routes = {
   'GET /api/status': async () => {
     const us = await users();
-    return { ok: true, setup: hasAdmin(us), staff: us.filter(u => u.h).map(u => ({ n: u.n, role: u.role })) };
+    return { ok: true, setup: hasAdmin(us), staff: us.filter(u => u.h).map(u => ({ n: u.n, role: u.role, ...(u.role === 'admin' && u.ac ? { em: 1 } : {}) })), mail: mailOn() };
   },
 
   // First run only: create the owner (admin) and upload this device's existing data.
@@ -596,6 +807,7 @@ const routes = {
     const t = tries.get(name) || { n: 0, locks: 0, until: 0, at: now };
     if (now < t.until) { const w = Math.ceil((t.until - now) / 1000); return [429, { error: 'Too many wrong tries. Wait ' + (w > 90 ? Math.ceil(w / 60) + ' minutes.' : w + ' seconds.') }]; }
     const u = (await users()).find(x => x.n === name && x.h && x.s);
+    if (u && u.role === 'admin' && u.ac) return [403, { error: 'Admins sign in with email and password', email: 1 }];
     if (!u || !okPin(b.pin) || !pinMatches(u, b.pin)) {
       t.n++; t.at = now;
       if (t.n >= 5) { t.n = 0; t.locks++; t.until = now + Math.min(36e5, 6e4 * Math.pow(2, t.locks - 1)); await audit('lock', name, ip, 'locked ' + Math.round((t.until - now) / 6e4) + ' min'); }
@@ -612,6 +824,130 @@ const routes = {
     return { token: await newSession(u.n), me: { n: u.n, role: u.role } };
   },
 
+
+  // Admin step 1: email + password. Gives a ticket for step 2.
+  'POST /api/login-email': async (req, b) => {
+    const em = String(b.email || '').trim().toLowerCase().slice(0, 120), ip = ipOf(req), key = 'em:' + em;
+    const wait = gateCheck(key, ip); if (wait) return [429, { error: wait }];
+    const u = adminByEmail(await users(), em);
+    if (!pwMatches(u, String(b.password || '').slice(0, 200)) || !u) { await gateFail(key, ip, 'fail', u ? u.n : '(unknown) ' + em); return [401, { error: 'Wrong email or password' }]; }
+    const ticket = crypto.randomBytes(32).toString('hex');
+    tickets.set(tokHash(ticket), { n: u.n, exp: Date.now() + 5 * 6e4, tries: 0 });
+    return { ticket, name: u.n };
+  },
+  // Admin step 2: the 6-digit code from the authenticator app, or a backup code.
+  'POST /api/login-code': async (req, b) => {
+    const ip = ipOf(req), tk = tokHash(String(b.ticket || '')), t = tickets.get(tk);
+    if (!t || t.exp < Date.now()) return [401, { error: 'Sign-in timed out. Enter your email and password again.', restart: 1 }];
+    const wait = gateCheck('n:' + t.n, ip); if (wait) return [429, { error: wait }];
+    const r = await withAdmin(t.n, u => { const k = u.ac && secondStep(u, b.code); return k ? { k } : 'bad'; });
+    if (r.err) {
+      await gateFail('n:' + t.n, ip, 'fail-code', t.n);
+      if (++t.tries >= 5) { tickets.delete(tk); return [401, { error: 'Too many wrong codes. Start again.', restart: 1 }]; }
+      return [401, { error: 'That code is not right. Wait for the next code, and check the time on your phone is set automatically.' }];
+    }
+    tickets.delete(tk); tries.delete('n:' + t.n);
+    const us = await users(), u = us.find(x => x.n === t.n);
+    await audit('login', u.n, ip, r.k === 'backup' ? 'with a backup code' : 'email + app code');
+    return { token: await newSession(u.n), me: { n: u.n, role: u.role }, backupLeft: (u.bk || []).length };
+  },
+  // Signed-in admin without email sign-in yet: step 1 of setup. Gives the QR code for the authenticator app.
+  'POST /api/account/start': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const em = String(b.email || '').trim().toLowerCase(), pw = String(b.password || '');
+    if (!okEmail(em)) return [400, { error: 'Enter a valid email address' }];
+    if (!okPassword(pw)) return [400, { error: 'Use a password of at least 10 characters' }];
+    if (pw.toLowerCase().includes(em.split('@')[0]) && em.split('@')[0].length > 3) return [400, { error: 'Do not use your email name in the password' }];
+    const secret = b32enc(crypto.randomBytes(20));
+    const r = await withAdmin(who.n, (u, g) => {
+      if (u.ac) return 'Email sign-in is already on. Change it in Settings, Security.';
+      if ((g.users || []).some(x => x !== u && x.em === em)) return 'Another person already uses that email';
+      const ps = newSalt(); u.pend = seal({ em, ps, ph: hashPw(pw, ps), s: secret, at: Date.now() });
+    });
+    if (r.err) return [400, { error: r.err }];
+    const uri = 'otpauth://totp/Bill%20Bex:' + encodeURIComponent(em) + '?secret=' + secret + '&issuer=' + encodeURIComponent('Bill Bex') + '&algorithm=SHA1&digits=6&period=30';
+    return { qr: QR.svg(uri, 200), secret: secret.match(/.{1,4}/g).join(' ') };
+  },
+  // Setup step 2: prove the app works with one code. Turns email sign-in on and gives backup codes once.
+  'POST /api/account/confirm': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const codes = newBackupCodes();
+    const r = await withAdmin(who.n, u => {
+      const p = unseal(u.pend);
+      if (!p || Date.now() - p.at > 30 * 6e4) { delete u.pend; return 'Setup timed out. Start again.'; }
+      const step = totpCheck(p.s, b.code); if (!step) return 'That code is not right. Wait for the next code, and check the time on your phone is set automatically.';
+      Object.assign(u, { ac: 1, em: p.em, ps: p.ps, ph: p.ph, tk: seal({ s: p.s }), tl: step, bk: codes.map(bkHash) }); delete u.pend;
+    });
+    if (r.err) return [400, { error: r.err }];
+    await pool.query('DELETE FROM pos_sessions WHERE name=$1 AND token<>$2', [who.n, who.token]);
+    await audit('account-on', who.n, ipOf(req), 'email sign-in turned on');
+    return { codes };
+  },
+  // Change password (needs the current password and a code).
+  'POST /api/account/password': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const ip = ipOf(req), wait = gateCheck('n:' + who.n, ip); if (wait) return [429, { error: wait }];
+    if (!okPassword(String(b.password || ''))) return [400, { error: 'Use a new password of at least 10 characters' }];
+    const r = await withAdmin(who.n, u => {
+      if (!u.ac) return 'Email sign-in is not on';
+      if (!pwMatches(u, String(b.current || '')) || !secondStep(u, b.code)) return 'bad';
+      u.ps = newSalt(); u.ph = hashPw(b.password, u.ps);
+    });
+    if (r.err === 'bad') { await gateFail('n:' + who.n, ip, 'fail-code', who.n); return [400, { error: 'Current password or code is not right' }]; }
+    if (r.err) return [400, { error: r.err }];
+    await pool.query('DELETE FROM pos_sessions WHERE name=$1 AND token<>$2', [who.n, who.token]);
+    await audit('password', who.n, ip, 'password changed, other devices signed out');
+    return { ok: true };
+  },
+  // New backup codes (old ones stop working). Needs an app code.
+  'POST /api/account/backup': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const ip = ipOf(req), wait = gateCheck('n:' + who.n, ip); if (wait) return [429, { error: wait }];
+    const codes = newBackupCodes();
+    const r = await withAdmin(who.n, u => { if (!u.ac) return 'Email sign-in is not on'; if (secondStep(u, b.code) !== 'app') return 'bad'; u.bk = codes.map(bkHash); });
+    if (r.err === 'bad') { await gateFail('n:' + who.n, ip, 'fail-code', who.n); return [400, { error: 'That code is not right' }]; }
+    if (r.err) return [400, { error: r.err }];
+    await audit('backup-codes', who.n, ip, 'new backup codes');
+    return { codes };
+  },
+  'GET /api/account': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const u = (await users()).find(x => x.n === who.n) || {};
+    return { on: !!u.ac, email: u.ac ? u.em : '', backupLeft: (u.bk || []).length, mail: mailOn() };
+  },
+  // Forgot password: emails a reset link (30 minutes, one use). Always answers the same, so it can't be used to find emails.
+  'POST /api/forgot': async (req, b) => {
+    const em = String(b.email || '').trim().toLowerCase().slice(0, 120), ip = ipOf(req), now = Date.now();
+    const hit = k => { const h = forgotHits.get(k) || []; const r = h.filter(t => t > now - 36e5); r.push(now); forgotHits.set(k, r); return r.length > 3; };
+    const over = hit('e:' + em) | hit('i:' + ip);
+    if (!mailOn()) return { ok: true, mail: false };
+    const u = okEmail(em) && !over && adminByEmail(await users(), em);
+    if (u) {
+      const token = crypto.randomBytes(32).toString('hex');
+      resets.set(tokHash(token), { n: u.n, exp: now + 30 * 6e4, tries: 0 });
+      const link = APP_URL + '/pos#reset=' + token;
+      try {
+        await sendMail(u.em, 'Reset your Bill Bex password',
+          `Hi ${u.n},\n\nSomeone asked to reset the password for your Bill Bex admin sign-in. If it was you, open this link within 30 minutes:\n\n${link}\n\nYou will also need a code from your authenticator app (or a backup code).\n\nIf it was not you, ignore this email. Your password stays the same.`,
+          `<p>Hi ${escH(u.n)},</p><p>Someone asked to reset the password for your Bill Bex admin sign-in. If it was you, open this link within 30 minutes:</p><p><a href="${escH(link)}">Reset my password</a></p><p>You will also need a code from your authenticator app (or a backup code).</p><p>If it was not you, ignore this email. Your password stays the same.</p>`);
+        await audit('reset-sent', u.n, ip);
+      } catch (e) { console.error('reset email', e.message); await audit('mail-error', u.n, ip, e.message); }
+    }
+    return { ok: true, mail: true };
+  },
+  // Reset password from the emailed link. Still needs the app code or a backup code.
+  'POST /api/reset': async (req, b) => {
+    const ip = ipOf(req), k = tokHash(String(b.token || '')), t = resets.get(k);
+    if (!t || t.exp < Date.now()) return [400, { error: 'This reset link has expired or was already used. Ask for a new one.' }];
+    if (!okPassword(String(b.password || ''))) return [400, { error: 'Use a password of at least 10 characters' }];
+    const wait = gateCheck('n:' + t.n, ip); if (wait) return [429, { error: wait }];
+    const r = await withAdmin(t.n, u => { if (!u.ac || !secondStep(u, b.code)) return 'bad'; u.ps = newSalt(); u.ph = hashPw(b.password, u.ps); });
+    if (r.err) { await gateFail('n:' + t.n, ip, 'fail-code', t.n); if (++t.tries >= 5) resets.delete(k); return [400, { error: 'That code is not right' }]; }
+    resets.delete(k);
+    await pool.query('DELETE FROM pos_sessions WHERE name=$1', [t.n]);
+    await audit('password-reset', t.n, ip, 'by email link, all devices signed out');
+    return { ok: true };
+  },
   // Admin: sign-in history and security events, newest first.
   'GET /api/audit': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
@@ -640,7 +976,7 @@ const routes = {
   // Save changes. ops: [{id, merge:{...deep patch, null deletes}, inc:{stock:{productId:+/-n}}}]
   'POST /api/push': async (req, b, who) => {
     if (!who) return [401, { error: 'Sign in' }];
-    const ops = Array.isArray(b.ops) ? b.ops.slice(0, 500) : [];
+    const ops = Array.isArray(b.ops) ? b.ops.slice(0, 500) : [], priceDocs = [];
     const seq = await tx(async q => {
       for (const op of ops) {
         if (!op || !DOC_ID.test(op.id)) continue;
@@ -654,11 +990,15 @@ const routes = {
           t[f] = isObj(t[f]) ? t[f] : {};
           for (const k in p.inc[f]) { const d = Number(p.inc[f][k]); if (Number.isFinite(d) && d) t[f][k] = (Number(t[f][k]) || 0) + d; }
         }
-        if (JSON.stringify(t) !== JSON.stringify(cur)) await putDoc(q, op.id, t);
+        if (JSON.stringify(t) !== JSON.stringify(cur)) {
+          await putDoc(q, op.id, t);
+          if ((op.id === 'pos_g' && 'products' in p.merge) || (op.id.startsWith('pos_L_') && 'price' in p.merge)) priceDocs.push(op.id);
+        }
       }
       return maxSeq(q);
     });
     wooSoon(); // keep WooCommerce prices and stock up to date after changes
+    if (priceDocs.length) eslAfterPush(priceDocs); // and the shelf labels
     return { ok: true, seq };
   },
 
@@ -681,10 +1021,16 @@ const routes = {
         if (u.role === 'admin' && role !== 'admin' && u.h && admins() < 2) return 'Keep at least one admin with a PIN';
         if (role === 'admin' && u.role !== 'admin' && u.h && !(u.pl >= 6)) return 'Give ' + u.n + ' a 6 to 8 digit PIN first, then make them an admin';
         u.role = role;
+        if (role !== 'admin') for (const k of ['ac', 'em', 'ps', 'ph', 'tk', 'tl', 'bk', 'pend']) delete u[k];
       } else if (b.op === 'pin') {
         if (u.role === 'admin' ? !okAdminPin(b.pin) : !okPin(b.pin)) return u.role === 'admin' ? 'Admin PINs must be 6 to 8 digits' : 'PIN must be 4 to 8 digits';
         setPin(u, b.pin);
         await q('DELETE FROM pos_sessions WHERE name=$1 AND name<>$2', [u.n, who.n]);
+      } else if (b.op === 'signin') { // turn off another admin's email sign-in, so they use their PIN and set it up again
+        if (u.n === who.n) return 'Use Settings, Security for your own sign-in';
+        if (!u.ac) return u.n + ' does not use email sign-in';
+        for (const k of ['ac', 'em', 'ps', 'ph', 'tk', 'tl', 'bk', 'pend']) delete u[k];
+        await q('DELETE FROM pos_sessions WHERE name=$1', [u.n]);
       } else if (b.op === 'del') {
         if (u.n === who.n) return 'You cannot remove yourself';
         if (u.role === 'admin' && u.h && admins() < 2) return 'Keep at least one admin with a PIN';
@@ -812,6 +1158,55 @@ const routes = {
     return [200, { ok: true, id, n: list.length }];
   },
 
+  // Admin: shelf labels. Settings per store; secrets are never returned, only whether they are saved.
+  'GET /api/esl': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const g = (await getDoc((s, a) => pool.query(s, a), 'pos_g')) || {}, rows = (await pool.query('SELECT loc,brand,cfg,last FROM pos_esl')).rows;
+    const brands = Object.entries(ESL_BRANDS).map(([id, x]) => ({ id, label: x.label, note: x.note, direct: !!x.direct, fields: x.fields.map(f => ({ k: f.k, label: f.label, ph: f.ph || '', secret: !!f.secret })) }));
+    const stores = await Promise.all((g.locs || []).map(async l => {
+      const r = rows.find(x => x.loc === l.id), cfg = r ? unseal(r.cfg) || {} : {}, br = r && ESL_BRANDS[r.brand], vals = {}, has = {};
+      if (br) br.fields.forEach(f => { if (f.secret) has[f.k] = !!cfg[f.k]; else vals[f.k] = cfg[f.k] || ''; });
+      const items = await eslItems(l.id);
+      return { loc: l.id, name: l.name, brand: r ? r.brand : '', vals, has, last: r ? r.last : null, items: items.length, noBarcode: items.filter(i => i.barcode.startsWith('BB-')).length, busy: eslBusy.has(l.id) };
+    }));
+    return { brands, stores };
+  },
+  'POST /api/esl/save': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const loc = String(b.loc || ''), g = (await getDoc((s, a) => pool.query(s, a), 'pos_g')) || {};
+    if (!(g.locs || []).some(l => l.id === loc)) return [400, { error: 'Unknown store' }];
+    if (!b.brand) { await pool.query('DELETE FROM pos_esl WHERE loc=$1', [loc]); await audit('esl-off', who.n, ipOf(req), loc); return { ok: true }; }
+    const br = ESL_BRANDS[b.brand]; if (!br) return [400, { error: 'Unknown label system' }];
+    const old = await eslRow(loc), prev = old && old.brand === b.brand ? unseal(old.cfg) || {} : {}, cfg = {}, v = isObj(b.vals) ? b.vals : {};
+    for (const f of br.fields) { const x = String(v[f.k] ?? '').trim().slice(0, 500); cfg[f.k] = f.secret && !x ? prev[f.k] || '' : x; }
+    for (const k of br.need) if (!cfg[k]) return [400, { error: 'Fill in: ' + br.fields.find(f => f.k === k).label }];
+    try { for (const f of br.fields) if (/url|server/.test(f.k) && cfg[f.k]) await safeUrl(cfg[f.k]); } catch (e) { return [400, { error: e.message }]; }
+    const same = old && old.brand === b.brand && JSON.stringify(unseal(old.cfg)) === JSON.stringify(cfg);
+    await pool.query(`INSERT INTO pos_esl (loc,brand,cfg,sent,last) VALUES ($1,$2,$3,'{}',NULL) ON CONFLICT (loc) DO UPDATE SET brand=EXCLUDED.brand,cfg=EXCLUDED.cfg${same ? '' : ",sent='{}',last=NULL"}`, [loc, b.brand, seal(cfg)]);
+    await audit('esl-setup', who.n, ipOf(req), loc + ' → ' + br.label);
+    return { ok: true };
+  },
+  'POST /api/esl/test': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const row = await eslRow(String(b.loc || '')), br = row && ESL_BRANDS[row.brand];
+    if (!br || !br.test) return [400, { error: 'Set up a label system for this store first' }];
+    try { return { ok: true, msg: await br.test(unseal(row.cfg) || {}) }; } catch (e) { return [400, { error: String(e.message || e).slice(0, 300) }]; }
+  },
+  'POST /api/esl/sync': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const row = await eslRow(String(b.loc || ''));
+    if (!row || !ESL_BRANDS[row.brand] || !ESL_BRANDS[row.brand].push) return [400, { error: 'This store has no automatic label system set up' }];
+    const last = await eslSync(String(b.loc), !!b.all);
+    if (b.all) await audit('esl-sendall', who.n, ipOf(req), String(b.loc) + ': ' + last.msg);
+    return last.ok === false ? [502, { error: last.msg }] : { ok: true, ...last };
+  },
+  'GET /api/esl/csv': async (req, b, who, url) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const loc = String(url.searchParams.get('loc') || ''), items = await eslItems(loc);
+    const rows = [['barcode', 'sku', 'name', 'price', 'category', 'tax_exempt', 'ebt']].concat(items.map(i => [i.barcode, i.sku, i.name, i.price.toFixed(2), i.category, i.taxExempt ? 'yes' : 'no', i.ebt ? 'yes' : 'no']));
+    return ['raw', Buffer.from('\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'utf8'), 'text/csv; charset=utf-8'];
+  },
+
   // Admin: download everything as one JSON file (keep it safe; free databases expire).
   'GET /api/export': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
@@ -884,9 +1279,9 @@ const server = http.createServer(async (req, res) => {
     if (!h) return send(res, 404, 'Not found');
     if (tooMany(req)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' }, { 'Retry-After': '60' });
     if (url.pathname === '/api/setup' && hasAdmin(await users())) return send(res, 409, { error: 'This POS is already set up. Sign in instead.' });
-    const lim = { '/api/invoice': 28 * 1024 * 1024, '/api/login': 4096, '/api/logout': 4096, '/api/logout-all': 4096, '/api/users': 8192 }[url.pathname];
+    const lim = { '/api/invoice': 28 * 1024 * 1024, '/api/login': 4096, '/api/logout': 4096, '/api/logout-all': 4096, '/api/users': 8192, '/api/login-email': 4096, '/api/login-code': 4096, '/api/forgot': 4096, '/api/reset': 4096, '/api/account/start': 4096, '/api/account/confirm': 4096, '/api/account/password': 4096, '/api/account/backup': 4096 }[url.pathname];
     const body = req.method === 'POST' ? await readBody(req, lim) : {};
-    const who = url.pathname === '/api/status' || url.pathname === '/api/setup' || url.pathname === '/api/login' ? null : await whoIs(req);
+    const who = url.pathname === '/api/status' || url.pathname === '/api/setup' || url.pathname === '/api/login' || AUTH_ROUTES.has(url.pathname) ? null : await whoIs(req);
     const out = await h(req, body, who, url);
     if (Array.isArray(out) && out[0] === 'raw') { res.writeHead(200, { 'Content-Type': out[2] || 'application/octet-stream', 'Cache-Control': 'private, max-age=3600', 'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'", 'Content-Disposition': 'inline' }); return res.end(out[1]); }
     if (Array.isArray(out)) return send(res, out[0], out[1], out[2]);
