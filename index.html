@@ -752,7 +752,7 @@ function render(){
     +(empRcv()?`<button onclick="rcvOpen()" title="Receive a delivery of stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive</button>`:'')
     +(empCnt()?`<button onclick="cntOpen()" title="Count the stock on the shelves"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM6 6h2M16 6h2M6 6v14h12V6"/><path d="M9 12l2 2 4-4"/></svg>Count</button>`:'')
     +`<button onclick="lockNow()" title="Signed in as ${esc(me.n)} (${ROLES[me.role]}). Tap to lock."><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Lock</button>`;
-  $('#app').innerHTML=bizBanner()+(!isAdmin()&&!EMP_VIEWS.includes(view)?`<div class="panel mute" style="margin-bottom:10px;padding:8px 14px">View only. Ask an admin to make changes.</div>`:'')+(view==='dashboard'||view==='sell'||view==='customers'?'':locBar())+(view==='customers'?custV():view==='dashboard'?dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():view==='drawer'?drawerV():view==='time'?timeV():view==='settings'?settingsV():repV());
+  $('#app').innerHTML=bizBanner()+(!isAdmin()&&!EMP_VIEWS.includes(view)?`<div class="panel mute" style="margin-bottom:10px;padding:8px 14px">View only. Ask an admin to make changes.</div>`:'')+(view==='dashboard'||view==='sell'||view==='customers'||view==='reports'?'':locBar())+(view==='customers'?custV():view==='dashboard'?dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():view==='drawer'?drawerV():view==='time'?timeV():view==='settings'?settingsV():repV());
   if(view==='time')sigInit();
   if(view==='sell')dispSend();
   const s=$('#search');if(s&&document.activeElement===document.body&&q){s.focus();s.setSelectionRange(q.length,q.length)}
@@ -1374,7 +1374,8 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
   ${srvOn()?eslPanel():''}
   ${acctPanel()}${srvOn()?secPanel():''}
   <div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:8px"><h3 style="margin:0">Store settings</h3>
-   <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="locModal()">Locations and tax by store</button><button onclick="taxModal()">Default tax rate</button><button onclick="supModal()">Suppliers</button><button onclick="catModal()">Categories</button><button onclick="tagModal()">Tags</button><button onclick="rcModal()">Receipt design</button><button onclick="paxModal()">Card terminal</button><button onclick="prnModal()">Receipt printer</button><button onclick="promoModal()">Promotions</button><button onclick="onlineModal()">Online selling</button>${srvOn()?'<button onclick="srvExport()">Download a backup</button>':''}</div></div>`}
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="locModal()">Locations and tax by store</button><button onclick="taxModal()">Default tax rate</button><button onclick="supModal()">Suppliers</button><button onclick="catModal()">Categories</button><button onclick="tagModal()">Tags</button><button onclick="rcModal()">Receipt design</button><button onclick="paxModal()">Card terminal</button><button onclick="prnModal()">Receipt printer</button><button onclick="promoModal()">Promotions</button><button onclick="onlineModal()">Online selling</button>${srvOn()?'<button onclick="srvExport()">Download a backup</button>':''}</div></div>
+  <div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:8px;border-color:color-mix(in srgb,var(--bad) 40%,var(--line))"><h3 style="margin:0;color:var(--bad)">Delete data</h3><span class="mute" style="font-size:13px">Permanent. Download a backup first.</span><div><button style="color:var(--bad);border-color:var(--bad)" onclick="rpClear()">Delete sales history…</button></div></div>`}
 /* ---- end settings ---- */
 /* ---- PAX card terminal, through the Bill Bex Bridge on this computer ----
    The till can't talk to the terminal directly (a secure web page may not call plain addresses on the store network),
@@ -1671,18 +1672,18 @@ function dispInit(){document.title='Bill Bex';document.body.innerHTML=`<style>bo
      <div class="cdr cdm"><span>Tax</span><span>${money(m.tax)}</span></div><div class="cdr cdt"><span>Total</span><span>${money(m.total)}</span></div>`}}
 
 /* ---- Accounting export: one row per store per day ---- */
-function acctCsv(){const since=repDays===0?0:new Date().setHours(0,0,0,0)-(repDays-1)*864e5,rows=new Map(),L0=S.locs[0].id;
+function acctCsv(){const [since,until]=rpRange(),rows=new Map(),L0=S.locs[0].id;
   const row=(k,loc)=>{const id=k+'|'+loc;if(!rows.has(id))rows.set(id,{date:k,store:locName(loc),gross:0,disc:0,ret:0,net:0,tax:0,gcs:0,tot:0,cash:0,card:0,ebt:0,gcu:0,cin:0,cout:0,cogs:0});return rows.get(id)};
   const cost=id=>(S.products.find(p=>p.id===id)||{cost:0}).cost||0;
-  S.sales.forEach(s=>{const loc=s.loc||L0;
-    if(s.at>=since){const r=row(dkey(s.at),loc),gcs=s.lines.filter(l=>l.gc).reduce((a,l)=>a+l.price*l.qty,0);
+  S.sales.forEach(s=>{if(!rpIn(s))return;const loc=s.loc||L0;
+    if(s.at>=since&&s.at<until){const r=row(dkey(s.at),loc),gcs=s.lines.filter(l=>l.gc).reduce((a,l)=>a+l.price*l.qty,0);
       r.gross+=s.sub-gcs;r.gcs+=gcs;r.disc+=s.d;r.tax+=s.tax;r.tot+=s.total;r.cash+=payAmt(s,'cash');r.card+=payAmt(s,'card');r.ebt+=s.ebt||0;r.gcu+=payAmt(s,'credit');r.cogs+=s.lines.reduce((a,l)=>a+l.qty*cost(l.id),0)}
-    if(s.refunded&&(s.refAt||s.at)>=since){const r=row(dkey(s.refAt||s.at),loc);r.ret+=s.total-s.tax;r.tax-=s.tax;r.tot-=s.total;r.cash-=payAmt(s,'cash');r.card-=payAmt(s,'card');r.ebt-=s.ebt||0;r.cogs-=s.lines.reduce((a,l)=>a+l.qty*cost(l.id),0)}
-    (s.returns||[]).forEach(x=>{if(x.at<since)return;const r=row(dkey(x.at),loc);r.ret+=x.amt-x.tax;r.tax-=x.tax;r.tot-=x.amt;if(x.m==='cash')r.cash-=x.amt;else if(x.m==='card')r.card-=x.amt;if(x.restock)r.cogs-=x.lines.reduce((a,l)=>a+l.qty*cost(l.id),0)})});
-  Object.entries(S.dl||{}).forEach(([loc,days])=>Object.entries(days||{}).forEach(([k,d])=>{if(new Date(k+'T12:00').getTime()<since-864e5)return;(d.cio||[]).forEach(x=>{const r=row(k,loc);if(x.t==='in')r.cin+=x.a;else r.cout+=x.a})}));
+    if(s.refunded&&(s.refAt||s.at)>=since&&(s.refAt||s.at)<until){const r=row(dkey(s.refAt||s.at),loc);r.ret+=s.total-s.tax;r.tax-=s.tax;r.tot-=s.total;r.cash-=payAmt(s,'cash');r.card-=payAmt(s,'card');r.ebt-=s.ebt||0;r.cogs-=s.lines.reduce((a,l)=>a+l.qty*cost(l.id),0)}
+    (s.returns||[]).forEach(x=>{if(x.at<since||x.at>=until)return;const r=row(dkey(x.at),loc);r.ret+=x.amt-x.tax;r.tax-=x.tax;r.tot-=x.amt;if(x.m==='cash')r.cash-=x.amt;else if(x.m==='card')r.card-=x.amt;if(x.restock)r.cogs-=x.lines.reduce((a,l)=>a+l.qty*cost(l.id),0)})});
+  Object.entries(S.dl||{}).forEach(([loc,days])=>{if(rpLoc()!=='all'&&loc!==rpLoc())return;Object.entries(days||{}).forEach(([k,d])=>{if(k<rFrom||k>rTo)return;(d.cio||[]).forEach(x=>{const r=row(k,loc);if(x.t==='in')r.cin+=x.a;else r.cout+=x.a})})});
   const out=[...rows.values()].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.store.localeCompare(b.store));out.forEach(r=>r.net=r.gross-r.disc-r.ret);
   const H=['Date','Store','Gross sales','Discounts','Returns','Net sales','Sales tax','Gift cards sold','Total taken','Cash','Card','EBT','Gift card / credit used','Cash in','Cash out','Cost of goods sold'];
-  dlFile('billbex-accounting-'+dkey(Date.now())+'.csv',[H.join(','),...out.map(r=>[r.date,csvq(r.store),...['gross','disc','ret','net','tax','gcs','tot','cash','card','ebt','gcu','cin','cout','cogs'].map(f=>R2(r[f]).toFixed(2))].join(','))].join('\n'));
+  dlFile('billbex-accounting-'+rFrom+(rTo!==rFrom?'-to-'+rTo:'')+'.csv',[H.join(','),...out.map(r=>[r.date,csvq(r.store),...['gross','disc','ret','net','tax','gcs','tot','cash','card','ebt','gcu','cin','cout','cogs'].map(f=>R2(r[f]).toFixed(2))].join(','))].join('\n'));
   toast('Accounting file downloaded')}
 
 /* ---- Staff schedule (S.sched) ---- */
@@ -2403,30 +2404,135 @@ function saveTax(){const d=parseFloat($('#tx').value);S.taxRate=isNaN(d)?0:d;doc
 function locTax(i,v){const x=parseFloat(v),l=S.locs[i];if(!l)return;if(isNaN(x))delete l.tax;else l.tax=x;save();render()}
 
 /* Reports */
+/* ---- Reports: one date range (shared with the Daily page: rFrom..rTo), one store or all stores, simple tabs.
+   Sales count on the day they were made; full refunds and returns count on the day they happened (same as the accounting file).
+   Profit uses each item's current unit cost. Gift cards sold are not sales (the money is owed until the card is used). */
+let RTAB='over',RPL=null,RQS='',RQM='',RSORT='rev',RZERO=0,RPN=50;
+const rpLoc=()=>RPL===null||(RPL!=='all'&&!S.locs.some(l=>l.id===RPL))?CUR:RPL;
+const rpIn=s=>rpLoc()==='all'||(s.loc||S.locs[0].id)===rpLoc();
+const dms=k=>new Date(k+'T00:00').getTime();
+const pcost=id=>(pById(id)||{cost:0}).cost||0;
+const csvs=v=>{v=String(v??'');if(/^[=+@\t\r]/.test(v)||/^-[^\d.]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function rpCalc(a0,a1){
+  const R={gross:0,disc:0,pd:0,ret:0,tax:0,tot:0,gcs:0,orders:0,units:0,cogs:0,pay:{cash:0,card:0,ebt:0,credit:0},items:{},staff:{},refs:[],discs:[],cpn:{},list:[],day:{}};
+  const st=n=>{n=n||'Unknown';return R.staff[n]=R.staff[n]||{orders:0,net:0,units:0,disc:0,refN:0,refA:0}};
+  const it=l=>R.items[l.id]=R.items[l.id]||{id:l.id,name:l.name,u:0,rev:0,cost:0};
+  const dy=(t,v)=>{const k=dkey(t);R.day[k]=(R.day[k]||0)+v};
+  const inR=t=>t>=a0&&t<a1;
+  S.sales.forEach(s=>{if(!rpIn(s))return;const k=s.sub>0?Math.max(0,1-s.d/s.sub):1,gcs=s.lines.filter(l=>l.gc).reduce((a,l)=>a+l.price*l.qty,0);
+    if(inR(s.at)){R.orders++;R.gross+=s.sub-gcs;R.gcs+=gcs;R.disc+=s.d||0;R.pd+=s.pd||0;R.tax+=s.tax||0;R.tot+=s.total;dy(s.at,s.sub-gcs-(s.d||0));
+      R.pay.cash+=payAmt(s,'cash');R.pay.card+=payAmt(s,'card');R.pay.ebt+=s.ebt||0;R.pay.credit+=payAmt(s,'credit');
+      const t=st(s.cashier);t.orders++;t.disc+=s.d||0;
+      s.lines.forEach(l=>{if(l.gc)return;const r=l.price*l.qty*k,c=l.qty*pcost(l.id),i=it(l);i.u+=l.qty;i.rev+=r;i.cost+=c;R.units+=l.qty;R.cogs+=c;t.units+=l.qty;t.net+=r});
+      if((s.d||0)>.004)R.discs.push(s);if(s.cpn)R.cpn[s.cpn]=(R.cpn[s.cpn]||0)+1;R.list.push(s)}
+    const ra=s.refAt||s.at;
+    if(s.refunded&&inR(ra)){R.ret+=s.total-(s.tax||0);R.tax-=s.tax||0;R.tot-=s.total;dy(ra,-(s.total-(s.tax||0)));
+      R.pay.cash-=payAmt(s,'cash');R.pay.card-=payAmt(s,'card');R.pay.ebt-=s.ebt||0;R.pay.credit-=payAmt(s,'credit');
+      s.lines.forEach(l=>{if(l.gc)return;const c=l.qty*pcost(l.id),i=it(l);i.u-=l.qty;i.rev-=l.price*l.qty*k;i.cost-=c;R.units-=l.qty;R.cogs-=c});
+      const t=st(s.refBy);t.refN++;t.refA+=s.total;R.refs.push({at:ra,s,kind:'Full refund',by:s.refBy,amt:s.total,m:s.method,lines:s.lines.filter(l=>!l.gc)})}
+    (s.returns||[]).forEach(x=>{if(!inR(x.at))return;R.ret+=x.amt-(x.tax||0);R.tax-=x.tax||0;R.tot-=x.amt;dy(x.at,-(x.amt-(x.tax||0)));if(R.pay[x.m]!=null)R.pay[x.m]-=x.amt;
+      x.lines.forEach(l=>{const i=it(l),c=l.qty*pcost(l.id);i.u-=l.qty;i.rev-=l.price*l.qty*k;R.units-=l.qty;if(x.restock){i.cost-=c;R.cogs-=c}});
+      const t=st(x.by);t.refN++;t.refA+=x.amt;R.refs.push({at:x.at,s,kind:'Return'+(x.restock?'':' (not restocked)'),by:x.by,amt:x.amt,m:x.m,lines:x.lines})})});
+  R.net=R.gross-R.disc-R.ret;R.profit=R.net-R.cogs;R.avg=R.orders?R.net/R.orders:0;R.refs.sort((a,b)=>b.at-a.at);R.list.sort((a,b)=>b.at-a.at);return R}
+const rpRange=()=>{const a0=dms(rFrom),a1=dms(rTo)+864e5;return[a0,a1,a0-(a1-a0),a0]};
+function rpDelta(c,p,good){if(!p&&!c)return'';if(!p)return'<span class="dl n">new</span>';const d=(c-p)/Math.abs(p)*100;if(Math.abs(d)<.5)return'<span class="dl n">same</span>';const up=d>0;return`<span class="dl ${up===(good!==false)?'g':'b'}">${up?'▲':'▼'} ${Math.abs(d).toFixed(0)}%</span>`}
+function rpTab(t){RTAB=t;RPN=50;render()}
 function repV(){
-  const since=repDays===0?0:new Date().setHours(0,0,0,0)-(repDays-1)*864e5;
-  const ss=LS().filter(s=>s.at>=since&&!s.refunded);
-  const retd=LS().reduce((a,s)=>a+(s.returns||[]).filter(x=>x.at>=since).reduce((b,x)=>b+x.amt,0),0),rev=ss.reduce((a,s)=>a+s.total,0)-retd,tax=ss.reduce((a,s)=>a+s.tax,0);
-  const by={};ss.forEach(s=>s.lines.forEach(l=>{by[l.name]=by[l.name]||{q:0,r:0};by[l.name].q+=l.qty;by[l.name].r+=l.qty*l.price}));
-  const top=Object.entries(by).sort((a,b)=>b[1].r-a[1].r).slice(0,5);
-  const rr=m=>LS().reduce((a,s)=>a+(s.returns||[]).filter(x=>x.at>=since&&x.m===m).reduce((b,x)=>b+x.amt,0),0),cash=ss.reduce((a,s)=>a+payAmt(s,'cash'),0)-rr('cash'),card=ss.reduce((a,s)=>a+payAmt(s,'card'),0)-rr('card');
-  const max=top[0]?top[0][1].r:1;
-  return`<div class="top"><h2>Reports</h2></div><div class="row" style="margin-bottom:10px"><select style="width:auto" onchange="repDays=+this.value;render()">
-    ${[[1,'Today'],[7,'Last 7 days'],[30,'Last 30 days'],[0,'All time']].map(o=>`<option value="${o[0]}" ${repDays===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>
-    <span><button onclick="csv()" ${ss.length?'':'disabled'}>Export CSV</button> <button onclick="acctCsv()" title="One row per store per day, for QuickBooks, Xero or your accountant">Accounting file</button> <button onclick="repModal('sales')">Sales PDF</button> <button onclick="repModal('tax')">Tax PDF</button> <button onclick="if(isAdmin()&&confirm('Delete all sales history for this location?')){S.sales=S.sales.filter(s=>(s.loc||S.locs[0].id)!==CUR);save();render()}">Clear sales</button></span></div>
-  <div class="stats"><div class="panel stat"><span class="mute">Revenue</span><b>${money(rev)}</b></div><div class="panel stat"><span class="mute">Orders</span><b>${ss.length}</b></div>
-  <div class="panel stat"><span class="mute">Average order</span><b>${money(ss.length?rev/ss.length:0)}</b></div><div class="panel stat"><span class="mute">Cash / card</span><b>${money(cash)} / ${money(card)}</b></div>
-  <div class="panel stat"><span class="mute">Tax collected</span><b>${money(tax)}</b></div></div>
-  <div class="panel" style="margin-bottom:14px"><b>Best sellers</b>${top.length?top.map(t=>`<div style="margin-top:10px"><div class="row"><span>${esc(t[0])} <span class="mute">× ${t[1].q}</span></span><span>${money(t[1].r)}</span></div>
-    <div style="height:6px;border-radius:3px;background:var(--soft)"><div style="height:100%;width:${t[1].r/max*100}%;background:var(--acc);border-radius:3px"></div></div></div>`).join(''):'<div class="empty">No sales in this period yet. Complete an order to see it here.</div>'}</div>
-  <div class="panel scroll"><b>Recent sales</b><table><tbody>${ss.slice(-15).reverse().map(s=>`<tr><td>#${s.no}</td><td class="mute">${new Date(s.at).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</td>
-   <td>${s.method}</td><td class="num">${money(s.total)}</td><td class="num"><button onclick='receipt(S.sales.find(x=>x.no==${s.no}))'>View</button></td></tr>`).join('')}</tbody></table></div>`+(isAdmin()?commPanel(ss):'');
-}
-function csv(){
-  const rows=[['receipt','date','method','subtotal','discount','taxable','tax','total','ebt','cash','card','items']];
-  LS().forEach(s=>rows.push([s.no,new Date(s.at).toISOString(),s.method,s.sub.toFixed(2),s.d.toFixed(2),(s.tb??(s.sub-s.d)).toFixed(2),s.tax.toFixed(2),s.total.toFixed(2),(s.ebt||0).toFixed(2),payAmt(s,'cash').toFixed(2),payAmt(s,'card').toFixed(2),'"'+s.lines.map(l=>l.qty+'x '+l.name).join('; ')+'"']));
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='sales.csv';a.click();
-}
+  const [a0,a1,p0,p1]=rpRange(),R=rpCalc(a0,a1),P=rpCalc(p0,p1),SC=seeCost(),M=S.locs.length>1,days=Math.round((a1-a0)/864e5);
+  const pr=[['today','Today'],['yest','Yesterday'],['tw','This week'],['week','Last 7 days'],['month','This month'],['lm','Last month'],['year','This year']];
+  const tabs=[['over','Overview'],['items','Items'],['staff','Employees'],['cats','Categories'],['sales','Sales list'],['refs','Refunds & returns'],['disc','Discounts'],['gift','Gift cards & credit'],...(SC?[['stock','Stock value']]:[])];
+  if(!tabs.some(t=>t[0]===RTAB))RTAB='over';
+  const head=`<div class="top"><h2>Reports</h2><span style="display:flex;gap:6px;flex-wrap:wrap"><button onclick="csv()">⬇ Sales (CSV)</button><button onclick="acctCsv()" title="One row per store per day, for QuickBooks, Xero or your accountant">⬇ Accounting file</button><button onclick="repModal('sales')">Sales PDF</button><button onclick="repModal('tax')">Tax PDF</button></span></div>
+  <div class="panel" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+   <select style="width:auto" aria-label="Period" onchange="preset(this.value)">${(()=>{const f0=rFrom,t0=rTo;let hit='';for(const o of pr){preset0(o[0]);if(rFrom===f0&&rTo===t0){hit=o[0];break}}rFrom=f0;rTo=t0;return`<option value="" ${hit?'':'selected'}>Custom dates</option>`+pr.map(o=>`<option value="${o[0]}" ${hit===o[0]?'selected':''}>${o[1]}</option>`).join('')})()}</select>
+   <label class="mute" style="display:flex;gap:6px;align-items:center">From <input type="date" style="width:auto" value="${rFrom}" onchange="setRange(this.value,rTo,0)"></label>
+   <label class="mute" style="display:flex;gap:6px;align-items:center">To <input type="date" style="width:auto" value="${rTo}" onchange="setRange(rFrom,this.value,1)"></label>
+   ${M?`<select style="width:auto;margin-left:auto" aria-label="Store" onchange="RPL=this.value;render()"><option value="all" ${rpLoc()==='all'?'selected':''}>All stores</option>${S.locs.map(l=>`<option value="${l.id}" ${rpLoc()===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select>`:''}</div>
+  <div class="seg" style="flex-wrap:wrap;margin-bottom:12px">${tabs.map(t=>`<button class="${RTAB===t[0]?'on':''}" onclick="rpTab('${t[0]}')">${t[1]}</button>`).join('')}</div>`;
+  return head+({over:rpOver,items:rpItems,staff:rpStaff,cats:rpCats,sales:rpSales,refs:rpRefs,disc:rpDisc,gift:rpGift,stock:rpStock}[RTAB])(R,P,SC,days)+(isAdmin()&&RTAB==='over'?commPanel(R.list):'')}
+function rpOver(R,P,SC,days){
+  const kpi=(l,v,d,sub)=>`<div class="panel kpi"><span class="mute">${l}</span><b>${v}</b><span style="display:flex;gap:6px;align-items:center">${d||''}<span class="mute" style="font-size:12px">${sub||''}</span></span></div>`,vs='vs '+(days===1?'day before':'previous '+days+' days');
+  const L=(a,b,c)=>`<div class="row" style="padding:5px 0;${c?'border-top:1px solid var(--line);font-weight:700':''}"><span>${a}</span><span>${b}</span></div>`;
+  const D=Object.entries(R.day).sort(),mx=Math.max(1,...D.map(d=>Math.abs(d[1]))),top=Object.values(R.items).filter(i=>i.u>0).sort((a,b)=>b.rev-a.rev).slice(0,5);
+  const all=[];for(let t=dms(rFrom);t<=dms(rTo)&&all.length<93;t+=864e5){const k=dkey(t+43200000);all.push([k,R.day[k]||0])}
+  return`<div class="kpis">${kpi('Net sales',money(R.net),rpDelta(R.net,P.net),vs)}${kpi('Orders',R.orders,rpDelta(R.orders,P.orders))}${kpi('Average order',money(R.avg),rpDelta(R.avg,P.avg))}${kpi('Items sold',R.units,rpDelta(R.units,P.units))}
+   ${SC?kpi('Gross profit',money(R.profit),rpDelta(R.profit,P.profit),R.net>0?(R.profit/R.net*100).toFixed(0)+'% margin':''):''}${kpi('Tax collected',money(R.tax))}</div>
+  <div class="vgrid"><div class="panel"><b>Sales summary</b><div>${L('Gross sales',money(R.gross))}${L('Discounts','−'+money(R.disc))}${L('Refunds &amp; returns','−'+money(R.ret))}${L('Net sales',money(R.net),1)}${L('Sales tax','+'+money(R.tax))}${R.gcs?L('Gift cards sold','+'+money(R.gcs)):''}${L('Total taken',money(R.tot),1)}${SC?L('Cost of goods sold','−'+money(R.cogs))+L('Gross profit',money(R.profit),1):''}</div></div>
+   <div class="panel"><b>Payments</b><div>${L('Cash',money(R.pay.cash))}${L('Card',money(R.pay.card))}${L('EBT',money(R.pay.ebt))}${L('Gift card / store credit',money(R.pay.credit))}${L('Total',money(R.pay.cash+R.pay.card+R.pay.ebt+R.pay.credit),1)}</div><span class="mute" style="font-size:12px">After refunds and returns.</span></div>
+   <div class="panel"><div class="row"><b>Best sellers</b><a href="#" style="color:var(--acc)" onclick="rpTab('items');return false">All items →</a></div>${top.length?`<div class="hbl">${top.map(i=>`<div class="hb"><span class="hbn">${esc(i.name)} <span class="mute">× ${i.u}</span></span><span class="hbt"><i style="width:${i.rev/top[0].rev*100}%;background:var(--acc)"></i></span><span>${money(i.rev)}</span></div>`).join('')}</div>`:'<div class="empty">No sales in this period.</div>'}</div>
+   ${all.length>1?`<div class="panel span3"><b>Net sales by day</b><div style="display:flex;align-items:flex-end;gap:2px;height:140px;margin-top:8px">${all.map(([k,v])=>`<div title="${new Date(k+'T12:00').toLocaleDateString()} · ${money(v)}" style="flex:1;min-width:2px;height:${Math.max(1,Math.abs(v)/mx*100)}%;background:${v<0?'var(--bad)':'var(--s1)'};border-radius:3px 3px 0 0"></div>`).join('')}</div><div class="row mute" style="font-size:12px"><span>${new Date(all[0][0]+'T12:00').toLocaleDateString()}</span><span>${new Date(all[all.length-1][0]+'T12:00').toLocaleDateString()}</span></div></div>`:''}</div>`}
+function rpSortBy(k){RSORT=RSORT===k?'-'+k:k;render()}
+function rpItems(R,P,SC){
+  let L=Object.values(R.items).map(i=>({...i,cat:(pById(i.id)||{}).cat||'Other',profit:i.rev-i.cost,m:i.rev>0?(i.rev-i.cost)/i.rev*100:0}));
+  if(RZERO){const has=new Set(L.filter(i=>i.u>0).map(i=>i.id));L=S.products.filter(p=>!has.has(p.id)&&!p.nt&&(rpLoc()==='all'?S.locs.some(l=>stk(p,l.id)>0):stk(p,rpLoc())>0)).map(p=>({id:p.id,name:p.name,cat:p.cat,u:0,rev:0,cost:0,profit:0,m:0,stock:rpLoc()==='all'?S.locs.reduce((a,l)=>a+stk(p,l.id),0):stk(p,rpLoc())}))}
+  const q=RQS.toLowerCase();if(q)L=L.filter(i=>i.name.toLowerCase().includes(q)||String(i.cat).toLowerCase().includes(q));
+  const k=RSORT.replace('-',''),dir=RSORT[0]==='-'?1:-1;L.sort((a,b)=>(typeof a[k]==='string'?a[k].localeCompare(b[k]):(a[k]-b[k]))*(typeof a[k]==='string'?-dir:dir));
+  const th=(k,t,n)=>`<th class="${n?'num':''}" style="cursor:pointer;white-space:nowrap" onclick="rpSortBy('${k}')">${t}${RSORT.replace('-','')===k?(RSORT[0]==='-'?' ▲':' ▼'):''}</th>`;
+  return`<div class="panel scroll"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input id="rpq" style="flex:1;min-width:180px" placeholder="Search items" value="${esc(RQS)}" oninput="RQS=this.value;render();const e=$('#rpq');e.focus();e.setSelectionRange(e.value.length,e.value.length)">
+   <div class="seg"><button class="${RZERO?'':'on'}" onclick="RZERO=0;render()">Items that sold</button><button class="${RZERO?'on':''}" onclick="RZERO=1;render()">Items that didn't sell</button></div><button onclick="rpItemsCsv()">⬇ CSV</button></div>
+  ${RZERO?`<span class="mute" style="font-size:13px">In stock but no sales in this period.</span>`:''}
+  <table><thead><tr>${th('name','Item')}${th('cat','Category')}${RZERO?th('stock','In stock',1):th('u','Sold',1)+th('rev','Net sales',1)+(SC?th('cost','Cost',1)+th('profit','Profit',1)+th('m','Margin',1):'')}</tr></thead><tbody>
+  ${L.slice(0,500).map(i=>`<tr><td>${esc(i.name)}</td><td class="mute">${esc(i.cat)}</td>${RZERO?`<td class="num">${i.stock}</td>`:`<td class="num">${i.u}</td><td class="num">${money(i.rev)}</td>${SC?`<td class="num">${money(i.cost)}</td><td class="num ${i.profit<0?'low':''}">${money(i.profit)}</td><td class="num">${i.rev>0?i.m.toFixed(0)+'%':'–'}</td>`:''}`}</tr>`).join('')||`<tr><td colspan="7" class="empty">${RZERO?'Every item in stock sold at least once.':'No items sold in this period.'}</td></tr>`}</tbody></table></div>`}
+function rpItemsCsv(){const [a0,a1]=rpRange(),R=rpCalc(a0,a1),SC=seeCost(),H=['Item','Category','Sold','Net sales',...(SC?['Cost','Profit']:[])];
+  dlFile('billbex-items-'+rFrom+'-to-'+rTo+'.csv',[H.join(','),...Object.values(R.items).sort((a,b)=>b.rev-a.rev).map(i=>[csvs(i.name),csvs((pById(i.id)||{}).cat||''),i.u,R2(i.rev).toFixed(2),...(SC?[R2(i.cost).toFixed(2),R2(i.rev-i.cost).toFixed(2)]:[])].join(','))].join('\n'));toast('Item sales downloaded')}
+function rpStaff(R){const L=Object.entries(R.staff).sort((a,b)=>b[1].net-a[1].net),mx=Math.max(1,...L.map(x=>x[1].net));
+  return`<div class="panel scroll"><table><thead><tr><th>Employee</th><th class="num">Orders</th><th class="num">Net sales</th><th></th><th class="num">Average order</th><th class="num">Items sold</th><th class="num">Discounts given</th><th class="num">Refunds &amp; returns</th></tr></thead><tbody>
+  ${L.map(([n,t])=>`<tr><td><b>${esc(n)}</b></td><td class="num">${t.orders}</td><td class="num">${money(t.net)}</td><td style="width:20%"><span class="hbt" style="display:block"><i style="width:${Math.max(0,t.net)/mx*100}%;background:var(--s1)"></i></span></td><td class="num">${money(t.orders?t.net/t.orders:0)}</td><td class="num">${t.units}</td><td class="num">${money(t.disc)}</td><td class="num">${t.refN?t.refN+' · '+money(t.refA):'–'}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">No sales in this period.</td></tr>'}</tbody></table>
+  <span class="mute" style="font-size:12px">Net sales are after discounts, before tax. Refunds and returns are counted for the person who did them.</span></div>`}
+function rpCats(R,P,SC){const C={};Object.values(R.items).forEach(i=>{const c=(pById(i.id)||{}).cat||'Other',x=C[c]=C[c]||{u:0,rev:0,cost:0};x.u+=i.u;x.rev+=i.rev;x.cost+=i.cost});
+  const L=Object.entries(C).filter(x=>x[1].u||x[1].rev).sort((a,b)=>b[1].rev-a[1].rev),tot=L.reduce((a,x)=>a+Math.max(0,x[1].rev),0)||1;
+  return`<div class="panel scroll"><table><thead><tr><th>Category</th><th class="num">Sold</th><th class="num">Net sales</th><th>Share</th>${SC?'<th class="num">Profit</th><th class="num">Margin</th>':''}</tr></thead><tbody>
+  ${L.map(([c,x])=>`<tr><td><b>${esc(c)}</b></td><td class="num">${x.u}</td><td class="num">${money(x.rev)}</td><td style="width:28%"><span style="display:flex;gap:8px;align-items:center"><span class="hbt" style="flex:1"><i style="width:${Math.max(0,x.rev)/tot*100}%;background:var(--s3)"></i></span><span class="mute" style="font-size:12px;width:36px;text-align:right">${(Math.max(0,x.rev)/tot*100).toFixed(0)}%</span></span></td>${SC?`<td class="num">${money(x.rev-x.cost)}</td><td class="num">${x.rev>0?((x.rev-x.cost)/x.rev*100).toFixed(0)+'%':'–'}</td>`:''}</tr>`).join('')||'<tr><td colspan="6" class="empty">No sales in this period.</td></tr>'}</tbody></table></div>`}
+function rpSales(R){const q=RQS.trim().toLowerCase(),M=S.locs.length>1;
+  let L=R.list.filter(s=>(!RQM||(RQM==='refunded'?s.refunded||(s.returns||[]).length:s.method===RQM))&&(!q||String(s.no).includes(q.replace('#',''))||(s.cust||'').toLowerCase().includes(q)||(s.cashier||'').toLowerCase().includes(q)||money(s.total).includes(q)||s.lines.some(l=>l.name.toLowerCase().includes(q)||(l.sns||[]).some(n=>String(n).toLowerCase().includes(q)))));
+  const ms=[...new Set(R.list.map(s=>s.method))];
+  return`<div class="panel scroll"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input id="rpq" style="flex:1;min-width:200px" placeholder="Search receipt #, customer phone, employee, item, amount or serial number" value="${esc(RQS)}" oninput="RQS=this.value;RPN=50;render();const e=$('#rpq');e.focus();e.setSelectionRange(e.value.length,e.value.length)">
+   <select style="width:auto" aria-label="Payment" onchange="RQM=this.value;render()"><option value="">Any payment</option>${ms.map(m=>`<option value="${esc(m)}" ${RQM===m?'selected':''}>${esc(m)}</option>`).join('')}<option value="refunded" ${RQM==='refunded'?'selected':''}>Refunded or returned</option></select><span class="mute">${L.length} sale${L.length===1?'':'s'}</span></div>
+  <table><thead><tr><th>Receipt</th><th>When</th>${M?'<th>Store</th>':''}<th>Employee</th><th>Customer</th><th>Items</th><th>Paid by</th><th class="num">Total</th><th></th></tr></thead><tbody>
+  ${L.slice(0,RPN).map(s=>`<tr><td>#${s.no}${s.refunded?' <span class="chip cw">refunded</span>':(s.returns||[]).length?' <span class="chip">return</span>':''}</td><td style="white-space:nowrap">${fdt(s.at)}</td>${M?`<td>${esc(locName(s.loc))}</td>`:''}<td>${esc(s.cashier||'')}</td><td>${esc(s.cust||'')}</td><td class="mute" style="font-size:13px">${esc(s.lines.map(l=>l.qty+'× '+l.name).join(', ').slice(0,80))}</td><td>${esc(s.method)}</td><td class="num">${money(s.total)}</td><td><button onclick="receipt(S.sales.find(x=>x.no==${s.no}))">View</button></td></tr>`).join('')||`<tr><td colspan="9" class="empty">No sales match.</td></tr>`}</tbody></table>
+  ${L.length>RPN?`<button style="margin-top:10px" onclick="RPN+=100;render()">Show more</button>`:''}</div>`}
+function rpRefs(R){const tot=R.refs.reduce((a,r)=>a+r.amt,0),M=S.locs.length>1;
+  return`<div class="kpis"><div class="panel kpi"><span class="mute">Refunds &amp; returns</span><b>${R.refs.length}</b></div><div class="panel kpi"><span class="mute">Money given back</span><b>${money(tot)}</b></div><div class="panel kpi"><span class="mute">Share of sales</span><b>${R.gross>0?(R.ret/R.gross*100).toFixed(1)+'%':'–'}</b></div></div>
+  <div class="panel scroll"><table><thead><tr><th>When</th>${M?'<th>Store</th>':''}<th>Type</th><th>Receipt</th><th>Done by</th><th>Items</th><th>Paid back by</th><th class="num">Amount</th></tr></thead><tbody>
+  ${R.refs.map(r=>`<tr><td style="white-space:nowrap">${fdt(r.at)}</td>${M?`<td>${esc(locName(r.s.loc))}</td>`:''}<td>${esc(r.kind)}</td><td><a href="#" style="color:var(--acc)" onclick="receipt(S.sales.find(x=>x.no==${r.s.no}));return false">#${r.s.no}</a></td><td>${esc(r.by||'')}</td><td class="mute" style="font-size:13px">${esc(r.lines.map(l=>l.qty+'× '+l.name).join(', ').slice(0,80))}</td><td>${esc(r.m==='credit'?'store credit':r.m||'')}</td><td class="num">${money(r.amt)}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">No refunds or returns in this period.</td></tr>'}</tbody></table></div>`}
+function rpDisc(R){const by={};R.discs.forEach(s=>{const n=s.cashier||'Unknown',x=by[n]=by[n]||{n:0,a:0};x.n++;x.a+=s.d});const M=S.locs.length>1;
+  return`<div class="kpis"><div class="panel kpi"><span class="mute">Discounts given</span><b>${money(R.disc)}</b><span class="mute" style="font-size:12px">${R.gross>0?(R.disc/R.gross*100).toFixed(1)+'% of gross sales':''}</span></div><div class="panel kpi"><span class="mute">From promotions</span><b>${money(R.pd)}</b></div><div class="panel kpi"><span class="mute">Typed in or coupons</span><b>${money(R.disc-R.pd)}</b></div><div class="panel kpi"><span class="mute">Orders with a discount</span><b>${R.discs.length}</b><span class="mute" style="font-size:12px">${R.orders?(R.discs.length/R.orders*100).toFixed(0)+'% of orders':''}</span></div></div>
+  <div class="vgrid"><div class="panel"><b>By employee</b><table><tbody>${Object.entries(by).sort((a,b)=>b[1].a-a[1].a).map(([n,x])=>`<tr><td>${esc(n)}</td><td class="num">${x.n} order${x.n===1?'':'s'}</td><td class="num">${money(x.a)}</td></tr>`).join('')||'<tr><td class="empty">None</td></tr>'}</tbody></table></div>
+   <div class="panel"><b>Coupons used</b><table><tbody>${Object.entries(R.cpn).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`<tr><td>${esc(c)}</td><td class="num">${n} time${n===1?'':'s'}</td></tr>`).join('')||'<tr><td class="empty">None</td></tr>'}</tbody></table></div>
+   <div class="panel span3 scroll"><b>Every discounted order</b><table><thead><tr><th>When</th>${M?'<th>Store</th>':''}<th>Receipt</th><th>Employee</th><th>Coupon</th><th class="num">Before discount</th><th class="num">Discount</th></tr></thead><tbody>
+   ${R.discs.sort((a,b)=>b.d-a.d).slice(0,200).map(s=>`<tr><td style="white-space:nowrap">${fdt(s.at)}</td>${M?`<td>${esc(locName(s.loc))}</td>`:''}<td><a href="#" style="color:var(--acc)" onclick="receipt(S.sales.find(x=>x.no==${s.no}));return false">#${s.no}</a></td><td>${esc(s.cashier||'')}</td><td>${esc(s.cpn||'')}</td><td class="num">${money(s.sub)}</td><td class="num">${money(s.d)}${s.sub>0?` <span class="mute" style="font-size:12px">${(s.d/s.sub*100).toFixed(0)}%</span>`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">No discounts in this period.</td></tr>'}</tbody></table></div></div>`}
+function rpGift(){const L=Object.entries(GC()).filter(([c,g])=>g&&g.bal>.004).map(([c,g])=>({c,g,sc:String(c).startsWith('SC')||g.kind==='credit',last:Math.max(g.at||0,...(g.log||[]).map(x=>x.at||0))})).sort((a,b)=>b.g.bal-a.g.bal);
+  const gt=L.filter(x=>!x.sc).reduce((a,x)=>a+x.g.bal,0),ct=L.filter(x=>x.sc).reduce((a,x)=>a+x.g.bal,0);
+  return`<div class="kpis"><div class="panel kpi"><span class="mute">Owed to customers</span><b>${money(gt+ct)}</b><span class="mute" style="font-size:12px">Money on cards not spent yet, right now</span></div><div class="panel kpi"><span class="mute">Gift cards</span><b>${money(gt)}</b><span class="mute" style="font-size:12px">${L.filter(x=>!x.sc).length} with money left</span></div><div class="panel kpi"><span class="mute">Store credit</span><b>${money(ct)}</b><span class="mute" style="font-size:12px">${L.filter(x=>x.sc).length} with money left</span></div></div>
+  <div class="panel scroll"><table><thead><tr><th>Card</th><th>Type</th><th>Last used</th><th class="num">Balance</th></tr></thead><tbody>
+  ${L.slice(0,300).map(x=>`<tr><td>…${esc(String(x.c).slice(-4))}</td><td>${x.sc?'Store credit':'Gift card'}</td><td>${x.last?new Date(x.last).toLocaleDateString():'–'}</td><td class="num">${money(x.g.bal)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No gift cards or store credit with money on them.</td></tr>'}</tbody></table>
+  <span class="mute" style="font-size:12px">This is today's balance for all stores. The date range doesn't change it.</span></div>`}
+function rpStock(){const locs=rpLoc()==='all'?S.locs:S.locs.filter(l=>l.id===rpLoc()),ps=S.products.filter(p=>!p.nt);
+  const pr=(p,l)=>{const o=p.L[l]||{};return o.price??p.base},rows=locs.map(l=>{let u=0,c=0,r=0;ps.forEach(p=>{const n=Math.max(0,stk(p,l.id));u+=n;c+=n*(p.cost||0);r+=n*pr(p,l.id)});return{l,u,c,r}});
+  const T=rows.reduce((a,x)=>({u:a.u+x.u,c:a.c+x.c,r:a.r+x.r}),{u:0,c:0,r:0});
+  const top=ps.map(p=>{const n=locs.reduce((a,l)=>a+Math.max(0,stk(p,l.id)),0);return{p,n,c:n*(p.cost||0),r:locs.reduce((a,l)=>a+Math.max(0,stk(p,l.id))*pr(p,l.id),0)}}).filter(x=>x.n>0).sort((a,b)=>b.c-a.c).slice(0,25);
+  return`<div class="kpis"><div class="panel kpi"><span class="mute">Stock value at cost</span><b>${money(T.c)}</b><span class="mute" style="font-size:12px">${T.u} units</span></div><div class="panel kpi"><span class="mute">At selling price</span><b>${money(T.r)}</b></div><div class="panel kpi"><span class="mute">Profit if it all sells</span><b>${money(T.r-T.c)}</b><span class="mute" style="font-size:12px">${T.r>0?((T.r-T.c)/T.r*100).toFixed(0)+'% margin':''}</span></div></div>
+  <div class="vgrid">${rows.length>1?`<div class="panel"><b>By store</b><table><thead><tr><th>Store</th><th class="num">Units</th><th class="num">At cost</th><th class="num">At price</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.l.name)}</td><td class="num">${x.u}</td><td class="num">${money(x.c)}</td><td class="num">${money(x.r)}</td></tr>`).join('')}</tbody></table></div>`:''}
+  <div class="panel ${rows.length>1?'span2':'span3'} scroll"><b>Where your money is sitting</b><table><thead><tr><th>Item</th><th class="num">Units</th><th class="num">At cost</th><th class="num">At price</th></tr></thead><tbody>${top.map(x=>`<tr><td>${esc(x.p.name)}</td><td class="num">${x.n}</td><td class="num">${money(x.c)}</td><td class="num">${money(x.r)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No stock.</td></tr>'}</tbody></table></div></div>
+  <span class="mute" style="font-size:12px">Stock as it is right now. The date range doesn't change it.</span>`}
+// Sales export: the period and store chosen on the Reports page.
+function csv(){const [a0,a1]=rpRange(),L=S.sales.filter(s=>rpIn(s)&&s.at>=a0&&s.at<a1).sort((a,b)=>a.at-b.at);if(!L.length){toast('No sales in this period');return}
+  const rows=[['receipt','date','store','employee','customer','method','subtotal','discount','taxable','tax','total','ebt','cash','card','gift card / credit','refunded','returned','items'].join(',')];
+  L.forEach(s=>rows.push([s.no,new Date(s.at).toISOString(),csvs(locName(s.loc)),csvs(s.cashier),csvs(s.cust),s.method,(s.sub||0).toFixed(2),(s.d||0).toFixed(2),(s.tb??((s.sub||0)-(s.d||0))).toFixed(2),(s.tax||0).toFixed(2),s.total.toFixed(2),(s.ebt||0).toFixed(2),payAmt(s,'cash').toFixed(2),payAmt(s,'card').toFixed(2),payAmt(s,'credit').toFixed(2),s.refunded?'yes':'',R2((s.returns||[]).reduce((a,x)=>a+x.amt,0)).toFixed(2),csvs(s.lines.map(l=>l.qty+'x '+l.name+((l.sns||[]).length?' (S/N '+l.sns.join(' ')+')':'')).join('; '))].join(',')));
+  dlFile('billbex-sales-'+rFrom+(rTo!==rFrom?'-to-'+rTo:'')+'.csv',rows.join('\n'));toast(L.length+' sale'+(L.length===1?'':'s')+' downloaded')}
+/* Deleting sales history lives in Settings, behind a typed confirmation. It removes the sales from the server too. */
+function rpClear(){const o=S.locs.map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('');
+  modal(`<b style="color:var(--bad)">Delete sales history</b><span class="mute">This permanently deletes every sale, refund and return for the store you pick, on every device. Your reports, accounting files and customer history for that store will be empty. It can't be undone.</span>
+  ${srvOn()?`<button onclick="srvExport()">First, download a backup of all data</button>`:''}
+  <label class="f" for="rcl">Store</label><select id="rcl">${o}</select>
+  <label class="f" for="rcy">Type DELETE to confirm</label><input id="rcy" autocomplete="off" placeholder="DELETE">
+  <button class="big" style="background:var(--bad);color:#fff;border-color:var(--bad)" onclick="rpClear2()">Delete sales history</button><button onclick="closeM()">Cancel</button>`);$('#rcl').value=CUR}
+async function rpClear2(){if($('#rcy').value.trim()!=='DELETE'){toast('Type DELETE in capitals to confirm');return}const loc=$('#rcl').value,L0=S.locs[0].id,gone=S.sales.filter(s=>(s.loc||L0)===loc);
+  if(!gone.length){toast('No sales at '+locName(loc));return}
+  if(srvOn()){await srvFlush();const by={};gone.forEach(s=>{const id='pos_S_'+loc+'_'+dkey(s.at);(by[id]=by[id]||{})[s.id]=null});
+    const r=await api('POST','/api/push',{ops:Object.entries(by).map(([id,m])=>({id,merge:{sales:m}}))}).catch(()=>null);if(!r||!r.ok){toast('Could not delete. Check the connection and try again.');return}}
+  S.sales=S.sales.filter(s=>(s.loc||L0)!==loc);if(srvOn())last=parts();save();closeM();render();toast('Deleted '+gone.length+' sales at '+locName(loc))}
+
 const pts=c=>(S.cust[c]||{pts:0}).pts;
 const li=(a,b,c)=>`<div class='row'><span>${a}</span><span class='${c||'mute'}'>${b}</span></div>`;
 let ans='';
@@ -2709,7 +2815,8 @@ function dset(f,v){DY()[dayK]=DY()[dayK]||{};DY()[dayK][f]=v===''?null:parseFloa
 function dclose(){const d=DY()[dayK]=DY()[dayK]||{};if(!d.closed&&!Object.values(d.tills||{}).some(c=>c.counted!=null)){toast('Enter the counted cash first');return}d.closed=!d.closed;d.closedAt=Date.now();save();render();if(d.closed)eod(dayK)}
 function rangeStats(a,b){const t={},days=[],end=new Date(b+'T12:00'),d=new Date(a+'T12:00');for(let i=0;d<=end&&i<366;i++){const k=dkey(d),s=dayStats(k);days.push([k,s]);for(const f in s)t[f]=(t[f]||0)+s[f];d.setDate(d.getDate()+1)}t.days=days;return t}
 function setRange(a,b,w){if(!a||!b)return;if(a>b){if(w===0)b=a;else a=b}rFrom=a;rTo=b;render()}
-function preset(v){const x=new Date(),n=new Date(x.getFullYear(),x.getMonth(),x.getDate()),add=(o,k)=>new Date(o.getFullYear(),o.getMonth(),o.getDate()+k),y=n.getFullYear(),m=n.getMonth();
+function preset(v){if(preset0(v))render()}
+function preset0(v){const x=new Date(),n=new Date(x.getFullYear(),x.getMonth(),x.getDate()),add=(o,k)=>new Date(o.getFullYear(),o.getMonth(),o.getDate()+k),y=n.getFullYear(),m=n.getMonth();
   if(v==='today')rFrom=rTo=dkey(n);
   else if(v==='yest')rFrom=rTo=dkey(add(n,-1));
   else if(v==='week'){rFrom=dkey(add(n,-6));rTo=dkey(n)}
@@ -2717,8 +2824,8 @@ function preset(v){const x=new Date(),n=new Date(x.getFullYear(),x.getMonth(),x.
   else if(v==='month'){rFrom=dkey(new Date(y,m,1));rTo=dkey(n)}
   else if(v==='lm'){rFrom=dkey(new Date(y,m-1,1));rTo=dkey(new Date(y,m,0))}
   else if(v==='year'){rFrom=dkey(new Date(y,0,1));rTo=dkey(n)}
-  else return;
-  render()}
+  else return false;
+  return true}
 const dayList=(a,b)=>{const o=[],e=new Date(b+'T12:00'),d=new Date(a+'T12:00');for(let i=0;d<=e&&i<366;i++){o.push(dkey(d));d.setDate(d.getDate()+1)}return o};
 const dtxt=x=>x==null?'Not counted':Math.abs(x)<.005?'Balanced':(x<0?'Short ':'Over ')+money(Math.abs(x));
 const dcls=x=>x==null?'mute':Math.abs(x)<.005?'':'low';
@@ -3266,7 +3373,7 @@ function invSetModal(){modal(`<b>Inventory settings</b>
 // Stock typed by hand on the item page is kept in the history as a change.
 function editAdj(p,loc,from,to){if(from===to||p.nt)return;ADJ()[nid()]={at:Date.now(),loc,by:me?me.n:'',why:'edit',lines:[{id:p.id,name:p.name,qty:from-to,cost:p.cost||0}]}}
 
-['amOpen','amSave','rtsModal','rtsDone','lossModal','lsaModal','lsaSave','lsaTest','exAddNow','exRemove'].forEach(f=>{const o=window[f];window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
+['rpClear','rpClear2','amOpen','amSave','rtsModal','rtsDone','lossModal','lsaModal','lsaSave','lsaTest','exAddNow','exRemove'].forEach(f=>{const o=window[f];window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
  'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate','eslSetup','eslSave','eslTest','eslSend','eslCsv','rcModal','rdSave','tagModal','tagRen','tagDel','devModal','devCode','devEdit','billModal','billGo','billStores','intModal','intSave'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
