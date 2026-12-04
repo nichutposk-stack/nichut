@@ -741,7 +741,8 @@ function idRead(raw,bg){
   const f=k=>{const x=new RegExp(k+'\\s*(\\d{8})','i').exec(raw);return x?x[1]:null};
   const dob=idDate(f('DBB')),exp=idDate(f('DBA')),now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   idErr='';
-  if(!dob)idErr=/ANSI|AAMVA/i.test(raw)?"The ID was read but its date of birth wasn't found ("+raw.length+" characters received). Scan it again, holding it still.":"That isn't an ID barcode. Scan the large flat barcode on the back of the driver's licence or ID card.";
+  const rl=raw.replace(/\s+/g,'').length,hint=' (got '+rl+' characters'+(rl?', starting "'+raw.replace(/\s+/g,'').slice(0,4)+'"':'')+')';
+  if(!dob)idErr=/ANSI|AAMVA/i.test(raw)?"The ID was read but its date of birth wasn't found"+hint+". Scan it again, holding it still.":rl<60?"That was the small striped barcode"+hint+". Scan the LARGE square-ish barcode on the back of the ID. If the scanner keeps picking the small one, cover it with your thumb.":"That doesn't look like a driver's licence or ID card barcode"+hint+". Scan the large square-ish barcode on the back.";
   else{let age=today.getFullYear()-dob.getFullYear();if(today<new Date(today.getFullYear(),dob.getMonth(),dob.getDate()))age--;
     if(age<0||age>120)idErr='The date of birth on this ID could not be read. Scan it again.';
     else if(exp&&exp<today)idErr='This ID expired on '+exp.toLocaleDateString()+'. Ask for a valid ID.';
@@ -2058,7 +2059,7 @@ let scB='',scT=0;
 let kb={s:'',t:0,el:null,v:null},idM=null,idMT=0;
 document.addEventListener('keydown',e=>{
   if(/^(Shift|Control|Alt|Meta|CapsLock|AltGraph|NumLock|Dead)$/.test(e.key))return;
-  const t=Date.now(),fast=t-kb.t<60;kb.t=t;
+  const t=e.timeStamp||Date.now(),fast=t-kb.t<100;kb.t=t;
   const fk=/^F\d+$/.test(e.key),cp=(e.ctrlKey||e.metaKey)&&/^[acvxyz]$/i.test(e.key);
   const ch=e.key.length===1&&!e.ctrlKey&&!e.metaKey?e.key:(e.key==='Enter'||e.key==='Tab'||e.ctrlKey||fk)?'\n':'';
   if(idM!==null){e.preventDefault();e.stopPropagation();idM+=ch;clearTimeout(idMT);idMT=setTimeout(idEnd,500);return}
