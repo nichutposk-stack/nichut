@@ -132,6 +132,19 @@ function empRcv(who, cur, q) {
   }
   return Object.keys(add).length ? add : null;
 }
+// Employees ask to move stock between stores (pos_g.xfq); an admin approves it before any stock moves.
+function empXfer(who, cur, q) {
+  if (!isObj(q)) return null;
+  const old = isObj(cur && cur.xfq) ? cur.xfq : {}, add = {};
+  if (Object.keys(old).length >= 200) return null;
+  for (const k of Object.keys(q).slice(0, 10)) {
+    const r = q[k];
+    if (!/^[a-z0-9]{4,24}$/.test(k) || k in old || !isObj(r) || !Number.isInteger(r.id) || !Number.isInteger(r.q) || r.q <= 0 || r.q >= 1e6) continue;
+    const from = String(r.from || '').slice(0, 60), to = String(r.to || '').slice(0, 60);
+    if (from && to && from !== to) add[k] = { at: Date.now(), by: who.n, id: r.id, from, to, q: r.q };
+  }
+  return Object.keys(add).length ? add : null;
+}
 // Employees ticked "Add and edit items" (pos_g.rset.ed) may add items and change item details.
 // They cannot delete items, change pictures, or touch stock (stock lives in pos_L_ and is not changed here).
 // Unit costs: kept as they are unless the employee may also see costs. New items without a cost get 55% of price.
@@ -271,6 +284,8 @@ function allowed(who, id, cur, op, g) { // g: pos_g, for employees' settings
     if (items && isObj(merge.sup)) { const old = isObj(cur && cur.sup) ? cur.sup : {}, add = {}; for (const k of Object.keys(merge.sup).slice(0, 20)) if (!(k in old) && k.trim()) add[k] = {}; if (Object.keys(add).length) m.sup = add; } // new suppliers only
     const c = empCnt(who, cur, merge.cntq);
     if (c) m.cntq = c;
+    const x = empXfer(who, cur, merge.xfq);
+    if (x) m.xfq = x;
     return { merge: m, inc: {} };
   }
   if (id === 'pos_cust') return { merge: { cust: empCust(cur && cur.cust, merge.cust) }, inc: {} };
@@ -1242,13 +1257,27 @@ const routes = {
       if (op && dv && who.role !== 'admin' && ((String(op.id).startsWith('pos_S_') && !String(op.id).startsWith('pos_S_' + dv.loc + '_')) || (String(op.id).startsWith('pos_L_') && op.id !== 'pos_L_' + dv.loc))) op.id = ''; // employees: their till's store only
     }
     let costs = null, gs;
+    // Employees' stock can only go down by what they sold in this same save. Sales are applied first, then
+    // stock (pos_L_), and each item's change at a store is kept between -(units sold there) and 0.
+    // Every other stock change by an employee (receive, count, transfer, new-item stock) waits for an admin.
+    const sold = {}, isL = o => o && String(o.id).startsWith('pos_L_');
+    const ordered = [...ops.filter(o => !isL(o)), ...ops.filter(isL)];
     const seq = await tx(async q => {
-      for (const op of ops) {
+      for (const op of ordered) {
         if (!op || !DOC_ID.test(op.id)) continue;
         if (who.role !== 'admin' && gs === undefined) gs = await getDoc(q, 'pos_g');
         const cur = await getDoc(q, op.id), p = allowed(who, op.id, cur, op, gs);
         if (!p) continue;
         if (op.id.startsWith('pos_T_') && isObj(p.merge.sh)) await keepSigs(q, cur, p.merge.sh, who);
+        if (who.role !== 'admin' && op.id.startsWith('pos_S_') && isObj(p.merge.sales)) {
+          const loc = op.id.slice(6, -11), m = sold[loc] = sold[loc] || {};
+          for (const s of Object.values(p.merge.sales)) if (isObj(s) && Array.isArray(s.lines)) s.lines.forEach(l => { const n = Number(l && l.qty); if (isObj(l) && !l.gc && Number.isInteger(l.id) && Number.isFinite(n) && n > 0) m[l.id] = (m[l.id] || 0) + n; });
+        }
+        if (who.role !== 'admin' && op.id.startsWith('pos_L_') && isObj(p.inc.stock)) {
+          const m = sold[op.id.slice(6)] || {}, st = {};
+          for (const k in p.inc.stock) { const d = Math.max(-(m[k] || 0), Math.min(0, Number(p.inc.stock[k]) || 0)); if (d) st[k] = d; }
+          p.inc = { stock: st };
+        }
         if (op.id.startsWith('pos_S_') && isObj(p.merge.sales)) { // new sales keep each item's unit cost at the time of sale, for profit reports
           if (!costs) { const g = (await getDoc(q, 'pos_g')) || {}; costs = new Map((Array.isArray(g.products) ? g.products : []).filter(isObj).map(x => [x.id, Number(x.cost)])); }
           for (const [k, s] of Object.entries(p.merge.sales)) if (isObj(s) && !(cur && isObj(cur.sales) && k in cur.sales) && Array.isArray(s.lines)) s.lines.forEach(l => { if (isObj(l) && !l.gc && Number.isFinite(costs.get(l.id))) l.cost = costs.get(l.id); });

@@ -255,7 +255,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},cats:X.cats||[],promos:X.promos||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{}};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},cats:X.cats||[],promos:X.promos||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{}};
   P.pos_gc={cards:X.gc||{}};
   P.pos_cpn={c:X.cpn||{}};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
@@ -267,7 +267,7 @@ function parts(X){
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),xfq:nn(g.xfq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price),wh=nn(d.wh);
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id]});
@@ -342,7 +342,7 @@ const okAdminPin=p=>/^\d{6,8}$/.test(p); // admins can do everything, so their P
 // Receiving by employees, chosen person by person: S.rset.rc = names who can receive stock,
 // S.rset.cs = names who can see unit costs. What employees enter waits in S.rcvq until an admin approves it.
 const RS=()=>S.rset||{};
-const RQ=()=>S.rcvq=S.rcvq||{};
+const RQ=()=>S.rcvq=S.rcvq||{};const XQ=()=>S.xfq=S.xfq||{};
 const rsHas=(k,n)=>Array.isArray(RS()[k])&&RS()[k].includes(n);
 const empRcv=()=>!!me&&!isAdmin()&&rsHas('rc',me.n);
 const seeCost=()=>isAdmin()||(!!me&&rsHas('cs',me.n));
@@ -748,7 +748,7 @@ function render(){
   checkMe();drawLock();if(me&&!isAdmin()&&SRV&&SRV.dev&&S.locs.some(l=>l.id===SRV.dev.loc))CUR=SRV.dev.loc;if(!cart.length)splits=[];
   if(!me||srvState==='checking'){$('#nav').innerHTML='';$('#app').innerHTML='';return}
   if(!canSee(view))view='sell';
-  $('#nav').innerHTML=Object.keys(IC).filter(canSee).map(v=>`<button class="${view===v?'on':''}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}${v==='inventory'&&isAdmin()&&Object.keys(RQ()).length+Object.keys(CQ()).length?' ('+(Object.keys(RQ()).length+Object.keys(CQ()).length)+')':''}</button>`).join('')
+  $('#nav').innerHTML=Object.keys(IC).filter(canSee).map(v=>`<button class="${view===v?'on':''}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}${v==='inventory'&&isAdmin()&&Object.keys(RQ()).length+Object.keys(CQ()).length+Object.keys(XQ()).length?' ('+(Object.keys(RQ()).length+Object.keys(CQ()).length+Object.keys(XQ()).length)+')':''}</button>`).join('')
     +(empRcv()?`<button onclick="rcvOpen()" title="Receive a delivery of stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive</button>`:'')
     +(empCnt()?`<button onclick="cntOpen()" title="Count the stock on the shelves"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM6 6h2M16 6h2M6 6v14h12V6"/><path d="M9 12l2 2 4-4"/></svg>Count</button>`:'')
     +`<button onclick="lockNow()" title="Signed in as ${esc(me.n)} (${ROLES[me.role]}). Tap to lock."><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Lock</button>`;
@@ -962,10 +962,11 @@ function pfSave2(){const n=$('#pfn').value.trim();if(!n){toast('Enter a name');r
 function invV(){
 const L=fList(),cats=usedCats(),sups=[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])].sort(),tg=allTags(),n=selP().length,allSel=L.length>0&&L.every(p=>psel.has(p.id)),act=fActive();
 const opt=(a,v,lab)=>'<option value="">'+lab+'</option>'+a.map((x,i)=>'<option value="'+i+'" '+(v===x?'selected':'')+'>'+esc(x)+'</option>').join('');
-const rq=isAdmin()?Object.entries(RQ()).sort((a,b)=>a[1].at-b[1].at):[],cq=isAdmin()?Object.entries(CQ()).sort((a,b)=>a[1].at-b[1].at):[];
+const rq=isAdmin()?Object.entries(RQ()).sort((a,b)=>a[1].at-b[1].at):[],cq=isAdmin()?Object.entries(CQ()).sort((a,b)=>a[1].at-b[1].at):[],xq=isAdmin()?Object.entries(XQ()).sort((a,b)=>a[1].at-b[1].at):[];
 return`<div class="top"><h2>Inventory</h2>${isAdmin()?`<button onclick="invSetModal()">⚙ Inventory settings</button>`:''}</div>
 ${cq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px"><b>${cq.length} stock count${cq.length>1?'s':''} from staff waiting for approval</b>${cq.map(([k,d])=>`<div class="row" style="align-items:center;gap:8px"><span><b>${esc(d.by)}</b> · ${esc(locName(d.loc))} · ${d.lines.length} item${d.lines.length>1?'s':''} counted <span class="mute">· ${new Date(d.at).toLocaleString()}</span></span><span><button class="pri" onclick="cnReview2('${k}')">Review</button> <button onclick="cnReject('${k}')">Reject</button></span></div>`).join('')}</div>`:''}
 ${rq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px"><b>${rq.length} deliver${rq.length>1?'ies':'y'} from staff waiting for approval</b>${rq.map(([k,d])=>`<div class="row" style="align-items:center;gap:8px"><span><b>${esc(d.by)}</b> · ${esc(locName(d.loc))} · ${d.nw?'starting stock for new item '+esc((S.products.find(p=>p.id===d.lines[0].id)||{}).name||'')+' · ':''}${d.lines.reduce((a,l)=>a+l.qty,0)} units, ${d.lines.length} item${d.lines.length>1?'s':''} <span class="mute">· ${new Date(d.at).toLocaleString()}</span></span><span><button class="pri" onclick="rcvReview('${k}')">Review</button> <button onclick="rcvReject('${k}')">Reject</button></span></div>`).join('')}</div>`:''}
+${xq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px"><b>${xq.length} stock move${xq.length>1?'s':''} between stores waiting for approval</b>${xq.map(([k,x])=>`<div class="row" style="align-items:center;gap:8px"><span><b>${esc(x.by)}</b> · ${x.q} × ${esc((pById(x.id)||{}).name||'deleted item')} · ${esc(locName(x.from))} → ${esc(locName(x.to))} <span class="mute">· ${new Date(x.at).toLocaleString()}</span></span><span><button class="pri" onclick="xqOk('${k}')">Approve</button> <button onclick="xqNo('${k}')">Reject</button></span></div>`).join('')}</div>`:''}
 ${attnBox()}${invTools()}<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:10px">
 <div class="fbar"><input id="fq" placeholder="Search items, tags or barcodes" aria-label="Search items" value="${esc(F.q)}" oninput="F.q=this.value;render();const e=$('#fq');e.focus();e.setSelectionRange(e.value.length,e.value.length)">
 <select aria-label="Category" onchange="fset('cat',this.value===''?'':INVC[this.value])">${opt(cats,F.cat,'All categories')}</select>
@@ -975,8 +976,8 @@ ${attnBox()}${invTools()}<div class="panel" style="margin-bottom:12px;display:fl
 <input type="number" min="0" step="0.01" placeholder="Min $" aria-label="Minimum price" value="${esc(F.min)}" onchange="fset('min',this.value)">
 <input type="number" min="0" step="0.01" placeholder="Max $" aria-label="Maximum price" value="${esc(F.max)}" onchange="fset('max',this.value)"></div>
 <div class="row" style="flex-wrap:wrap;align-items:center;gap:8px"><div class="pfs"><span class="mute">Saved filters:</span>${PF().map((f,i)=>`<span class="pf"><button class="${act&&sameF(f.f)?'on':''}" onclick="pfApply(${i})">${esc(f.n)}</button><button class="x" aria-label="Delete saved filter ${esc(f.n)}" onclick="pfDel(${i})">✕</button></span>`).join('')||'<span class="mute">none yet. Set a filter, then tap Save filter.</span>'}</div>
-<span style="display:flex;gap:6px;flex-wrap:wrap">${act?`<button onclick="fclear()">Clear filters</button><button onclick="pfSave()">Save filter</button>${L.length&&!n?`<button class="pri" onclick="selAll(true);bulkModal()">Bulk edit these ${L.length}</button><button onclick="labelModal(fList().map(p=>p.id))">Print labels for these ${L.length}</button>${isAdmin()?`<button onclick="invExport(1)">Export these ${L.length}</button>`:''}`:''}`:''}</span></div></div>
-${n?`<div class="bulkbar"><b>${n} item${n>1?'s':''} selected</b><button class="pri" onclick="bulkModal()">Bulk edit</button><button onclick="labelModal(selP().map(p=>p.id))">Print labels</button><button onclick="psel.clear();render()">Deselect all</button></div>`:''}
+<span style="display:flex;gap:6px;flex-wrap:wrap">${act?`<button onclick="fclear()">Clear filters</button><button onclick="pfSave()">Save filter</button>${L.length&&!n?`${isAdmin()?`<button class="pri" onclick="selAll(true);bulkModal()">Bulk edit these ${L.length}</button>`:''}<button onclick="labelModal(fList().map(p=>p.id))">Print labels for these ${L.length}</button>${isAdmin()?`<button onclick="invExport(1)">Export these ${L.length}</button>`:''}`:''}`:''}</span></div></div>
+${n?`<div class="bulkbar"><b>${n} item${n>1?'s':''} selected</b>${isAdmin()?'<button class="pri" onclick="bulkModal()">Bulk edit</button>':''}<button onclick="labelModal(selP().map(p=>p.id))">Print labels</button><button onclick="psel.clear();render()">Deselect all</button></div>`:''}
 <div class="panel scroll" id="invlist"><div class="row" style="margin-bottom:8px"><b>${act?L.length+' of '+S.products.length+' items':'Items and stock'}</b></div>
 <table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" aria-label="Select all shown items" ${allSel?'checked':''} ${L.length?'':'disabled'} onchange="selAll(this.checked)"></th><th>Item</th><th>Category</th>${tg.length?'<th>Tags</th>':''}<th class="num">Price</th><th class="num">Stock here</th><th>Stock by store</th><th></th></tr></thead><tbody>
 ${L.map(p=>`<tr><td><input type="checkbox" style="width:auto" aria-label="Select ${esc(p.name)}" ${psel.has(p.id)?'checked':''} onchange="pick(${p.id},this.checked)"></td><td>${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}${BIZ!=='main'?'&b='+BIZ:''}" alt="" loading="lazy" style="width:30px;height:30px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">`:''}${canEd()||canStats()?`<button class="pname" title="Open ${esc(p.name)}" onclick="pOpen(${p.id})">${esc(p.name)}</button>`:esc(p.name)}${p.sup?`<div class="mute" style="font-size:12px">${esc(p.sup)}</div>`:''}${p.nd?'<div class="mute" style="font-size:12px">No discount</div>':''}${p.na?'':'<div class="mute" style="font-size:12px">Age restricted</div>'}${p.tx||p.ebt?`<div class="mute" style="font-size:12px">${[p.tx?'Tax exempt':'',p.ebt?'EBT eligible':''].filter(Boolean).join(' · ')}</div>`:''}${p.web&&(p.ch||[]).length?`<div style="font-size:12px;color:var(--acc)">Online: ${p.ch.map(chName).join(', ')}</div>`:''}</td><td class="mute">${esc(p.cat)}</td>
@@ -1508,7 +1509,7 @@ const unitBack=s=>{const g=s.lines.filter(l=>l.gc).reduce((a,l)=>a+l.price*l.qty
 function retFind(){modal(`<b>Return or exchange</b><span class="mute">Scan or type the receipt number.</span><input id="rtn" inputmode="numeric" placeholder="Receipt #" onkeydown="if(event.key==='Enter')retFind2()"><button class="pri big" onclick="retFind2()">Find sale</button><button onclick="closeM()">Cancel</button>`);$('#rtn').focus()}
 function retFind2(){const n=parseInt(String($('#rtn').value).replace(/\D/g,'')),s=S.sales.find(x=>x.no===n);if(!s){toast('No sale #'+($('#rtn').value||''));return}retModal(s.no)}
 let RT={};
-function retModal(no){const s=S.sales.find(x=>x.no==no);if(!s)return;if(s.refunded){toast('This sale was already refunded');return}
+function retModal(no){if(!isAdmin()){toast('Returns need an admin. Ask an admin to sign in');return}const s=S.sales.find(x=>x.no==no);if(!s)return;if(s.refunded){toast('This sale was already refunded');return}
   RT={no:s.no,q:{},m:RT.no===s.no?RT.m:'',rs:1};
   const ls=s.lines.map((l,i)=>({l,i,left:l.gc?0:l.qty-retQty(s,l.id)}));
   const hasCard=payAmt(s,'card')>0,hasCash=payAmt(s,'cash')>0;RT.m=RT.m||(hasCash?'cash':hasCard?'card':'credit');
@@ -2222,7 +2223,7 @@ function empPerms(){return`<div><label class="f">Employees</label>${users().filt
   return`<div class="row" style="align-items:center;gap:12px;flex-wrap:wrap"><b>${esc(n)}</b><span style="display:flex;gap:16px;flex-wrap:wrap">${ck('rc','Can receive stock')}${ck('ct','Can count stock')}${ck('cs','Can see costs')}</span></div>`}).join('')||'<span class="mute">No employees yet. Add them under Staff.</span>'}
   <span class="mute" style="font-size:13px">Receiving and counting add buttons to their menu. They enter quantities only, and nothing changes in stock until an admin approves it under Inventory. Costs are hidden from everyone without "Can see costs", on screen and in the data sent to their device.</span></div>`}
 /* ---- end count stock ---- */
-function bulkModal(){const ps=selP();if(!ps.length){toast('Select at least one item');return}
+function bulkModal(){if(!isAdmin()){toast('Admin access needed');return}const ps=selP();if(!ps.length){toast('Select at least one item');return}
 const dl=(id,a)=>`<datalist id="${id}">${a.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`,used=allTags().filter(t=>ps.some(p=>(p.tags||[]).includes(t)));
 modal(`<div class="bm" style="display:flex;flex-direction:column;gap:10px"><b>Bulk edit ${ps.length} item${ps.length>1?'s':''}</b><span class="mute">Leave a field empty to keep it as it is.</span>
 <label for="bta">Add tags</label><input id="bta" list="btl" placeholder="e.g. clearance, fruity">
@@ -3151,13 +3152,22 @@ function locRename(i,v){v=v.trim();if(!v)return;S.locs[i].name=v;save();render()
 function locDel(i){const l=S.locs[i];if(!confirm('Delete '+l.name+'? Its stock counts and closings are removed.'))return;S.locs.splice(i,1);S.products.forEach(p=>delete p.L[l.id]);if(S.dl)delete S.dl[l.id];if(CUR===l.id){CUR=S.locs[0].id;cart=[]}try{localStorage.setItem('till-loc',CUR)}catch(e){}save();locModal();render()}
 function xferModal(){const o=S.products.filter(p=>!p.nt).map(p=>`<option value='${p.id}'>${esc(p.name)}</option>`).join(''),lo=S.locs.map(l=>`<option value='${l.id}'>${esc(l.name)}</option>`).join('');
   if(S.locs.length<2){toast('Add a second store under Manage → Locations to move stock between stores');return}
-  modal(`<b>Transfer stock</b><span class='mute'>Move stock from one store to another.</span><select id='xp' aria-label='Item' onchange='xferHint()'>${o}</select><div class='two'><label class='mute'>From<select id='xf' aria-label='From' onchange='xferHint()'>${lo}</select></label><label class='mute'>To<select id='xt' aria-label='To'>${lo}</select></label></div><span id='xh' class='mute'></span><input id='xq' type='number' min='1' placeholder='Quantity'><button class='pri big' onclick='xfer()'>Move stock</button><button onclick='closeM()'>Cancel</button>`);
+  modal(`<b>Transfer stock</b><span class='mute'>Move stock from one store to another.${isAdmin()?'':' An admin approves it before any stock moves.'}</span><select id='xp' aria-label='Item' onchange='xferHint()'>${o}</select><div class='two'><label class='mute'>From<select id='xf' aria-label='From' onchange='xferHint()'>${lo}</select></label><label class='mute'>To<select id='xt' aria-label='To'>${lo}</select></label></div><span id='xh' class='mute'></span><input id='xq' type='number' min='1' placeholder='Quantity'><button class='pri big' onclick='xfer()'>${isAdmin()?'Move stock':'Ask an admin to move it'}</button><button onclick='closeM()'>Cancel</button>`);
   $('#xf').value=CUR;$('#xt').selectedIndex=S.locs[0].id===CUR?1:0;xferHint()}
+// Stock moves employees asked for, waiting for an admin (pos_g.xfq).
+function xqOk(k){const x=XQ()[k];if(!x){toast('Already handled');render();return}const p=pById(x.id);
+  if(!p||!S.locs.some(l=>l.id===x.from)||!S.locs.some(l=>l.id===x.to)){delete XQ()[k];save();render();toast('That item or store no longer exists');return}
+  const F=p.L[x.from]=p.L[x.from]||{stock:0},T=p.L[x.to]=p.L[x.to]||{stock:0};
+  if((F.stock||0)<x.q){toast('Only '+(F.stock||0)+' at '+locName(x.from)+' now');return}
+  F.stock-=x.q;T.stock=(T.stock||0)+x.q;(S.xf=S.xf||[]).push({at:Date.now(),id:p.id,item:p.name,from:x.from,to:x.to,q:x.q,by:x.by+' (approved by '+(me?me.n:'admin')+')'});if(S.xf.length>2000)S.xf=S.xf.slice(-2000);
+  delete XQ()[k];save();render();toast('Moved '+x.q+' × '+p.name+' to '+locName(x.to))}
+function xqNo(k){const x=XQ()[k];if(!x)return;if(!confirm('Reject the stock move '+x.by+' asked for? No stock will move.'))return;delete XQ()[k];save();render();toast('Stock move rejected')}
 function xferHint(){const p=S.products.find(x=>x.id==$('#xp').value),f=$('#xf').value;if(p)$('#xh').textContent=((p.L[f]||{}).stock||0)+' in stock at '+locName(f)}
 function xfer(){const p=S.products.find(x=>x.id==$('#xp').value),f=$('#xf').value,t=$('#xt').value,q=parseInt($('#xq').value);
   if(!p||f===t||!(q>0)){toast('Choose two different stores and a quantity');return}
   const F=p.L[f]=p.L[f]||{stock:0},T=p.L[t]=p.L[t]||{stock:0};
   if((F.stock||0)<q){toast('Only '+(F.stock||0)+' at '+locName(f));return}
+  if(!isAdmin()){const at=Date.now(),k=at.toString(36)+Math.random().toString(36).slice(2,6);XQ()[k]={at,by:me?me.n:(cashier||''),id:p.id,from:f,to:t,q};save();closeM();render();toast('Sent to an admin to approve. Stock moves once approved');return}
   F.stock-=q;T.stock=(T.stock||0)+q;(S.xf=S.xf||[]).push({at:Date.now(),id:p.id,item:p.name,from:f,to:t,q,by:me?me.n:''});if(S.xf.length>2000)S.xf=S.xf.slice(-2000);save();closeM();render();toast('Moved '+q+' × '+p.name+' to '+locName(t))}
 $('#theme').onclick=()=>{const r=document.documentElement,d=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=d?'light':'dark'};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#layer .ipage'))closeM()});
