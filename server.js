@@ -229,8 +229,9 @@ function empShift(who, id, cur, sh) {
 function clean(v, k, depth = 0) {
   if (depth > 12) return null;
   if (typeof v === 'string') return k === 'desc' ? v.slice(0, 20000) : (k === 'logo' || k === 'd') && /^(data:image\/png;base64,)?[A-Za-z0-9+/=]+$/.test(v) ? v.slice(0, 200000) : v.replace(/[<>\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').slice(0, 5000);
-  if (Array.isArray(v)) return v.slice(0, 5000).map(x => clean(x, k, depth + 1));
-  if (isObj(v)) { const o = {}; for (const key of Object.keys(v).slice(0, 20000)) o[key] = clean(v[key], key, depth + 1); return o; }
+  // Big catalogs: the item list and the per-store stock and price maps may hold up to 50,000 items; other lists stay capped at 5,000.
+  if (Array.isArray(v)) return v.slice(0, k === 'products' ? 50000 : 5000).map(x => clean(x, k, depth + 1));
+  if (isObj(v)) { const o = {}; for (const key of Object.keys(v).slice(0, k === 'stock' || k === 'price' ? 50000 : 20000)) o[key] = clean(v[key], key, depth + 1); return o; }
   return typeof v === 'number' ? (Number.isFinite(v) ? v : 0) : v;
 }
 // Employees may update loyalty customers only with sane numbers: points 0 to 1 million, visits and spend never going down.
