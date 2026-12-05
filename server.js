@@ -615,10 +615,27 @@ async function whoIs(req) {
 }
 
 // ---------- http ----------
+// Replies are compressed when the browser allows it: the till page is about 4x smaller and data loads much faster.
+const zlib = require('zlib');
+const wants = (res, enc) => new RegExp('\\b' + enc + '\\b').test(String((res.req && res.req.headers['accept-encoding']) || ''));
 function send(res, code, body, headers = {}) {
   const isStr = typeof body === 'string';
-  res.writeHead(code, { 'Content-Type': isStr ? 'text/plain; charset=utf-8' : 'application/json', 'Cache-Control': 'no-store', ...headers });
-  res.end(isStr ? body : JSON.stringify(body));
+  let out = Buffer.from(isStr ? body : JSON.stringify(body), 'utf8');
+  const h = { 'Content-Type': isStr ? 'text/plain; charset=utf-8' : 'application/json', 'Cache-Control': 'no-store', ...headers };
+  if (out.length > 1024 && wants(res, 'gzip')) { out = zlib.gzipSync(out, { level: 5 }); h['Content-Encoding'] = 'gzip'; h['Vary'] = 'Accept-Encoding'; }
+  res.writeHead(code, h);
+  res.end(out);
+}
+// The till and website pages are read and compressed once at start-up instead of on every visit.
+const pageCache = {};
+function sendPage(res, file) {
+  let c = pageCache[file];
+  if (!c) { const raw = fs.readFileSync(file); c = pageCache[file] = { raw, br: zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }), gz: zlib.gzipSync(raw, { level: 9 }), tag: '"' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 20) + '"' }; }
+  const h = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'ETag': c.tag, 'Vary': 'Accept-Encoding' };
+  if (res.req && res.req.headers['if-none-match'] === c.tag) { res.writeHead(304, h); return res.end(); } // unchanged since last visit: nothing to download
+  let body = c.raw;
+  if (wants(res, 'br')) { body = c.br; h['Content-Encoding'] = 'br'; } else if (wants(res, 'gzip')) { body = c.gz; h['Content-Encoding'] = 'gzip'; }
+  res.writeHead(200, h); res.end(body);
 }
 function readBody(req, limit = 8 * 1024 * 1024) {
   return new Promise((ok, bad) => {
@@ -1630,10 +1647,10 @@ async function handleReq(req, res) {
   if (url.pathname.startsWith('/img/')) res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); // product pictures are shown on your online shop
   try {
     if (req.method === 'GET' && url.pathname === '/') {
-      return send(res, 200, fs.readFileSync(SITE, 'utf8'), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      return sendPage(res, SITE);
     }
     if (req.method === 'GET' && (url.pathname === '/pos' || url.pathname === '/pos/' || url.pathname === '/index.html')) {
-      return send(res, 200, fs.readFileSync(INDEX, 'utf8'), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      return sendPage(res, INDEX);
     }
     const si = req.method === 'GET' && /^\/site\/([a-z0-9-]+)\.webp$/.exec(url.pathname);
     if (si) { // website pictures
@@ -1692,5 +1709,6 @@ async function handleReq(req, res) {
 }
 
 server.requestTimeout = 60000; server.headersTimeout = 20000; // slow or stuck connections are closed
+for (const f of [INDEX, SITE]) try { sendPage({ req: { headers: {} }, writeHead() {}, end() {} }, f); } catch (e) {} // warm the page cache
 initGlobal().then(() => initDb()).then(() => server.listen(PORT, () => console.log('Till POS on port ' + PORT)))
   .catch(e => { console.error('Database setup failed', e); process.exit(1); });

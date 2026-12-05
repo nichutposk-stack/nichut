@@ -594,6 +594,7 @@ async function lkCode(){const c=$('#lc').value.trim();if(!c){lk.msg='Enter the c
   const left=r.j.backupLeft;await srvSignIn(r.j);if(left<3)toast(left?'Only '+left+' backup codes left. Make new ones in Settings.':'No backup codes left. Make new ones in Settings.')}
 async function lkForgot(){const e=$('#lfe').value.trim();if(!e){lk.msg='Enter your email';drawLock();return}
   const r=await lkPost('/api/forgot',{email:e});if(!r)return;
+  if(r.j&&r.j.mail===false){lk.msg='Password reset emails are not set up yet, so no email was sent. Sign in on a computer where Bill Bex already knows your password, or ask whoever runs your Bill Bex hosting to add RESEND_API_KEY in Render.';drawLock();return}
   lk.info='If that email belongs to an admin, a reset link is on its way. It works for 30 minutes. Check your spam folder too.';drawLock()}
 function resetV(){return`<div class="card">${LOGO}<h2 style="margin:0">Choose a new password</h2>
   <span class="mute">At least 10 characters. Then type the code from your authenticator app, or a backup code.</span>
