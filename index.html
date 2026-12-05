@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Bill Bex">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FF5A1F'/%3E%3Cpath d='M16 11H34A10.5 10.5 0 0 1 34 32H16Z' fill='%23fff'/%3E%3Cpath d='M16 29H38A11.5 11.5 0 0 1 38 52H16Z' fill='%23fff'/%3E%3Cpath d='M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z' fill='%23FF5A1F'/%3E%3Cpath d='M24 36H37A4.5 4.5 0 0 1 37 45H24Z' fill='%23FF5A1F'/%3E%3C/svg%3E">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f4eeea;--surf:#fff;--ink:#2a1d17;--mute:#7a6e66;--line:#e3d8d0;--acc:#bf4e00;--accink:#fff;--warn:#b91c1c;--soft:#fbeadd;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -216,6 +216,122 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 .heat{display:grid;gap:3px;align-items:center}.heat i{display:block;height:22px;border-radius:4px}.heat .hh{font-size:10px;color:var(--mute);text-align:center}.heat .hd{font-size:11px;color:var(--mute)}
 .seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}.seg button{border:0;background:transparent;padding:6px 12px;border-radius:9px}.seg button.on{background:var(--surf);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:700}
 .chip{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--soft);color:var(--acc);white-space:nowrap}.chip.cw{background:color-mix(in srgb,var(--bad) 13%,transparent);color:var(--bad)}.chip.cb{background:color-mix(in srgb,var(--s7) 15%,transparent);color:var(--s7)}
+/* ===== Back office refresh: cleaner neutrals, Inter for text, Bricolage for titles and numbers, new buttons ===== */
+/* Buttons everywhere: one consistent system */
+button{border:1px solid var(--line);background:var(--surf);border-radius:9px;padding:8px 14px;font-weight:500;line-height:1.25;box-shadow:0 1px 2px rgba(16,16,24,.06);transition:background-color .12s,border-color .12s,box-shadow .12s,transform .06s,filter .12s}
+button:hover:not(:disabled){border-color:color-mix(in srgb,var(--ink) 22%,var(--line));background:color-mix(in srgb,var(--ink) 3%,var(--surf))}
+button:active:not(:disabled){transform:translateY(1px);box-shadow:none}
+button.pri{background:var(--acc);color:var(--accink);border-color:transparent;font-weight:600;box-shadow:0 1px 2px rgba(16,16,24,.12),inset 0 1px 0 rgba(255,255,255,.16)}
+button.pri:hover:not(:disabled){background:var(--acc);filter:brightness(.92);border-color:transparent}
+button.big{padding:13px 16px;font-size:16px;border-radius:11px}
+button:disabled{opacity:.5;box-shadow:none}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* Neutral palette for the back office (the register keeps its own look) */
+body.bo{--bg:#f5f5f6;--surf:#fff;--ink:#18181b;--mute:#6b6b76;--line:#e4e4e8;--acc:#cf430c;--accink:#fff;--soft:#fff1ea;--warn:#c62828;--bg2:#fafafb;--brand:#ff5a1f;
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14.5px;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body.bo{--bg:#111113;--surf:#1b1b1f;--ink:#f1f1f3;--mute:#a1a1aa;--line:#2e2e34;--acc:#ff8a3d;--accink:#1a0a00;--soft:#3a1f12;--warn:#f87171;--bg2:#202025}}
+:root[data-theme="dark"] body.bo{--bg:#111113;--surf:#1b1b1f;--ink:#f1f1f3;--mute:#a1a1aa;--line:#2e2e34;--acc:#ff8a3d;--accink:#1a0a00;--soft:#3a1f12;--warn:#f87171;--bg2:#202025}
+:where(.bo) :is(h1,h2,h3,.kpi>b,.stat b,.tot,.grand){font-family:"Bricolage Grotesque",Inter,system-ui,sans-serif}
+:where(.bo) h3{font-size:16px;font-weight:700;letter-spacing:-.01em}
+:where(.bo) b,:where(.bo) strong{font-weight:600}
+
+/* Side rail */
+:where(.bo) .rail{background:var(--surf);border-right-color:var(--line)}
+nav button{box-shadow:none;transition:background-color .12s,color .12s}
+nav button:hover:not(.on){background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--ink)}
+nav button.on{position:relative}
+@media(min-width:701px){nav button.on::before{content:"";position:absolute;left:-10px;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--brand,#ff5a1f)}}
+
+/* Page layout */
+:where(.bo) main{padding:22px 28px 40px;max-width:1440px}
+:where(.bo) .top{align-items:center;margin:4px 0 18px;row-gap:10px}
+:where(.bo) .top h2{font-size:30px;letter-spacing:-.03em;line-height:1.1}
+:where(.bo) .top>div>.mute:first-child{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+:where(.bo) .top>span,:where(.bo) .top>div:last-child:not(:first-child){gap:8px!important}
+/* Location bar becomes a slim sticky top bar */
+:where(.bo) .locbar{position:sticky;top:0;z-index:6;margin:-22px -28px 14px;padding:10px 28px;background:color-mix(in srgb,var(--bg) 94%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(12px);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line);gap:8px}
+:where(.bo) main>:not(.locbar)~.locbar{margin-top:0}
+:where(.bo) .locbar>.mute{font-size:12.5px;font-weight:600;margin-right:2px}
+:where(.bo) .locbar select{font-weight:600;min-width:180px}
+:where(.bo) .locbar button{padding:7px 12px}
+
+/* Cards */
+:where(.bo) .panel{border-radius:14px;border-color:var(--line);padding:16px 18px;box-shadow:0 1px 2px rgba(16,16,24,.04),0 1px 1px rgba(16,16,24,.02)}
+:where(.bo) .panel h3,:where(.bo) .panel h4{letter-spacing:-.01em}
+:where(.bo) .stats,:where(.bo) .kpis{gap:14px}
+:where(.bo) .stat,:where(.bo) .kpi{padding:16px 18px}
+:where(.bo) .stat b,:where(.bo) .kpi>b{font-size:28px;font-weight:700;letter-spacing:-.03em}
+:where(.bo) .stat>span:first-child,:where(.bo) .kpi>span:first-child{font-size:12.5px;font-weight:600;color:var(--mute)}
+
+/* Form fields */
+:where(.bo) :is(input,select,textarea){border-radius:9px;border-color:var(--line);padding:8px 11px;transition:border-color .12s,box-shadow .12s;box-shadow:0 1px 1px rgba(16,16,24,.03)}
+:where(.bo) :is(input,select,textarea):hover{border-color:color-mix(in srgb,var(--ink) 22%,var(--line))}
+:where(.bo) :is(input,select,textarea):focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 20%,transparent)}
+:where(.bo) select{-webkit-appearance:none;appearance:none;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%238a8a94' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;background-size:16px}
+:where(.bo) input[type=checkbox],:where(.bo) input[type=radio]{accent-color:var(--acc);width:16px;height:16px;box-shadow:none}
+:where(.bo) input::placeholder{color:color-mix(in srgb,var(--mute) 80%,transparent)}
+
+/* Tables */
+:where(.bo) table{font-size:14px}
+:where(.bo) :is(th,td){padding:10px 8px;border-bottom-color:var(--line);vertical-align:middle}
+:where(.bo) th{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);background:var(--bg2);border-bottom:1px solid var(--line)}
+:where(.bo) thead tr th:first-child{border-top-left-radius:8px}:where(.bo) thead tr th:last-child{border-top-right-radius:8px}
+:where(.bo) tbody tr{transition:background-color .1s}
+:where(.bo) tbody tr:hover{background:color-mix(in srgb,var(--ink) 2.5%,transparent)}
+:where(.bo) tbody tr:last-child td{border-bottom:0}
+:where(.bo) td button{padding:5px 10px;font-size:12.5px;border-radius:8px}
+:where(.bo) .num{font-variant-numeric:tabular-nums}
+
+/* Pills and tags */
+:where(.bo) .tag{background:var(--soft);color:var(--acc);font-weight:600;font-size:11.5px;padding:2px 9px}
+:where(.bo) .tag.sc{background:var(--bg);color:var(--mute);border:1px solid var(--line);font-weight:500}
+:where(.bo) .tag.sc b{color:var(--ink);font-weight:700;margin-left:2px}
+:where(.bo) .tag.sc.lo b{color:var(--warn)}:where(.bo) .tag.sc.out{opacity:.6}
+:where(.bo) .tag.sc.here{background:var(--soft);border-color:color-mix(in srgb,var(--acc) 30%,transparent);color:var(--acc)}
+:where(.bo) .tg{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}
+:where(.bo) .tg.dk{background:color-mix(in srgb,var(--k) 11%,var(--surf));color:var(--k);border-color:color-mix(in srgb,var(--k) 28%,transparent);white-space:nowrap}
+:where(.bo) .pf{box-shadow:0 1px 2px rgba(16,16,24,.04)}:where(.bo) .pf button{box-shadow:none;border:0;padding:5px 12px}
+:where(.bo) .chips button,:where(.bo) .seg button{box-shadow:none}
+:where(.bo) .seg{border-radius:10px;background:var(--bg)}:where(.bo) .seg button.on{background:var(--surf);box-shadow:0 1px 2px rgba(16,16,24,.12)}
+
+/* Notices */
+:where(.bo) .attn{border-radius:12px;border:1px solid color-mix(in srgb,var(--warn) 25%,var(--line));border-left:4px solid var(--warn);background:color-mix(in srgb,var(--warn) 6%,var(--surf));padding:10px 14px}
+:where(.bo) .attn button{padding:5px 11px;font-size:13px}
+:where(.bo) .bulkbar{top:64px;border-radius:12px;box-shadow:0 10px 30px -12px rgba(0,0,0,.45)}
+:where(.bo) .bulkbar button{box-shadow:none}
+
+/* Inventory: tool groups become tidy menus with icons */
+:where(.bo) .itools{gap:12px;margin-bottom:14px}
+:where(.bo) .itools>.panel{padding:12px;gap:2px}
+:where(.bo) .itools h4{font-size:11px;letter-spacing:.07em;margin:2px 8px 6px}
+:where(.bo) .itools button{display:flex;align-items:center;gap:9px;border:0;background:transparent;box-shadow:none;padding:7px 8px;border-radius:8px;font-weight:500;font-size:13.5px;color:var(--ink)}
+:where(.bo) .itools button:hover:not(:disabled){background:var(--bg)}
+:where(.bo) .itools button.pri{background:var(--soft);color:var(--acc);font-weight:600;filter:none}
+:where(.bo) .itools button.pri:hover{background:color-mix(in srgb,var(--acc) 14%,var(--surf))}
+:where(.bo) .itools button svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+:where(.bo) .itools .cnt{margin-left:auto;font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:99px;white-space:nowrap;background:color-mix(in srgb,var(--acc) 14%,transparent)}
+:where(.bo) .fbar input,:where(.bo) .fbar select{height:38px}
+:where(.bo) #fq{padding-left:34px;background:var(--surf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a94' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 11px center/16px}
+
+/* Pop-ups and full pages */
+:where(.bo) .modal{background:rgba(17,17,20,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+:where(.bo) .modal>div{border-radius:16px;padding:22px;border:1px solid var(--line);box-shadow:0 24px 60px -20px rgba(0,0,0,.35)}
+:where(.bo) .modal>div>b:first-child{font-family:"Bricolage Grotesque",Inter,sans-serif;font-size:19px;font-weight:700;letter-spacing:-.02em}
+:where(.bo) .ipage .hd h2{font-size:26px;letter-spacing:-.03em}
+:where(.bo) .ifoot{background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+:where(.bo) .toast{font-weight:500;box-shadow:0 10px 30px -10px rgba(0,0,0,.4)}
+:where(.bo) .empty{padding:36px 8px}
+
+@media(max-width:1200px){:where(.bo) main{padding:18px 20px 36px}:where(.bo) .locbar{margin:-18px -20px 14px;padding:10px 20px}:where(.bo) .panel.scroll{padding:12px}}
+@media(max-width:700px){
+  :where(.bo) main{padding:14px 14px 30px}
+  :where(.bo) .locbar{margin:-14px -14px 12px;padding:8px 14px;flex-wrap:wrap}
+  :where(.bo) .locbar select{min-width:0;flex:1}
+  :where(.bo) .top h2{font-size:25px}
+  :where(.bo) .bulkbar{top:58px}
+}
+@media print{body.bo{background:#fff}}
 </style>
 </head>
 <body>
@@ -751,6 +867,7 @@ function render(){
   checkMe();drawLock();if(me&&!isAdmin()&&SRV&&SRV.dev&&S.locs.some(l=>l.id===SRV.dev.loc))CUR=SRV.dev.loc;if(!cart.length)splits=[];
   if(!me||srvState==='checking'){$('#nav').innerHTML='';$('#app').innerHTML='';return}
   if(!canSee(view))view='sell';
+  document.body.classList.toggle('bo',view!=='sell');
   $('#nav').innerHTML=Object.keys(IC).filter(canSee).map(v=>`<button class="${view===v?'on':''}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}${v==='inventory'&&isAdmin()&&Object.keys(RQ()).length+Object.keys(CQ()).length+Object.keys(XQ()).length?' ('+(Object.keys(RQ()).length+Object.keys(CQ()).length+Object.keys(XQ()).length)+')':''}</button>`).join('')
     +(empRcv()?`<button onclick="rcvOpen()" title="Receive a delivery of stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive</button>`:'')
     +(empCnt()?`<button onclick="cntOpen()" title="Count the stock on the shelves"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM6 6h2M16 6h2M6 6v14h12V6"/><path d="M9 12l2 2 4-4"/></svg>Count</button>`:'')
@@ -986,7 +1103,7 @@ ${n?`<div class="bulkbar"><b>${n} item${n>1?'s':''} selected</b>${isAdmin()?'<bu
 <table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" aria-label="Select all shown items" ${allSel?'checked':''} ${L.length?'':'disabled'} onchange="selAll(this.checked)"></th><th>Item</th><th>Category</th>${tg.length?'<th>Tags</th>':''}<th class="num">Price</th><th class="num">Stock here</th><th>Stock by store</th><th></th></tr></thead><tbody>
 ${L.map(p=>`<tr><td><input type="checkbox" style="width:auto" aria-label="Select ${esc(p.name)}" ${psel.has(p.id)?'checked':''} onchange="pick(${p.id},this.checked)"></td><td>${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}${BIZ!=='main'?'&b='+BIZ:''}" alt="" loading="lazy" style="width:30px;height:30px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">`:''}${canEd()||canStats()?`<button class="pname" title="Open ${esc(p.name)}" onclick="pOpen(${p.id})">${esc(p.name)}</button>`:esc(p.name)}${p.sup?`<div class="mute" style="font-size:12px">${esc(p.sup)}</div>`:''}${p.nd?'<div class="mute" style="font-size:12px">No discount</div>':''}${p.na?'':'<div class="mute" style="font-size:12px">Age restricted</div>'}${p.tx||p.ebt?`<div class="mute" style="font-size:12px">${[p.tx?'Tax exempt':'',p.ebt?'EBT eligible':''].filter(Boolean).join(' · ')}</div>`:''}${p.web&&(p.ch||[]).length?`<div style="font-size:12px;color:var(--acc)">Online: ${p.ch.map(chName).join(', ')}</div>`:''}</td><td class="mute">${esc(p.cat)}</td>
 ${!tg.length?'':`<td>${(p.tags||[]).map(t=>`<span class="tag" role="button" tabindex="0" title="Show items tagged ${esc(t)}" onclick="fset('tag',INVT[${tg.indexOf(t)}])">${esc(t)}</span>`).join('')}</td>`}<td class="num">${money(p.price)}</td>
-${p.nt?'<td class="num mute">Not tracked</td>':`<td class="num ${p.stock<=lowAt(p)?'low':''}">${p.stock}${p.stock<=lowAt(p)?' · low':''}</td>`}<td>${p.nt?'<span class="mute">Not tracked</span>':`<span style="display:flex;gap:4px;flex-wrap:wrap">${S.locs.map(l=>{const o=p.L[l.id]||{},n=o.stock||0;return`<span class="tag" style="cursor:default;${n<=0?'opacity:.55':n<=lowAt(p)?'color:var(--warn)':''}" title="${esc(l.name)}${o.price!=null&&o.price!==p.base?' · price '+money(o.price):''}">${esc(l.name)} <b>${n}</b></span>`}).join('')}<span class="mute" style="font-size:12px;align-self:center">= ${S.locs.reduce((a,l)=>a+((p.L[l.id]||{}).stock||0),0)}</span></span>`}${S.locs.some(l=>{const o=p.L[l.id]||{};return o.price!=null&&o.price!==p.base})?`<div class="mute" style="font-size:12px">${S.locs.filter(l=>(p.L[l.id]||{}).price!=null).map(l=>esc(l.name)+' '+money(p.L[l.id].price)).join(' · ')}</div>`:''}</td><td class="num" style="white-space:nowrap">${isAdmin()||canStats()?`<button onclick="histModal(${p.id})">History</button> `:''}<button onclick="prodModal(${p.id})" ${canEd()?'':'hidden'}>Edit</button>${!isAdmin()&&canStats()?`<button onclick="statsModal(${p.id})">Stats</button>`:''}</td></tr>`).join('')||`<tr><td colspan="${tg.length?8:7}" class="empty">No items match these filters.</td></tr>`}</tbody></table></div>${(window.INVC=cats,window.INVT=tg,window.INVS=sups,'')}`;
+${p.nt?'<td class="num mute">Not tracked</td>':`<td class="num ${p.stock<=lowAt(p)?'low':''}">${p.stock}${p.stock<=lowAt(p)?' · low':''}</td>`}<td>${p.nt?'<span class="mute">Not tracked</span>':`<span style="display:flex;gap:4px;flex-wrap:wrap">${S.locs.map(l=>{const o=p.L[l.id]||{},n=o.stock||0;return`<span class="tag sc${n<=0?' out':n<=lowAt(p)?' lo':''}${l.id===CUR?' here':''}" style="cursor:default" title="${esc(l.name)}${o.price!=null&&o.price!==p.base?' · price '+money(o.price):''}">${esc(l.name)} <b>${n}</b></span>`}).join('')}<span class="mute" style="font-size:12px;align-self:center">= ${S.locs.reduce((a,l)=>a+((p.L[l.id]||{}).stock||0),0)}</span></span>`}${S.locs.some(l=>{const o=p.L[l.id]||{};return o.price!=null&&o.price!==p.base})?`<div class="mute" style="font-size:12px">${S.locs.filter(l=>(p.L[l.id]||{}).price!=null).map(l=>esc(l.name)+' '+money(p.L[l.id].price)).join(' · ')}</div>`:''}</td><td class="num" style="white-space:nowrap">${isAdmin()||canStats()?`<button onclick="histModal(${p.id})">History</button> `:''}<button onclick="prodModal(${p.id})" ${canEd()?'':'hidden'}>Edit</button>${!isAdmin()&&canStats()?`<button onclick="statsModal(${p.id})">Stats</button>`:''}</td></tr>`).join('')||`<tr><td colspan="${tg.length?8:7}" class="empty">No items match these filters.</td></tr>`}</tbody></table></div>${(window.INVC=cats,window.INVT=tg,window.INVS=sups,'')}`;
 }
 // Shelf labels and price tags. Prints through the browser, so any Zebra or DYMO printer with its normal driver works.
 const C128='212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
@@ -1967,7 +2084,7 @@ function dealIdeas(){
 const DK={clear:['Clear stock','var(--warn)'],revive:['Win back sales','var(--acc)'],grow:['Grow the basket','var(--good)'],ride:['Ride the trend','var(--good)'],hold:["Don't discount",'var(--ink)']};
 function dealCard(x,i){const k=DK[x.kind],dl=x.deal;
   return`<div class="panel" style="display:flex;flex-direction:column;gap:6px;border-left:4px solid ${k[1]}">
-   <div class="row" style="align-items:center"><b>${esc(x.c.cat)}</b><span class="tg" style="background:${k[1]};color:#fff">${k[0]}</span></div>
+   <div class="row" style="align-items:center"><b>${esc(x.c.cat)}</b><span class="tg dk" style="--k:${k[1]}">${k[0]}</span></div>
    <div class="mute" style="font-size:12px">30 days: ${money(x.c.r)} · ${x.c.u} sold · ${pctS(x.m)} margin${x.trend!=null?` · ${x.trend>=0?'▲':'▼'} ${pctS(Math.abs(x.trend))}`:''}</div>
    ${dl?`<div style="font-size:16px"><b>${esc(prText(dl))}</b> <span class="mute" style="font-size:13px">for ${dl.days} days</span></div>`:''}
    <div style="font-size:13px">${esc(x.why)}</div>
@@ -3464,11 +3581,11 @@ function attnBox(){const low=S.products.filter(p=>!p.nt&&p.stock<=lowAt(p)),out=
   return it.length?`<div class="attn" role="status"><b>⚠ Needs attention at ${esc(locName(CUR))}</b>${it.join('')}</div>`:''}
 function invTools(){const A=isAdmin(),col=(h,b)=>{b=b.filter(Boolean);return b.length?`<div class="panel"><h4>${h}</h4>${b.join('')}</div>`:''};
   return`<div class="itools">
-  ${col('Items',[`<button class="pri" onclick="invAll()">All items · ${S.products.length}</button>`,`<button onclick="invAll('low')">Low stock</button>`,`<button onclick="invAll('out')">Sold out</button>`])}
-  ${col('Stock in',[`<button class="pri" onclick="rcvOpen()">Receive stock</button>`,canEd()&&`<button onclick="prodModal()">Add a new item</button>`])}
-  ${col('Stock out',[A&&`<button onclick="amOpen()">Remove stock</button>`,A&&`<button onclick="amOpen(1)">Return to supplier</button>`,`<button onclick="xferModal()">Move to another store</button>`])}
-  ${col('Check',[`<button onclick="cntOpen()">Count stock</button>`,`<button onclick="exModal()">Use-by dates</button>`,`<button onclick="snFind()">Find a serial number</button>`])}
-  ${col('Reports',[A&&`<button onclick="lossModal()">Losses</button>`,A&&`<button onclick="rtsModal()">Supplier returns</button>`,`<button onclick="cntHistory()">Past counts</button>`,`<button onclick="rcvHistory()">Deliveries</button>`])}</div>`}
+  ${col('Items',[`<button class="pri" onclick="invAll()"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>All items<span class="cnt">${S.products.length}</span></button>`,`<button onclick="invAll('low')"><svg viewBox="0 0 24 24"><path d="M12 4v10M12 18v.5"/><circle cx="12" cy="12" r="10"/></svg>Low stock</button>`,`<button onclick="invAll('out')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M6 18L18 6"/></svg>Sold out</button>`])}
+  ${col('Stock in',[`<button class="pri" onclick="rcvOpen()"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive stock</button>`,canEd()&&`<button onclick="prodModal()"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add a new item</button>`])}
+  ${col('Stock out',[A&&`<button onclick="amOpen()"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><circle cx="12" cy="12" r="9"/></svg>Remove stock</button>`,A&&`<button onclick="amOpen(1)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg>Return to supplier</button>`,`<button onclick="xferModal()"><svg viewBox="0 0 24 24"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>Move to another store</button>`])}
+  ${col('Check',[`<button onclick="cntOpen()"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM6 6h2M16 6h2M6 6v14h12V6"/><path d="M9 13l2 2 4-4"/></svg>Count stock</button>`,`<button onclick="exModal()"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Use-by dates</button>`,`<button onclick="snFind()"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Find a serial number</button>`])}
+  ${col('Reports',[A&&`<button onclick="lossModal()"><svg viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8"/><path d="M21 11v6h-6"/></svg>Losses</button>`,A&&`<button onclick="rtsModal()"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10h4l2 3v4h-6"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg>Supplier returns</button>`,`<button onclick="cntHistory()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Past counts</button>`,`<button onclick="rcvHistory()"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg>Deliveries</button>`])}</div>`}
 function invSetModal(){modal(`<b>Inventory settings</b>
   <button class="big" onclick="closeM();lsaModal()">Low-stock email${(S.lsa||{}).on?' · on':' · off'}</button>
   <button class="big" onclick="closeM();taxModal()">Sales tax rate</button>
