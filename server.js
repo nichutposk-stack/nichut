@@ -235,7 +235,7 @@ function clean(v, k, depth = 0) {
   return typeof v === 'number' ? (Number.isFinite(v) ? v : 0) : v;
 }
 // Employees may update loyalty customers only with sane numbers: points 0 to 1 million, visits and spend never going down.
-function empCust(cur, merge) {
+function empCust(cur, merge, canEd) { // canEd: the employee may change saved name, email and birthday
   const out = {}, old = isObj(cur) ? cur : {};
   if (!isObj(merge)) return out;
   for (const k of Object.keys(merge).slice(0, 50)) {
@@ -244,7 +244,7 @@ function empCust(cur, merge) {
     const n = x => Number.isFinite(x) ? x : 0, pts = 'pts' in v ? n(v.pts) : n(o.pts), spent = 'spent' in v ? n(v.spent) : n(o.spent), visits = 'visits' in v ? n(v.visits) : n(o.visits);
     if (pts < 0 || pts > 1e6 || spent < n(o.spent) - .01 || visits < n(o.visits) || visits > n(o.visits) + 5 || spent > n(o.spent) + 1e5) continue;
     const prof = {};
-    for (const f of ['nm', 'em', 'dob', 'src']) if (typeof v[f] === 'string') prof[f] = v[f].slice(0, 120);
+    for (const f of ['nm', 'em', 'dob', 'src']) if (typeof v[f] === 'string' && (canEd || f === 'src' || !(typeof o[f] === 'string' && o[f]))) prof[f] = v[f].slice(0, 120);
     if (Number.isFinite(v.last)) prof.last = v.last;
     for (const ch of ['sms', 'eml']) if (isObj(v[ch])) prof[ch] = v[ch];
     out[k] = { pts, spent, visits, ...prof };
@@ -289,7 +289,7 @@ function allowed(who, id, cur, op, g) { // g: pos_g, for employees' settings
     if (x) m.xfq = x;
     return { merge: m, inc: {} };
   }
-  if (id === 'pos_cust') return { merge: { cust: empCust(cur && cur.cust, merge.cust) }, inc: {} };
+  if (id === 'pos_cust') return { merge: { cust: empCust(cur && cur.cust, merge.cust, rsHas(g, 'ce', who.n)) }, inc: {} };
   if (id === 'pos_cpn') return { merge: { c: empCpn(cur && cur.c, merge.c) }, inc: {} };
   if (id === 'pos_gc') return { merge: { cards: empGc(cur && cur.cards, merge.cards) }, inc: {} };
   if (id.startsWith('pos_L_')) return { merge: pick(merge, rsHas(g, 'ed', who.n) ? ['dl', 'price'] : ['dl']), inc: pick(inc, ['stock']) };
