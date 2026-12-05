@@ -951,7 +951,7 @@ return S.products.filter(p=>(!qq||p.name.toLowerCase().includes(qq)||(p.tags||[]
 &&(!F.stock||!p.nt&&(F.stock==='low'?p.stock<=lowAt(p):F.stock==='out'?p.stock<=0:p.stock>lowAt(p)))&&(isNaN(lo)||p.price>=lo)&&(isNaN(hi)||p.price<=hi))}
 function fset(k,v){F[k]=v;render()}
 function invAll(st){F={...FB,stock:st||''};psel.clear();if(view!=='inventory')setView('inventory');else render();setTimeout(()=>{const e=$('#invlist');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},30)}
-const pOpen=id=>isAdmin()?prodModal(id):canStats()?statsModal(id):histModal(id);
+const pOpen=id=>canEd()?prodModal(id):canStats()?statsModal(id):histModal(id);
 function fclear(){F={...FB};render()}
 function selAll(on){fList().forEach(p=>psel[on?'add':'delete'](p.id));render()}
 function pick(id,on){psel[on?'add':'delete'](id);render()}
@@ -965,7 +965,7 @@ const opt=(a,v,lab)=>'<option value="">'+lab+'</option>'+a.map((x,i)=>'<option v
 const rq=isAdmin()?Object.entries(RQ()).sort((a,b)=>a[1].at-b[1].at):[],cq=isAdmin()?Object.entries(CQ()).sort((a,b)=>a[1].at-b[1].at):[];
 return`<div class="top"><h2>Inventory</h2>${isAdmin()?`<button onclick="invSetModal()">⚙ Inventory settings</button>`:''}</div>
 ${cq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px"><b>${cq.length} stock count${cq.length>1?'s':''} from staff waiting for approval</b>${cq.map(([k,d])=>`<div class="row" style="align-items:center;gap:8px"><span><b>${esc(d.by)}</b> · ${esc(locName(d.loc))} · ${d.lines.length} item${d.lines.length>1?'s':''} counted <span class="mute">· ${new Date(d.at).toLocaleString()}</span></span><span><button class="pri" onclick="cnReview2('${k}')">Review</button> <button onclick="cnReject('${k}')">Reject</button></span></div>`).join('')}</div>`:''}
-${rq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px"><b>${rq.length} deliver${rq.length>1?'ies':'y'} from staff waiting for approval</b>${rq.map(([k,d])=>`<div class="row" style="align-items:center;gap:8px"><span><b>${esc(d.by)}</b> · ${esc(locName(d.loc))} · ${d.lines.reduce((a,l)=>a+l.qty,0)} units, ${d.lines.length} item${d.lines.length>1?'s':''} <span class="mute">· ${new Date(d.at).toLocaleString()}</span></span><span><button class="pri" onclick="rcvReview('${k}')">Review</button> <button onclick="rcvReject('${k}')">Reject</button></span></div>`).join('')}</div>`:''}
+${rq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px"><b>${rq.length} deliver${rq.length>1?'ies':'y'} from staff waiting for approval</b>${rq.map(([k,d])=>`<div class="row" style="align-items:center;gap:8px"><span><b>${esc(d.by)}</b> · ${esc(locName(d.loc))} · ${d.nw?'starting stock for new item '+esc((S.products.find(p=>p.id===d.lines[0].id)||{}).name||'')+' · ':''}${d.lines.reduce((a,l)=>a+l.qty,0)} units, ${d.lines.length} item${d.lines.length>1?'s':''} <span class="mute">· ${new Date(d.at).toLocaleString()}</span></span><span><button class="pri" onclick="rcvReview('${k}')">Review</button> <button onclick="rcvReject('${k}')">Reject</button></span></div>`).join('')}</div>`:''}
 ${attnBox()}${invTools()}<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:10px">
 <div class="fbar"><input id="fq" placeholder="Search items, tags or barcodes" aria-label="Search items" value="${esc(F.q)}" oninput="F.q=this.value;render();const e=$('#fq');e.focus();e.setSelectionRange(e.value.length,e.value.length)">
 <select aria-label="Category" onchange="fset('cat',this.value===''?'':INVC[this.value])">${opt(cats,F.cat,'All categories')}</select>
@@ -979,9 +979,9 @@ ${attnBox()}${invTools()}<div class="panel" style="margin-bottom:12px;display:fl
 ${n?`<div class="bulkbar"><b>${n} item${n>1?'s':''} selected</b><button class="pri" onclick="bulkModal()">Bulk edit</button><button onclick="labelModal(selP().map(p=>p.id))">Print labels</button><button onclick="psel.clear();render()">Deselect all</button></div>`:''}
 <div class="panel scroll" id="invlist"><div class="row" style="margin-bottom:8px"><b>${act?L.length+' of '+S.products.length+' items':'Items and stock'}</b></div>
 <table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" aria-label="Select all shown items" ${allSel?'checked':''} ${L.length?'':'disabled'} onchange="selAll(this.checked)"></th><th>Item</th><th>Category</th>${tg.length?'<th>Tags</th>':''}<th class="num">Price</th><th class="num">Stock here</th><th>Stock by store</th><th></th></tr></thead><tbody>
-${L.map(p=>`<tr><td><input type="checkbox" style="width:auto" aria-label="Select ${esc(p.name)}" ${psel.has(p.id)?'checked':''} onchange="pick(${p.id},this.checked)"></td><td>${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}${BIZ!=='main'?'&b='+BIZ:''}" alt="" loading="lazy" style="width:30px;height:30px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">`:''}${isAdmin()||canStats()?`<button class="pname" title="Open ${esc(p.name)}" onclick="pOpen(${p.id})">${esc(p.name)}</button>`:esc(p.name)}${p.sup?`<div class="mute" style="font-size:12px">${esc(p.sup)}</div>`:''}${p.nd?'<div class="mute" style="font-size:12px">No discount</div>':''}${p.na?'':'<div class="mute" style="font-size:12px">Age restricted</div>'}${p.tx||p.ebt?`<div class="mute" style="font-size:12px">${[p.tx?'Tax exempt':'',p.ebt?'EBT eligible':''].filter(Boolean).join(' · ')}</div>`:''}${p.web&&(p.ch||[]).length?`<div style="font-size:12px;color:var(--acc)">Online: ${p.ch.map(chName).join(', ')}</div>`:''}</td><td class="mute">${esc(p.cat)}</td>
+${L.map(p=>`<tr><td><input type="checkbox" style="width:auto" aria-label="Select ${esc(p.name)}" ${psel.has(p.id)?'checked':''} onchange="pick(${p.id},this.checked)"></td><td>${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}${BIZ!=='main'?'&b='+BIZ:''}" alt="" loading="lazy" style="width:30px;height:30px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">`:''}${canEd()||canStats()?`<button class="pname" title="Open ${esc(p.name)}" onclick="pOpen(${p.id})">${esc(p.name)}</button>`:esc(p.name)}${p.sup?`<div class="mute" style="font-size:12px">${esc(p.sup)}</div>`:''}${p.nd?'<div class="mute" style="font-size:12px">No discount</div>':''}${p.na?'':'<div class="mute" style="font-size:12px">Age restricted</div>'}${p.tx||p.ebt?`<div class="mute" style="font-size:12px">${[p.tx?'Tax exempt':'',p.ebt?'EBT eligible':''].filter(Boolean).join(' · ')}</div>`:''}${p.web&&(p.ch||[]).length?`<div style="font-size:12px;color:var(--acc)">Online: ${p.ch.map(chName).join(', ')}</div>`:''}</td><td class="mute">${esc(p.cat)}</td>
 ${!tg.length?'':`<td>${(p.tags||[]).map(t=>`<span class="tag" role="button" tabindex="0" title="Show items tagged ${esc(t)}" onclick="fset('tag',INVT[${tg.indexOf(t)}])">${esc(t)}</span>`).join('')}</td>`}<td class="num">${money(p.price)}</td>
-${p.nt?'<td class="num mute">Not tracked</td>':`<td class="num ${p.stock<=lowAt(p)?'low':''}">${p.stock}${p.stock<=lowAt(p)?' · low':''}</td>`}<td>${p.nt?'<span class="mute">Not tracked</span>':`<span style="display:flex;gap:4px;flex-wrap:wrap">${S.locs.map(l=>{const o=p.L[l.id]||{},n=o.stock||0;return`<span class="tag" style="cursor:default;${n<=0?'opacity:.55':n<=lowAt(p)?'color:var(--warn)':''}" title="${esc(l.name)}${o.price!=null&&o.price!==p.base?' · price '+money(o.price):''}">${esc(l.name)} <b>${n}</b></span>`}).join('')}<span class="mute" style="font-size:12px;align-self:center">= ${S.locs.reduce((a,l)=>a+((p.L[l.id]||{}).stock||0),0)}</span></span>`}${S.locs.some(l=>{const o=p.L[l.id]||{};return o.price!=null&&o.price!==p.base})?`<div class="mute" style="font-size:12px">${S.locs.filter(l=>(p.L[l.id]||{}).price!=null).map(l=>esc(l.name)+' '+money(p.L[l.id].price)).join(' · ')}</div>`:''}</td><td class="num" style="white-space:nowrap">${isAdmin()||canStats()?`<button onclick="histModal(${p.id})">History</button> `:''}<button onclick="prodModal(${p.id})" ${isAdmin()?'':'hidden'}>Edit</button>${!isAdmin()&&canStats()?`<button onclick="statsModal(${p.id})">Stats</button>`:''}</td></tr>`).join('')||`<tr><td colspan="${tg.length?8:7}" class="empty">No items match these filters.</td></tr>`}</tbody></table></div>${(window.INVC=cats,window.INVT=tg,window.INVS=sups,'')}`;
+${p.nt?'<td class="num mute">Not tracked</td>':`<td class="num ${p.stock<=lowAt(p)?'low':''}">${p.stock}${p.stock<=lowAt(p)?' · low':''}</td>`}<td>${p.nt?'<span class="mute">Not tracked</span>':`<span style="display:flex;gap:4px;flex-wrap:wrap">${S.locs.map(l=>{const o=p.L[l.id]||{},n=o.stock||0;return`<span class="tag" style="cursor:default;${n<=0?'opacity:.55':n<=lowAt(p)?'color:var(--warn)':''}" title="${esc(l.name)}${o.price!=null&&o.price!==p.base?' · price '+money(o.price):''}">${esc(l.name)} <b>${n}</b></span>`}).join('')}<span class="mute" style="font-size:12px;align-self:center">= ${S.locs.reduce((a,l)=>a+((p.L[l.id]||{}).stock||0),0)}</span></span>`}${S.locs.some(l=>{const o=p.L[l.id]||{};return o.price!=null&&o.price!==p.base})?`<div class="mute" style="font-size:12px">${S.locs.filter(l=>(p.L[l.id]||{}).price!=null).map(l=>esc(l.name)+' '+money(p.L[l.id].price)).join(' · ')}</div>`:''}</td><td class="num" style="white-space:nowrap">${isAdmin()||canStats()?`<button onclick="histModal(${p.id})">History</button> `:''}<button onclick="prodModal(${p.id})" ${canEd()?'':'hidden'}>Edit</button>${!isAdmin()&&canStats()?`<button onclick="statsModal(${p.id})">Stats</button>`:''}</td></tr>`).join('')||`<tr><td colspan="${tg.length?8:7}" class="empty">No items match these filters.</td></tr>`}</tbody></table></div>${(window.INVC=cats,window.INVT=tg,window.INVS=sups,'')}`;
 }
 // Shelf labels and price tags. Prints through the browser, so any Zebra or DYMO printer with its normal driver works.
 const C128='212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
@@ -1075,6 +1075,9 @@ function pReorder(id){const p=S.products.find(x=>x.id===id);if(!p)return;const s
   save();const b=$('#pstats');if(b)b.outerHTML=pStatsBox(id);toast('Added to draft '+made.join(', ')+'. Check and send it under Orders.')}
 // Read-only stats for employees ticked "Item stats" in Settings.
 const canStats=()=>isAdmin()||(!!me&&rsHas('st',me.n));
+// Employees ticked "Add and edit items" may add and edit items, but never change stock from the item editor.
+// Starting stock for an item they add goes to an admin for approval, like a delivery.
+const canEd=()=>isAdmin()||(!!me&&rsHas('ed',me.n));
 function statsModal(id){if(!canStats()){toast('Admin access needed');return}const p=S.products.find(x=>x.id===id);if(!p)return;
   modal(`<b style="font-size:18px">${esc(p.name)}</b>${pStatsBox(id)}<button onclick="closeM()">Close</button>`);const m=$('.modal>div');if(m){m.style.maxWidth='900px';m.style.width='100%';m.style.maxHeight='90vh';m.style.overflow='auto'}}
 const pStatsBox=id=>`<div id="pstats" style="grid-column:1/-1">${pStats(S.products.find(p=>p.id===id)).replace('style="grid-column:1/-1"','')}</div>`;
@@ -1309,7 +1312,7 @@ function cntHistory(){const L=Object.entries(CH()).sort((a,b)=>b[1].at-a[1].at).
 // Employee page access is stored as lists of names in S.rset: v_<page> (view the page, read only).
 // Actions: rc = receive stock, ct = count stock. cs = see unit costs (and cost-based figures like profit).
 const BO_PAGES=[['inventory','Inventory'],['customers','Customers'],['orders','Orders'],['reports','Reports'],['daily','Daily'],['insights','Insights'],['dashboard','Dashboard']];
-const ACC_COLS=[...BO_PAGES.map(([v,t])=>['v_'+v,t,'Pages']),['st','Item stats','Pages'],['rc','Receive stock','Actions'],['ct','Count stock','Actions'],['cs','See costs','Costs']];
+const ACC_COLS=[...BO_PAGES.map(([v,t])=>['v_'+v,t,'Pages']),['st','Item stats','Pages'],['ed','Add and edit items','Actions'],['rc','Receive stock','Actions'],['ct','Count stock','Actions'],['cs','See costs','Costs']];
 function rsAll(k,on){const emp=users().filter(u=>u.role!=='admin').map(u=>u.n);S.rset={...RS(),[k]:on?emp:[]};save();render()}
 // Security: weak admin PINs, recent sign-ins and blocked attempts, and signing out every other device.
 let SEC=null;
@@ -1370,6 +1373,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
    <div style="display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:13px" class="mute">
     <span><b>Item stats</b> shows an item's sales, profit and stock advice. Employees open it with the Stats button on the Inventory page, so tick Inventory too. Only admins can re-order from it.</span>
     <span><b>Back office pages</b> are view only for employees. Buttons that change things (edit items, prices, orders, closing the day, refunds) still need an admin.</span>
+    <span><b>Add and edit items</b> lets them add new items and change names, prices, barcodes and other details (tick Inventory too). They cannot change stock quantities or delete items. Starting stock they enter for a new item waits for an admin to approve it under Inventory.</span>
     <span><b>Receive stock</b> and <b>Count stock</b> add a button to their menu. What they enter waits for an admin to approve it under Inventory before stock changes.</span>
     <span><b>See costs</b>: without it, unit costs are never sent to their device, and cost, profit and margin show as "–" on any page they can open.</span>
     <span>Changes apply right away. An employee who is signed in sees them within a few seconds.</span></div></div>
@@ -1593,7 +1597,7 @@ function vAdd2(id){const p=S.products.find(x=>x.id===id),vn=($('#vn').value||'')
   if(!p.vg){const g=($('#vgn').value||'').trim()||p.name,o=($('#vo').value||'').trim();if(!o){toast("Enter this item's own variant name");return}p.vg=g;p.vn=o;p.name=g+' '+o}
   const n={...cp(p),id:Math.max(0,...S.products.map(q=>q.id))+1,vn,name:p.vg+' '+vn,bc:[],pk:[],img:null,L:{}};
   S.locs.forEach(l=>{const o=(p.L||{})[l.id]||{};n.L[l.id]={stock:0,...(o.price!=null?{price:o.price}:{})}});
-  S.products.push(n);norm();save();render();prodModal(n.id);toast('Variant created. Scan its barcode and enter its stock, then save.')}
+  S.products.push(n);norm();save();render();window.PNEW=n.id;prodModal(n.id);toast('Variant created. Scan its barcode and enter its stock, then save.')}
 
 /* ---- Receipt printer and cash drawer (through the Bill Bex Bridge) ---- */
 let PRN={on:0,name:'',w:48,auto:0,drawer:1};try{Object.assign(PRN,JSON.parse(localStorage.getItem('till-prn'))||{})}catch(e){}
@@ -2254,14 +2258,16 @@ save();closeM();psel.clear();render();toast('Updated '+ps.length+' item'+(ps.len
 const CHANS=[['woo','WooCommerce (your website)'],['uber','Uber Eats'],['dd','DoorDash']];
 const chName=c=>({woo:'WooCommerce',uber:'Uber Eats',dd:'DoorDash'})[c]||c;
 function prodModal(id){
+  if(!canEd()){toast('Admin access needed');return}
   window.PIMG=undefined;
   const p=id?S.products.find(x=>x.id===id):{name:'',cat:'',cost:'',sup:'',L:{}};
-  const row=(l,i)=>{const o=(p.L||{})[l.id]||{},pr=id?(o.price??p.base):'';return`<tr><td>${esc(l.name)}</td><td><input class='lp' type='number' step='0.01' min='0' style='width:110px' placeholder='Price' aria-label='Price at ${esc(l.name)}' value='${pr}'></td><td><input class='ls' type='number' min='0' style='width:100px' placeholder='0' aria-label='Stock at ${esc(l.name)}' value='${id?(o.stock||0):''}'></td></tr>`};
+  const A=isAdmin(),fresh=!id||window.PNEW===id,lockSt=!A&&!fresh,othLoc=l=>!A&&l.id!==CUR;
+  const row=(l,i)=>{const o=(p.L||{})[l.id]||{},pr=id?(o.price??p.base):'';return`<tr><td>${esc(l.name)}</td><td><input class='lp' type='number' step='0.01' min='0' style='width:110px' placeholder='Price' aria-label='Price at ${esc(l.name)}' value='${pr}' ${id&&othLoc(l)?'disabled title="Only an admin can change prices at other stores"':''}></td><td><input class='ls' type='number' min='0' style='width:100px' placeholder='0' aria-label='Stock at ${esc(l.name)}' value='${id&&!(!A&&fresh)?(o.stock||0):''}' ${lockSt?'disabled title="Only an admin can change stock"':''}></td></tr>`};
   const cats=catList(),ch=p.ch||[];
   $('#layer').innerHTML=`<div class="ipage" role="dialog" aria-label="${id?'Edit item':'New item'}"><div class="in">
   <div class="hd"><button onclick="closeM()" aria-label="Back to items">← Items</button><h2>${id?esc(p.name):'New item'}</h2>${id?`<button onclick="labelModal([${id}])">Print label</button>`:''}</div>
   <div class="igrid">
-  ${id?pStatsBox(id):''}
+  ${id&&canStats()?pStatsBox(id):''}
   <div class="panel"><h3>Details</h3>
     <label class="f" for="pn">Name</label><input id="pn" value="${esc(p.name)}">
     <div class="two"><div><label class="f" for="pc">Category</label><input id="pc" list="pcl" value="${esc(p.cat)}"><datalist id="pcl">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
@@ -2269,7 +2275,7 @@ function prodModal(id){
     <label class="f" for="ptg">Tags, separated by commas</label><input id="ptg" placeholder="e.g. clearance, fruity" value="${esc((p.tags||[]).join(', '))}">
     <div class="two"><div><label class="f" for="pvg">Variant group (optional)</label><input id="pvg" placeholder="e.g. Elf Bar BC5000" value="${esc(p.vg||'')}"></div><div><label class="f" for="pvn">This variant</label><input id="pvn" placeholder="e.g. Blue Razz" value="${esc(p.vn||'')}"></div></div>
     ${id?`<button type="button" onclick="vAdd(${id})">+ Add another flavour / size of this item</button>`:''}
-    <label class="f" for="pcst">Unit cost</label><input id="pcst" type="number" step="0.01" min="0" value="${p.cost??''}">
+    ${seeCost()?`<label class="f" for="pcst">Unit cost</label><input id="pcst" type="number" step="0.01" min="0" value="${p.cost??''}">`:''}
   </div>
   <div class="panel"><h3>Price and stock</h3>
     <label class="chk"><input id="par" type="checkbox" ${p.na?'':'checked'}> Age restricted (ID check at checkout)</label>
@@ -2278,8 +2284,9 @@ function prodModal(id){
     <label class="chk"><input id="pebt" type="checkbox" ${p.ebt?'checked':''}> EBT eligible (can be paid with EBT / SNAP)</label>
     <label class="chk"><input id="ptr" type="checkbox" ${p.nt?'':'checked'}> Track stock for this item</label>
     <label class="chk"><input id="psn" type="checkbox" ${p.sn?'checked':''}> Ask for the serial number when it's sold</label>
-    <label class="chk"><input id="pqk" type="checkbox" ${id&&QK().includes(id)?'checked':''}> ★ Quick key on the Register</label>
+    ${A?`<label class="chk"><input id="pqk" type="checkbox" ${id&&QK().includes(id)?'checked':''}> ★ Quick key on the Register</label>`:''}
     <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th>Price</th><th>Stock</th></tr></thead><tbody>${S.locs.map(row).join('')}</tbody></table></div>
+    ${lockSt?`<span class="mute" style="font-size:13px">Stock can't be changed here. Use <b>Receive stock</b> or <b>Count stock</b> on the Inventory page, and an admin approves it.</span>`:!A?`<span class="mute" style="font-size:13px">Starting stock is sent to an admin to approve before it's added.</span>`:''}
     <div class="row" style="align-items:center;gap:10px"><label for="pmin" style="flex:1">Low-stock level <span class="mute" style="font-size:13px;display:block">The item shows as low, and you get the low-stock email, when stock is at or below this. Empty = 5.</span></label><input id="pmin" type="number" min="0" step="1" placeholder="5" style="width:90px" value="${p.min>0?p.min:''}"></div>
     ${id?`<button type="button" onclick="histModal(${id})">Stock history for this item</button>`:''}
     ${S.locs.length<2?`<span class="mute" style="font-size:13px">To set a different price for another store, add the store under <b>Manage → Locations</b>.</span>`:''}
@@ -2293,7 +2300,8 @@ function prodModal(id){
     <button type="button" onclick="pkAdd()">+ Add pack barcode</button>
   </div>
   <div class="panel"><h3>Selling online</h3>
-    <label class="f">Picture (shown on your online shop)</label>
+    ${A?'':'<span class="mute" style="font-size:13px">Only an admin can change the picture.</span>'}
+    <div style="display:${A?'flex':'none'};flex-direction:column;gap:6px"><label class="f">Picture (shown on your online shop)</label>
     <div style="display:flex;gap:12px;align-items:center"><div id="pimgv" style="width:150px;height:150px;flex:none;border:1px dashed var(--line);border-radius:12px;display:grid;place-items:center;overflow:hidden;background:var(--bg)">${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}${BIZ!=='main'?'&b='+BIZ:''}" alt="" style="width:100%;height:100%;object-fit:contain;background:#fff">`:'<span class="mute" style="font-size:12px">No picture</span>'}</div>
     <div style="display:flex;flex-direction:column;gap:6px"><label class="btn" style="display:inline-block"><input id="pimgf" type="file" accept="image/*" style="display:none" onchange="imgPick(this)"><span style="display:inline-block;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;background:var(--surf)">${p.img?'Change picture':'Add picture'}</span></label>
     <label class="btn" style="display:inline-block"><input type="file" accept="image/*" capture="environment" style="display:none" onchange="imgPick(this)"><span style="display:inline-block;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;background:var(--surf)">Take photo</span></label>
@@ -2301,6 +2309,7 @@ function prodModal(id){
     <div id="pbgbox" style="display:none;flex-direction:column;gap:6px"><label class="chk"><input id="pbg" type="checkbox" checked onchange="imgProcess()"> Remove background (white, item centred)</label>
      <label class="mute" style="font-size:13px;display:flex;gap:8px;align-items:center">Strength <input id="pbgs" type="range" min="0" max="100" value="50" style="flex:1" onchange="imgProcess()" aria-label="Background removal strength"></label>
      <span id="pbgm" class="mute" style="font-size:13px"></span><span class="mute" style="font-size:12px">Works best with the item on a plain background. If part of the item disappears, lower the strength. The picture is saved when you save the item and goes to your online shop on the next sync.</span></div>
+    </div>
     <label class="chk"><input id="pweb" type="checkbox" ${p.web?'checked':''} onchange="$('#chans').classList.toggle('off',!this.checked);$('#chans').querySelectorAll('input,textarea').forEach(e=>e.disabled=!this.checked)"> Sell this item online</label>
     <div id="chans" class="chans ${p.web?'':'off'}"><span class="mute" style="font-size:13px">Where to sell it:</span>
       ${CHANS.map(([k,n])=>`<label class="chk"><input class="pch" type="checkbox" value="${k}" ${ch.includes(k)?'checked':''} ${p.web?'':'disabled'}> ${n}</label>`).join('')}
@@ -2311,7 +2320,7 @@ function prodModal(id){
     </div>
   </div>
   </div>
-  <div class="ifoot"><button class="pri big" onclick="saveProd(${id||0})">Save item</button><button onclick="closeM()">Cancel</button>${id?`<button onclick="delProd(${id})" style="color:var(--warn)">Delete item</button>`:''}</div>
+  <div class="ifoot"><button class="pri big" onclick="saveProd(${id||0})">Save item</button><button onclick="closeM()">Cancel</button>${id&&A?`<button onclick="delProd(${id})" style="color:var(--warn)">Delete item</button>`:''}</div>
   </div></div>`;
   if(!id)$('#pn').focus();
 }
@@ -2384,15 +2393,25 @@ function saveProd(id){
   const clash=all.map(b=>[b,bcOwner(b,id)]).find(x=>x[1]);
   if(clash){toast('Barcode '+clash[0]+' is already on '+clash[1].name);return}
   if($('#pweb').checked&&!document.querySelectorAll('.pch:checked').length){toast('Tick at least one place to sell it online, or untick Sell this item online');return}
-  const ex={cost:parseFloat($('#pcst').value)||Math.round(base*55)/100,sup:$('#psup').value.trim()};if(ex.sup&&!S.sup[ex.sup])S.sup[ex.sup]={};
-  const p=id?S.products.find(x=>x.id===id):{id:Math.max(0,...S.products.map(q=>q.id))+1,L:{}};
+  const A=isAdmin(),cst=$('#pcst'),old=id?S.products.find(x=>x.id===id):null,fresh=!id||window.PNEW===id;
+  const ex={cost:cst?(parseFloat(cst.value)||Math.round(base*55)/100):old&&old.cost!=null?old.cost:Math.round(base*55)/100,sup:$('#psup').value.trim()};if(ex.sup&&!S.sup[ex.sup])S.sup[ex.sup]={};
+  if(!cst&&old&&old.cost==null)delete ex.cost; // cost hidden from this employee: the server keeps the real one
+  const p=id?old:{id:Math.max(0,...S.products.map(q=>q.id))+1,L:{}};
   Object.assign(p,{name:n,cat:c,...ex,tags:splitTags($('#ptg').value),bc,pk:pk.o});if($('#ptr').checked)delete p.nt;else p.nt=1;if($('#psn').checked)p.sn=1;else delete p.sn;{const m=parseInt($('#pmin').value);if(m>0)p.min=m;else delete p.min}if($('#pdc').checked)delete p.nd;else p.nd=1;if($('#par').checked)delete p.na;else p.na=1;if($('#ptx').checked)p.tx=1;else delete p.tx;if($('#pebt').checked)p.ebt=1;else delete p.ebt;
   {const vg=$('#pvg').value.trim(),vn=$('#pvn').value.trim();if(vg){p.vg=vg;p.vn=vn}else{delete p.vg;delete p.vn}}
-  p.web=$('#pweb').checked?1:0;p.ch=[...document.querySelectorAll('.pch:checked')].map(e=>e.value);{const w=parseFloat($('#pwp').value);p.wp=isNaN(w)?null:w}p.desc=$('#pdesc').value.trim();p.meta=$('#pmeta').value.replace(/\s+/g,' ').trim();p.base=base;
-  S.locs.forEach((l,i)=>{const o=p.L[l.id]=p.L[l.id]||{};if(id)editAdj(p,l.id,o.stock||0,sts[i]);o.stock=sts[i];delete o.wh;if(isNaN(prs[i])||prs[i]===base)delete o.price;else o.price=prs[i]});
+  p.web=$('#pweb').checked?1:0;p.ch=[...document.querySelectorAll('.pch:checked')].map(e=>e.value);{const w=parseFloat($('#pwp').value);p.wp=isNaN(w)?null:w}p.desc=$('#pdesc').value.trim();p.meta=$('#pmeta').value.replace(/\s+/g,' ').trim();const B=!A&&id&&old.base!=null?old.base:base;p.base=B; // employees change only their own store's price
+  const ask=[];
+  S.locs.forEach((l,i)=>{const o=p.L[l.id]=p.L[l.id]||{};
+    if(A){if(id)editAdj(p,l.id,o.stock||0,sts[i]);o.stock=sts[i];delete o.wh}
+    else{if(!id)o.stock=0;if(fresh&&!p.nt&&sts[i]>0)ask.push([l.id,sts[i]])} // employees never change stock here
+    if(!A&&id&&l.id!==CUR)return; // other stores' prices: admins only
+    if(isNaN(prs[i])||prs[i]===B)delete o.price;else o.price=prs[i]});
   if(!id){S.products.push(p);norm()}
-  {const a=QK(),i=a.indexOf(p.id),on=$('#pqk').checked;if(on&&i<0)a.push(p.id);if(!on&&i>=0)a.splice(i,1)}
-  const pic=window.PIMG;
+  ask.forEach(([loc,qty])=>{const at=Date.now(),k=at.toString(36)+Math.random().toString(36).slice(2,6);RQ()[k]={at,loc,by:me?me.n:(cashier||''),nw:1,lines:[{id:p.id,qty}]}});
+  if(ask.length)toast('Item saved. Starting stock sent to an admin to approve');
+  window.PNEW=undefined;
+  if(A){const a=QK(),i=a.indexOf(p.id),on=$('#pqk').checked;if(on&&i<0)a.push(p.id);if(!on&&i>=0)a.splice(i,1)}
+  const pic=A?window.PIMG:undefined;
   save();closeM();render();
   if(pic!==undefined&&(pic||p.img))imgSave(p,pic);
 }
@@ -3363,7 +3382,7 @@ function attnBox(){const low=S.products.filter(p=>!p.nt&&p.stock<=lowAt(p)),out=
 function invTools(){const A=isAdmin(),col=(h,b)=>{b=b.filter(Boolean);return b.length?`<div class="panel"><h4>${h}</h4>${b.join('')}</div>`:''};
   return`<div class="itools">
   ${col('Items',[`<button class="pri" onclick="invAll()">All items · ${S.products.length}</button>`,`<button onclick="invAll('low')">Low stock</button>`,`<button onclick="invAll('out')">Sold out</button>`])}
-  ${col('Stock in',[`<button class="pri" onclick="rcvOpen()">Receive stock</button>`,A&&`<button onclick="prodModal()">Add a new item</button>`])}
+  ${col('Stock in',[`<button class="pri" onclick="rcvOpen()">Receive stock</button>`,canEd()&&`<button onclick="prodModal()">Add a new item</button>`])}
   ${col('Stock out',[A&&`<button onclick="amOpen()">Remove stock</button>`,A&&`<button onclick="amOpen(1)">Return to supplier</button>`,`<button onclick="xferModal()">Move to another store</button>`])}
   ${col('Check',[`<button onclick="cntOpen()">Count stock</button>`,`<button onclick="exModal()">Use-by dates</button>`,`<button onclick="snFind()">Find a serial number</button>`])}
   ${col('Reports',[A&&`<button onclick="lossModal()">Losses</button>`,A&&`<button onclick="rtsModal()">Supplier returns</button>`,`<button onclick="cntHistory()">Past counts</button>`,`<button onclick="rcvHistory()">Deliveries</button>`])}</div>`}
