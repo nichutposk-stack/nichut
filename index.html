@@ -786,6 +786,7 @@ function sellV(){
     <button class="pri big" onclick="payModal()" ${cart.length?'':'disabled'}>Charge ${money(c.total)}</button>
   </aside></div>`;
 }
+function discSet(v){if(!canDisc()){toast('Manual discounts need an admin. Ask an admin to sign in');return}disc.val=+v||0;sxOpen='';render()}
 function hold(){idOk=null;S.held.push({cart,disc:{...disc},at:Date.now()});cart=[];disc={type:'%',val:0};save();toast('Order put on hold');render()}
 function heldModal(){
   modal(`<b>Orders on hold</b>${S.held.map((h,i)=>`<div class="row"><span>${h.cart.reduce((a,l)=>a+l.qty,0)} items · ${new Date(h.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>
@@ -941,7 +942,7 @@ const bcOwner=(c,id)=>{const r=byBC(c);return r&&r.p.id!==id?r.p:null};
 const pkRow=(c,n)=>`<div class="pkr" style="display:flex;gap:6px;align-items:center"><input class="pkc" placeholder="Pack barcode" aria-label="Pack barcode" style="flex:1" value="${esc(c||'')}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.nextElementSibling.focus()}"><input class="pkn" type="number" min="2" step="1" placeholder="Qty" aria-label="Quantity in this pack" style="width:90px" value="${n||''}" onkeydown="if(event.key==='Enter'){event.preventDefault();pkAdd()}"><button type="button" class="x" aria-label="Remove this pack barcode" onclick="this.parentNode.remove()">✕</button></div>`;
 function pkAdd(){const w=$('#pkrows');w.insertAdjacentHTML('beforeend',pkRow());w.lastElementChild.querySelector('.pkc').focus()}
 const readPk=()=>{const o=[],bad=[];document.querySelectorAll('#pkrows .pkr').forEach(r=>{const c=r.querySelector('.pkc').value.trim(),v=r.querySelector('.pkn').value.trim(),n=parseInt(v);if(!c&&!v)return;if(!c)bad.push('Enter a barcode for the pack of '+v);else if(!(n>1)||String(n)!==v)bad.push('Enter a quantity of 2 or more for barcode '+c);else if(!o.some(y=>y.c===c))o.push({c,n})});return{o,bad}};
-function scan(c){const r=byBC(c);if(!r){toast('No item has barcode '+c);return false}if(view!=='sell')setView('sell');add(r.p.id,r.n);return true}
+function scan(c){const r=byBC(c);if(!r){noBC(c);return false}if(view!=='sell')setView('sell');add(r.p.id,r.n);return true}
 const splitTags=s=>{const o=[];String(s||'').split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!o.some(y=>y.toLowerCase()===x.toLowerCase()))o.push(x)});return o};
 const fActive=()=>Object.keys(FB).some(k=>F[k]);
 const sameF=f=>Object.keys(FB).every(k=>(f[k]||'')===(F[k]||''));
@@ -1311,9 +1312,10 @@ function cntHistory(){const L=Object.entries(CH()).sort((a,b)=>b[1].at-a[1].at).
   modal(`<b>Past stock counts</b>${L.length?`<table><thead><tr><th>Date</th><th>Store</th><th>By</th><th class="num">Items</th><th class="num">Value change</th><th></th></tr></thead><tbody>${L.map(([id,c])=>{const t=cnSum(c.lines),v=t.ov-t.sv;return`<tr><td>${new Date(c.at).toLocaleDateString()}</td><td>${esc(locName(c.loc))}</td><td>${esc(c.by)}</td><td class="num">${t.items}</td><td class="num ${v<0?'low':''}">${v<0?'−':'+'}${money(Math.abs(v))}</td><td><button onclick="cntReport('${id}')">View</button></td></tr>`}).join('')}</tbody></table>`:'<div class="empty">No counts yet.</div>'}<button onclick="closeM()">Close</button>`)}
 /* ---- Settings: one place for staff, employee access and store settings ---- */
 // Employee page access is stored as lists of names in S.rset: v_<page> (view the page, read only).
-// Actions: rc = receive stock, ct = count stock. cs = see unit costs (and cost-based figures like profit).
+// Actions: rc = receive stock, ct = count stock. Register: dw = open the cash drawer with no sale, dc = type a manual discount. cs = see unit costs (and cost-based figures like profit).
 const BO_PAGES=[['inventory','Inventory'],['customers','Customers'],['orders','Orders'],['reports','Reports'],['daily','Daily'],['insights','Insights'],['dashboard','Dashboard']];
-const ACC_COLS=[...BO_PAGES.map(([v,t])=>['v_'+v,t,'Pages']),['st','Item stats','Pages'],['ed','Add and edit items','Actions'],['rc','Receive stock','Actions'],['ct','Count stock','Actions'],['cs','See costs','Costs']];
+const ACC_COLS=[...BO_PAGES.map(([v,t])=>['v_'+v,t,'Pages']),['st','Item stats','Pages'],['ed','Add and edit items','Actions'],['rc','Receive stock','Actions'],['ct','Count stock','Actions'],['dw','Open cash drawer','Register'],['dc','Manual discounts','Register'],['cs','See costs','Costs']];
+const canDrawer=()=>isAdmin()||(!!me&&rsHas('dw',me.n)),canDisc=()=>isAdmin()||(!!me&&rsHas('dc',me.n));
 function rsAll(k,on){const emp=users().filter(u=>u.role!=='admin').map(u=>u.n);S.rset={...RS(),[k]:on?emp:[]};save();render()}
 // Security: weak admin PINs, recent sign-ins and blocked attempts, and signing out every other device.
 let SEC=null;
@@ -1376,6 +1378,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
     <span><b>Back office pages</b> are view only for employees. Buttons that change things (edit items, prices, orders, closing the day, refunds) still need an admin.</span>
     <span><b>Add and edit items</b> lets them add new items and change names, prices, barcodes and other details (tick Inventory too). They cannot change stock quantities or delete items. Starting stock they enter for a new item waits for an admin to approve it under Inventory.</span>
     <span><b>Receive stock</b> and <b>Count stock</b> add a button to their menu. What they enter waits for an admin to approve it under Inventory before stock changes.</span>
+    <span><b>Open cash drawer</b> lets them open the drawer from Register > More without a sale. The drawer still opens by itself for cash sales, cash in / out and cash returns. <b>Manual discounts</b> lets them type a % or $ discount on a sale. Without it they can still use coupon codes and reward points.</span>
     <span><b>See costs</b>: without it, unit costs are never sent to their device, and cost, profit and margin show as "–" on any page they can open.</span>
     <span>Changes apply right away. An employee who is signed in sees them within a few seconds.</span></div></div>
   ${srvOn()?eslPanel():''}
@@ -1462,13 +1465,19 @@ const dlFile=(n,txt,type)=>{const a=document.createElement('a');a.href=URL.creat
 const csvq=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 
 /* ---- More menu on the Register ---- */
+// Add a new item from the Register; a barcode that wasn't found is filled in for you.
+function noBC(c){c=String(c||'').trim();if(!canEd()||!/^(?=.*\d)[A-Za-z0-9-]{6,}$/.test(c)){toast('No item has barcode '+c);return}
+  modal(`<b>No item has barcode ${esc(c)}</b><span class="mute">Add it as a new item now? The barcode is filled in for you.</span><button class="pri big" onclick="regNewItem('${c}')">Add a new item</button><button onclick="closeM()">Not now</button>`)}
+function regNewItem(bc){closeM();prodModal();const e=$('#pbc');if(e&&bc)e.value=String(bc).trim();const n=$('#pn');if(n)setTimeout(()=>n.focus(),50)}
 function moreMenu(){modal(`<b>More</b>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
    <button onclick="retFind()">↩︎ Return or exchange</button>
    <button onclick="gcSell()">🎁 Sell a gift card</button>
    <button onclick="gcCheck()">🔎 Gift card balance</button>
    <button onclick="cioModal()">💵 Cash in / out</button>
-   <button onclick="drawerOpen(1)">🗄 Open cash drawer</button>
+   ${canDrawer()?`<button onclick="drawerOpen(1)">🗄 Open cash drawer</button>`:''}
+   ${canEd()?`<button onclick="regNewItem()">➕ Add a new item</button>`:''}
+   ${isAdmin()||empRcv()?`<button onclick="closeM();rcvOpen()">📦 Receive stock</button>`:''}
    <button onclick="dispOpen()">🖥 Customer screen</button></div>
   <button onclick="closeM()">Close</button>`)}
 
@@ -1622,7 +1631,7 @@ function prnSale(s,kick){return prnRaw(escpos(rLines(s,PRN.w||48),kick))}
 function prnReturn(no,i){const s=S.sales.find(x=>x.no==no),r=s&&(s.returns||[])[i];if(!r)return;const w=PRN.w||48,hr='-'.repeat(w),pad=(a,b)=>{a=asc(a);b=asc(b);return a.slice(0,w-b.length-1)+' '.repeat(Math.max(1,w-a.length-b.length))+b};
   const L=[...rcLines({...s,at:r.at,cashier:r.by},w,'RETURN for #'+s.no),hr,...r.lines.map(l=>pad(l.qty+' x '+l.name,'-'+money(l.qty*l.price))),hr,['B',pad(r.m==='credit'?'Store credit':'Refunded '+r.m,money(r.amt))]];
   if(r.gc)L.push('','Store credit number:',['B',r.gc],'Give this number at checkout to spend it.');prnRaw(escpos(L,false))}
-async function drawerOpen(manual){if(manual){const d=DY();(d.ns=d.ns||[]).push({at:Date.now(),by:cashier});save()}
+async function drawerOpen(manual){if(manual&&!canDrawer()){toast('Opening the drawer without a sale needs an admin. Ask an admin to sign in');return}if(manual){const d=DY();(d.ns=d.ns||[]).push({at:Date.now(),by:cashier});save()}
   if(!prnOn()||!PRN.drawer){if(manual)toast(prnOn()?'Turn on "Open the drawer" in Settings > Receipt printer':'Set up the receipt printer first: Settings > Receipt printer');return}
   try{await br('/drawer',{printer:PRN.name});if(manual){closeM();toast('Cash drawer opened')}}catch(e){toast('Cash drawer: '+e.message)}}
 async function prnModal(){modal(`<b>Receipt printer and cash drawer</b><span class="mute">Prints receipts straight to a receipt printer on this computer and opens the cash drawer plugged into it. Needs the Bill Bex Bridge running on this computer (Settings > Card terminal has the download).</span><div id="prb" class="mute">Looking for printers…</div>`);
@@ -2761,7 +2770,7 @@ function sellV2(){
   return`<div class="reg">
   <section class="rp">
     <div class="rhead"><h2>Register</h2><span class="who-chip"><i>${esc(ini(cashier||'?'))}</i>${esc(cashier)} ·${S.locs.length>1?` <select aria-label="Store" onchange="setLoc(this.value)">${S.locs.map(l=>`<option value="${l.id}" ${l.id===CUR?'selected':''}>${esc(l.name)}</option>`).join('')}</select>`:' '+esc(locName())}</span>
-      <div class="sbox">${IK.search}<input id="search" placeholder="Search items or scan a barcode" aria-label="Search items or scan a barcode" value="${esc(q)}" onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();if(byBC(this.value)){scan(this.value);q='';render()}else if(list.length===1&&!list[0].nt&&list[0].stock<=0){toast(list[0].name+' is sold out')}else toast('No item has barcode '+this.value.trim())}" oninput="q=this.value;render();const e=document.getElementById('search');e.focus();e.setSelectionRange(e.value.length,e.value.length)"><kbd>${IK.scan}Scan ready</kbd></div></div>
+      <div class="sbox">${IK.search}<input id="search" placeholder="Search items or scan a barcode" aria-label="Search items or scan a barcode" value="${esc(q)}" onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();if(byBC(this.value)){scan(this.value);q='';render()}else if(list.length===1&&!list[0].nt&&list[0].stock<=0){toast(list[0].name+' is sold out')}else noBC(this.value)}" oninput="q=this.value;render();const e=document.getElementById('search');e.focus();e.setSelectionRange(e.value.length,e.value.length)"><kbd>${IK.scan}Scan ready</kbd></div></div>
     <div class="cats" role="tablist" aria-label="Categories">${QK().length||isAdmin()?`<button class="${cat==='★'?'on':''}" style="--h:38" onclick="cat='★';render()">★ Quick keys <small>${qkItems().length}</small></button>`:''}<button data-all class="${cat==='All'?'on':''}" onclick="cat='All';render()"><i></i>All <small>${all.length}</small></button>${cats.map(x=>`<button class="${cat===x?'on':''}" style="--h:${hue(x)}" onclick="cat=${esc(JSON.stringify(x))};render()"><i></i>${esc(x)} <small>${cnt(x)}</small></button>`).join('')}</div>
     <div class="pgrid">${vlist(list).map(x=>x.g?gtile(x):cat==='★'&&!qq?qkTile(tile(x),x):tile(x)).join('')}${cat==='★'&&!qq&&isAdmin()?`<button class="pc" onclick="qkModal()" style="border-style:dashed;justify-content:center;align-items:center"><div class="pb" style="justify-content:center;align-items:center;text-align:center"><span class="pn">${QK().length?'✎ Edit quick keys':'+ Add quick keys'}</span><span class="tgs">Pick the items you sell most</span></div></button>`:''}${list.length||cat==='★'?'':`<div class="empty" style="grid-column:1/-1">No items match “${esc(q)}”.</div>`}</div>
     <div class="paybar">${charge}</div>
@@ -2776,7 +2785,7 @@ function sellV2(){
       <button onclick="if(cart.length&&!confirm('Clear this sale?'))return;cart=[];sel=null;disc={type:'%',val:0};cust='';idOk=null;render()" ${cart.length?'':'disabled'}>${IK.clear}Clear</button>
       <button onclick="moreMenu()"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>More</button></div>
     ${sxOpen==='cust'?`<div class="sx"><input id="scust" placeholder="Customer phone for rewards" aria-label="Customer phone" inputmode="tel" value="${esc(cust?fmtPh(cust):'')}" onchange="cust=custFind(this.value);disc.r=0;render()" onkeydown="if(event.key==='Enter')this.blur()">${cust?custMini():`<a href="#" style="color:var(--acc);font-size:14px" onclick="custForm('');return false">+ Sign up a new member</a>`}</div>`:''}
-    ${sxOpen==='disc'?`<div class="sx"><div class="two"><input id="scpn" placeholder="Coupon code" aria-label="Coupon code" autocomplete="off" onkeydown="if(event.key==='Enter')cpnApply(this.value)"><button onclick="cpnApply($('#scpn').value)">Apply coupon</button></div><div class="two"><select aria-label="Discount type" onchange="disc.type=this.value;render()"><option ${disc.type==='%'?'selected':''}>%</option><option ${disc.type==='$'?'selected':''}>$</option></select><input id="sdisc" type="number" min="0" step="any" placeholder="Discount" aria-label="Discount amount" value="${disc.val||''}" onchange="disc.val=+this.value||0;sxOpen='';render()" onkeydown="if(event.key==='Enter')this.blur()"></div>${disc.val?`<a href="#" style="color:var(--acc);font-size:14px" onclick="disc={type:'%',val:0};render();return false">Remove discount</a>`:''}</div>`:''}
+    ${sxOpen==='disc'?`<div class="sx"><div class="two"><input id="scpn" placeholder="Coupon code" aria-label="Coupon code" autocomplete="off" onkeydown="if(event.key==='Enter')cpnApply(this.value)"><button onclick="cpnApply($('#scpn').value)">Apply coupon</button></div>${canDisc()?`<div class="two"><select aria-label="Discount type" onchange="disc.type=this.value;render()"><option ${disc.type==='%'?'selected':''}>%</option><option ${disc.type==='$'?'selected':''}>$</option></select><input id="sdisc" type="number" min="0" step="any" placeholder="Discount" aria-label="Discount amount" value="${disc.val||''}" onchange="discSet(this.value)" onkeydown="if(event.key==='Enter')this.blur()"></div>`:`<span class="mute" style="font-size:13px">Manual discounts need an admin. Coupons and reward points still work.</span>`}${disc.val?`<a href="#" style="color:var(--acc);font-size:14px" onclick="disc={type:'%',val:0};render();return false">Remove discount</a>`:''}</div>`:''}
     <div class="slines">${cart.length?cart.map(line).join(''):`<div class="sempty">${IK.cart}<b style="color:var(--ink)">No items yet</b><span>Scan a barcode or tap an item to start a sale.</span></div>`}</div>
     ${padOn?`<div class="sx"><span class="mute" style="font-size:13px">${sel&&cart.some(l=>l.id===sel)?'Type a quantity for the selected line':'Tap a line, then type its quantity'}</span><div class="padk">${['7','8','9','4','5','6','1','2','3','<','0','C'].map(k=>`<button onclick="key('${k}')" aria-label="${k==='<'?'Backspace':k==='C'?'Reset quantity':'Digit '+k}">${k==='<'?'⌫':k}</button>`).join('')}</div></div>`:''}
     <div class="sfoot">
@@ -3407,10 +3416,14 @@ function invSetModal(){modal(`<b>Inventory settings</b>
 function editAdj(p,loc,from,to){if(from===to||p.nt)return;ADJ()[nid()]={at:Date.now(),loc,by:me?me.n:'',why:'edit',lines:[{id:p.id,name:p.name,qty:from-to,cost:p.cost||0}]}}
 
 ['rpClear','rpClear2','amOpen','amSave','rtsModal','rtsDone','lossModal','lsaModal','lsaSave','lsaTest','exAddNow','exRemove'].forEach(f=>{const o=window[f];window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
+// Employees ticked "Add and edit items" may open and save the item page (stock and other stores stay locked inside it).
+// Moving stock between stores is open to employees too: it waits for an admin to approve it.
+const EMP_FN={prodModal:()=>canEd(),saveProd:()=>canEd(),xferModal:()=>!!me,xfer:()=>!!me,xferHint:()=>!!me};
 ['prodModal','saveProd','delProd','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
  'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate','eslSetup','eslSave','eslTest','eslSend','eslCsv','rcModal','rdSave','tagModal','tagRen','tagDel','devModal','devCode','devEdit','billModal','billGo','billStores','intModal','intSave'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
-  window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
+  const ok=EMP_FN[f]||isAdmin; // a few of these are open to employees with the right access; they check the rest themselves
+  window[f]=function(...a){if(!ok()){toast('Admin access needed');return}return o.apply(this,a)}});
 if(/^#billing=ok/.test(location.hash)){setTimeout(()=>toast('Thank you! Your subscription is active.'),1500);history.replaceState(null,'','/pos')}else if(/^#billing=/.test(location.hash))history.replaceState(null,'','/pos');
 if(location.hash==='#display')dispInit();else{
 syncStaff();checkMe();poke();
