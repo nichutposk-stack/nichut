@@ -120,7 +120,7 @@ function docFor(who, id, data, g) {
 // pos_g.rcvq, keyed by id. Employees can only add new entries; they cannot change, remove or approve them,
 // and they cannot add stock this way. An admin approves (adds the stock) or rejects each one.
 function empRcv(who, cur, q) {
-  if (!rsHas(cur, 'rc', who.n) || !isObj(q)) return null;
+  if (!(rsHas(cur, 'rc', who.n) || rsHas(cur, 'ed', who.n)) || !isObj(q)) return null; // "Add and edit items": starting stock for new items, approved by an admin
   const old = isObj(cur.rcvq) ? cur.rcvq : {}, add = {};
   if (Object.keys(old).length >= 200) return null;
   for (const k of Object.keys(q).slice(0, 20)) {
@@ -128,9 +128,30 @@ function empRcv(who, cur, q) {
     if (!/^[a-z0-9]{4,24}$/.test(k) || k in old || !isObj(r)) continue;
     const lines = (Array.isArray(r.lines) ? r.lines : []).slice(0, 500).filter(l => isObj(l) && Number.isInteger(l.id) && Number.isInteger(l.qty) && l.qty > 0 && l.qty < 1e6).map(l => ({ id: l.id, qty: l.qty, ...(/^\d{4}-\d{2}-\d{2}$/.test(l.ex || '') ? { ex: l.ex } : {}) }));
     const inv = isObj(r.inv) && /^[a-f0-9]{24}$/.test(String(r.inv.id)) ? { id: r.inv.id, pg: Math.max(0, Math.min(500, parseInt(r.inv.pg) || 0)) } : null;
-    if (lines.length) add[k] = { at: Date.now(), loc: String(r.loc || '').slice(0, 60), by: who.n, lines, ...(inv ? { inv } : {}) };
+    if (lines.length) add[k] = { at: Date.now(), loc: String(r.loc || '').slice(0, 60), by: who.n, lines, ...(inv ? { inv } : {}), ...(r.nw ? { nw: 1 } : {}) };
   }
   return Object.keys(add).length ? add : null;
+}
+// Employees ticked "Add and edit items" (pos_g.rset.ed) may add items and change item details.
+// They cannot delete items, change pictures, or touch stock (stock lives in pos_L_ and is not changed here).
+// Unit costs: kept as they are unless the employee may also see costs. New items without a cost get 55% of price.
+const ITEM_KEYS = ['name', 'cat', 'base', 'sup', 'tags', 'bc', 'pk', 'nt', 'nd', 'na', 'tx', 'ebt', 'web', 'ch', 'wp', 'desc', 'meta', 'vg', 'vn', 'min', 'sn'];
+function empItems(who, cur, list) {
+  if (!rsHas(cur, 'ed', who.n) || !Array.isArray(list)) return null;
+  const old = (Array.isArray(cur.products) ? cur.products : []).filter(isObj), byId = new Map(old.map(p => [p.id, p])), costOk = rsHas(cur, 'cs', who.n);
+  const inc = new Map(list.filter(p => isObj(p) && Number.isInteger(p.id) && p.id > 0).map(p => [p.id, p]));
+  const fields = p => { const o = {}; for (const k of ITEM_KEYS) if (k in p) o[k] = p[k]; if (!(Number(o.base) >= 0)) delete o.base; return o; };
+  const out = old.map(p => { const n = inc.get(p.id); if (!n) return p; // employees cannot delete items
+    const o = { ...p }; for (const k of ITEM_KEYS) { if (k in n) o[k] = n[k]; else delete o[k]; }
+    if (!(Number(o.base) >= 0)) o.base = p.base;
+    if (costOk && Number(n.cost) >= 0) o.cost = Number(n.cost);
+    return o; });
+  let added = 0;
+  for (const [id, n] of inc) {
+    if (byId.has(id) || ++added > 50 || typeof n.name !== 'string' || !n.name.trim() || !(Number(n.base) >= 0)) continue;
+    out.push({ id, ...fields(n), cost: costOk && Number(n.cost) >= 0 ? Number(n.cost) : Math.round(Number(n.base) * 55) / 100, img: null });
+  }
+  return out;
 }
 function dmerge(t, p) {
   for (const k in p) {
@@ -235,7 +256,7 @@ function empGc(cur, m) {
 
 // What each role may change. Admins: everything except staff/PINs (those use /api/users).
 // Employees: put orders on hold, record new sales, customer points, stock going down/up from sales, drawer counts.
-function allowed(who, id, cur, op) {
+function allowed(who, id, cur, op, g) { // g: pos_g, for employees' settings
   const role = who.role;
   const merge = isObj(op.merge) ? clean({ ...op.merge }) : {}, inc = isObj(op.inc) ? op.inc : {};
   if (id === 'pos_g') delete merge.users;
@@ -245,6 +266,9 @@ function allowed(who, id, cur, op) {
   if (id === 'pos_g') {
     const m = pick(merge, ['held']), q = empRcv(who, cur, merge.rcvq);
     if (q) m.rcvq = q;
+    const items = 'products' in merge ? empItems(who, cur || {}, merge.products) : null;
+    if (items) m.products = items;
+    if (items && isObj(merge.sup)) { const old = isObj(cur && cur.sup) ? cur.sup : {}, add = {}; for (const k of Object.keys(merge.sup).slice(0, 20)) if (!(k in old) && k.trim()) add[k] = {}; if (Object.keys(add).length) m.sup = add; } // new suppliers only
     const c = empCnt(who, cur, merge.cntq);
     if (c) m.cntq = c;
     return { merge: m, inc: {} };
@@ -252,7 +276,7 @@ function allowed(who, id, cur, op) {
   if (id === 'pos_cust') return { merge: { cust: empCust(cur && cur.cust, merge.cust) }, inc: {} };
   if (id === 'pos_cpn') return { merge: { c: empCpn(cur && cur.c, merge.c) }, inc: {} };
   if (id === 'pos_gc') return { merge: { cards: empGc(cur && cur.cards, merge.cards) }, inc: {} };
-  if (id.startsWith('pos_L_')) return { merge: pick(merge, ['dl']), inc: pick(inc, ['stock']) };
+  if (id.startsWith('pos_L_')) return { merge: pick(merge, rsHas(g, 'ed', who.n) ? ['dl', 'price'] : ['dl']), inc: pick(inc, ['stock']) };
   if (id.startsWith('pos_T_')) return { merge: { sh: empShift(who, id, cur, merge.sh) }, inc: {} };
   if (id.startsWith('pos_S_')) {
     const s = isObj(merge.sales) ? merge.sales : {}, ex = (cur && cur.sales) || {}, ok = {};
@@ -1217,11 +1241,12 @@ const routes = {
       if (op && op.id === 'pos_g' && isObj(op.merge) && Array.isArray(op.merge.locs) && op.merge.locs.length > bst.stores) delete op.merge.locs; // more stores than the plan: ignored
       if (op && dv && who.role !== 'admin' && ((String(op.id).startsWith('pos_S_') && !String(op.id).startsWith('pos_S_' + dv.loc + '_')) || (String(op.id).startsWith('pos_L_') && op.id !== 'pos_L_' + dv.loc))) op.id = ''; // employees: their till's store only
     }
-    let costs = null;
+    let costs = null, gs;
     const seq = await tx(async q => {
       for (const op of ops) {
         if (!op || !DOC_ID.test(op.id)) continue;
-        const cur = await getDoc(q, op.id), p = allowed(who, op.id, cur, op);
+        if (who.role !== 'admin' && gs === undefined) gs = await getDoc(q, 'pos_g');
+        const cur = await getDoc(q, op.id), p = allowed(who, op.id, cur, op, gs);
         if (!p) continue;
         if (op.id.startsWith('pos_T_') && isObj(p.merge.sh)) await keepSigs(q, cur, p.merge.sh, who);
         if (op.id.startsWith('pos_S_') && isObj(p.merge.sales)) { // new sales keep each item's unit cost at the time of sale, for profit reports
