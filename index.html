@@ -339,6 +339,36 @@ nav button.on{position:relative}
   :where(.bo) .bulkbar{top:58px}
 }
 @media print{body.bo{background:#fff}}
+
+/* Item page: put together */
+.fbtn{display:inline-block;border:1px solid var(--line);border-radius:9px;padding:8px 14px;cursor:pointer;font-weight:500;background:linear-gradient(180deg,var(--gl-top) 0%,rgba(255,255,255,0) 50%,var(--gl-sh) 100%),var(--surf);box-shadow:inset 0 1px 0 var(--gl-hi),0 1px 2px rgba(16,16,24,.08),0 2px 5px -2px rgba(16,16,24,.1)}
+.fbtn:hover{filter:brightness(1.03);border-color:color-mix(in srgb,var(--ink) 22%,var(--line))}
+button.add{border-style:dashed;background:transparent;box-shadow:none;color:var(--acc);font-weight:600}
+button.add:hover:not(:disabled){background:var(--soft);border-color:var(--acc)}
+button.dng{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 35%,var(--line))}
+button.dng:hover:not(:disabled){background:color-mix(in srgb,var(--warn) 8%,var(--surf));border-color:var(--warn)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.icol{display:flex;flex-direction:column;gap:16px;min-width:0;align-self:stretch}.acts.first{margin:0 0 4px}.icol>.panel:last-child{flex:1}
+.ionl{grid-column:1/-1}.ionl-a,.ionl-b{display:flex;flex-direction:column;gap:9px;min-width:0}
+@media(min-width:901px){.ionl{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);column-gap:28px;align-items:start}.ionl>h3{grid-column:1/-1}}
+.igrid .panel{gap:9px;padding:18px 20px}
+.igrid .panel>h3{font-size:17px;margin:-2px 0 6px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.igrid label.f{font-size:12.5px;margin:4px 0 -3px}
+.istats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media(min-width:1250px){.istats{grid-template-columns:repeat(8,minmax(0,1fr))}}@media(max-width:600px){.istats{grid-template-columns:repeat(2,minmax(0,1fr))}}.modal .istats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.istats>div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.istats span{font-size:12px;font-weight:600;color:var(--mute)}
+.istats b{font-family:"Bricolage Grotesque",Inter,sans-serif;font-size:22px;font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.istats small{font-size:12px;color:var(--mute)}
+.ibars{gap:6px;padding:4px 2px 0;margin:8px 0 4px}
+.ibars i{background:color-mix(in srgb,var(--acc) 55%,var(--surf));border-radius:5px 5px 2px 2px}
+.ibars .on i{background:var(--acc)}
+.ibars span{font-size:10.5px}
+.iadv{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:5px;font-size:14px}
+.iro{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.ipage .hd{position:sticky;top:0;z-index:3;margin:0 -24px 16px;padding:14px 24px;background:color-mix(in srgb,var(--bg) 94%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.ipage .in{padding-top:0}
+.ifoot button:not(.pri){min-width:96px}
+@media(max-width:700px){.ipage .hd{margin:0 -14px 12px;padding:10px 14px}}
 </style>
 </head>
 <body>
@@ -1181,16 +1211,16 @@ function pStats(p){
   rows.filter(r=>r.st>r.tgt*2&&r.st>3).forEach(r=>tips.push(esc(r.l.name)+' has '+r.st+', more than twice what it needs. Consider moving some to a store that is short.'));
   if(!tot.s90)tips.push('No sales in the last 90 days. Consider a discount or not reordering.');
   return`<div class="panel" style="grid-column:1/-1"><h3>Sales and stock advice</h3>
-  <div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">
-  ${[['Sold, 7 days',w7.q],['Sold, 30 days',w30.q],['Sold, 90 days',w90.q],['Sales, 30 days',money(w30.r)],['Profit, 30 days',money(prof)+(w30.r&&!Number.isNaN(prof)?' · '+Math.round(prof/w30.r*100)+'%':'')],['Customers',cu?cu+(cu?' · '+Math.round(rr*100)+'% came back':''):'none recorded'],['Last sold',new Date(last).toLocaleDateString([],{month:'short',day:'numeric'})]].map(x=>`<div class="stat"><b style="font-size:20px">${x[1]}</b><span class="mute">${x[0]}</span></div>`).join('')}</div>
-  <div class="bars" style="height:110px" aria-label="Units sold per week, last 12 weeks">${wk.map((q,i)=>`<div class="${i===11?'on':''}" title="${q} sold"><span>${q}</span><i style="height:${q/mx*100}%"></i><span>${i===11?'This wk':(11-i)+'w'}</span></div>`).join('')}</div>
+  <div class="istats">
+  ${[['Sold, 7 days',w7.q],['Sold, 30 days',w30.q],['Sold, 90 days',w90.q],['Last sold',new Date(last).toLocaleDateString([],{month:'short',day:'numeric'})],['Sales, 30 days',money(w30.r)],['Profit, 30 days',money(prof),w30.r&&!Number.isNaN(prof)?Math.round(prof/w30.r*100)+'% margin':''],['Customers',cu||'None',cu?Math.round(rr*100)+'% came back':'none recorded'],['In stock, all stores',p.nt?'Not tracked':S.locs.reduce((a,l)=>a+((p.L[l.id]||{}).stock||0),0)]].map(x=>`<div><span>${x[0]}</span><b>${x[1]}</b>${x[2]?`<small>${x[2]}</small>`:''}</div>`).join('')}</div>
+  <div class="bars ibars" style="height:120px" aria-label="Units sold per week, last 12 weeks">${wk.map((q,i)=>`<div class="${i===11?'on':''}" title="${q} sold"><span>${q}</span><i style="height:${q/mx*100}%"></i><span>${i===11?'This wk':(11-i)+'w'}</span></div>`).join('')}</div>
   <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th class="num">Sells per week</th><th class="num">In stock</th><th class="num">Lasts</th><th class="num">Suggested to carry</th><th class="num">On order</th><th class="num">Order</th></tr></thead><tbody>
   ${rows.map(r=>`<tr><td>${esc(r.l.name)}</td><td class="num">${(r.a.rate*7).toFixed(1)}</td><td class="num ${r.st<r.tgt?'low':''}">${p.nt?'Not tracked':r.st}</td><td class="num">${isFinite(r.left)?Math.floor(r.left)+' days':'–'}</td><td class="num"><b>${r.tgt}</b></td><td class="num">${r.oo||'–'}</td><td class="num">${r.ord||'–'}</td></tr>`).join('')}</tbody></table></div>
   ${isAdmin()?roForm(p,rows):''}
-  <div style="background:var(--bg);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px"><b>Advice</b>${tips.map(t=>`<span>• ${t}</span>`).join('')}</div>
+  <div class="iadv"><b>Advice</b>${tips.map(t=>`<span>• ${t}</span>`).join('')}</div>
   <span class="mute" style="font-size:13px">Based on sales at each store, with recent weeks counting more. Assumes delivery takes <input type="number" min="0" max="60" value="${LEAD.d}" style="width:56px;display:inline-block" aria-label="Delivery days" onchange="LEAD.d=Math.max(0,parseInt(this.value)||0);try{localStorage.setItem('till-lead',JSON.stringify(LEAD))}catch(e){};$('#pstats').outerHTML=pStatsBox(${p.id})"> days and you order every <input type="number" min="1" max="60" value="${LEAD.c}" style="width:56px;display:inline-block" aria-label="Days between orders" onchange="LEAD.c=Math.max(1,parseInt(this.value)||1);try{localStorage.setItem('till-lead',JSON.stringify(LEAD))}catch(e){};$('#pstats').outerHTML=pStatsBox(${p.id})"> days.</span></div>`}
 // Re-order from the item's stats: quantities per store go onto a draft purchase order for the item's supplier at that store.
-function roForm(p,rows){return`<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px"><b>Re-order</b>
+function roForm(p,rows){return`<div class="iro"><b>Re-order</b>
   <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end">${rows.map(r=>`<label style="display:flex;flex-direction:column;gap:2px"><span class="mute" style="font-size:13px">${esc(r.l.name)}</span><input id="ro_${r.l.id}" type="number" min="0" step="1" style="width:90px" value="${r.ord||0}" aria-label="Quantity to order for ${esc(r.l.name)}"></label>`).join('')}
   <button class="pri" onclick="pReorder(${p.id})">Add to purchase order</button></div>
   <span class="mute" style="font-size:13px">Supplier: <b>${esc(p.sup||'Unassigned')}</b>. Goes on a draft order for each store (added to an existing draft for the same supplier), ready to check and send under Orders.</span></div>`}
@@ -2236,7 +2266,7 @@ function rcDraw(){const r=RCE,sample=S.sales.slice(-1)[0]||{no:S.receiptNo+1,at:
   <div style="display:grid;grid-template-columns:minmax(280px,1fr) minmax(280px,360px);gap:20px;align-items:start">
   <div class="panel" style="display:flex;flex-direction:column;gap:6px">
    <label class="f">Logo</label><div style="display:flex;gap:10px;align-items:center">${r.logo?`<img src="${r.logo}" alt="Logo" style="max-height:60px;max-width:180px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px">`:'<span class="mute">No logo</span>'}
-    <label class="btn"><input type="file" accept="image/*" style="display:none" onchange="rcLogo(this)"><span style="display:inline-block;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;background:var(--surf)">${r.logo?'Change':'Upload logo'}</span></label>${r.logo?`<button onclick="RCE.logo='';RCE.lr=null;rcDraw()">Remove</button>`:''}</div>
+    <label class="btn"><input type="file" accept="image/*" style="display:none" onchange="rcLogo(this)"><span class="fbtn">${r.logo?'Change':'Upload logo'}</span></label>${r.logo?`<button onclick="RCE.logo='';RCE.lr=null;rcDraw()">Remove</button>`:''}</div>
    <span class="mute" style="font-size:12px">A simple logo on a white or clear background works best. Receipt printers print it in black and white.</span>
    ${f('name','Business name','Bill Bex')}${f('addr',S.locs.length>1?'Address (used for every store unless set below)':'Address','Street, city, state ZIP',1)}
    <div class="two"><div>${f('phone','Phone','(206) 555-0100')}</div><div>${f('web','Website or Instagram','billbex.com')}</div></div>${f('taxid','Tax ID (optional)','')}
@@ -2409,16 +2439,22 @@ function prodModal(id){
   <div class="hd"><button onclick="closeM()" aria-label="Back to items">← Items</button><h2>${id?esc(p.name):'New item'}</h2>${id?`<button onclick="labelModal([${id}])">Print label</button>`:''}</div>
   <div class="igrid">
   ${id&&canStats()?pStatsBox(id):''}
-  <div class="panel"><h3>Details</h3>
+  <div class="icol"><div class="panel"><h3>Details</h3>
     <label class="f" for="pn">Name</label><input id="pn" value="${esc(p.name)}">
     <div class="two"><div><label class="f" for="pc">Category</label><input id="pc" list="pcl" value="${esc(p.cat)}"><datalist id="pcl">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
     <div><label class="f" for="psup">Supplier</label><input id="psup" list="sl2" value="${esc(p.sup||'')}"><datalist id="sl2">${Object.keys(S.sup).map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div></div>
     <label class="f" for="ptg">Tags, separated by commas</label><input id="ptg" placeholder="e.g. clearance, fruity" value="${esc((p.tags||[]).join(', '))}">
     <div class="two"><div><label class="f" for="pvg">Variant group (optional)</label><input id="pvg" placeholder="e.g. Elf Bar BC5000" value="${esc(p.vg||'')}"></div><div><label class="f" for="pvn">This variant</label><input id="pvn" placeholder="e.g. Blue Razz" value="${esc(p.vn||'')}"></div></div>
-    ${id?`<button type="button" onclick="vAdd(${id})">+ Add another flavour / size of this item</button>`:''}
+    ${id?`<button type="button" class="add" onclick="vAdd(${id})">+ Add another flavour / size of this item</button>`:''}
     ${seeCost()?`<label class="f" for="pcst">Unit cost</label><input id="pcst" type="number" step="0.01" min="0" value="${p.cost??''}">`:''}
   </div>
-  <div class="panel"><h3>Price and stock</h3>
+  <div class="panel"><h3>Barcodes</h3>
+    <label class="f" for="pbc">Single barcodes (each scan adds 1)</label><input id="pbc" placeholder="Scan each one here, separated by commas" value="${esc((p.bc||[]).join(', '))}" onkeydown="if(event.key==='Enter'){event.preventDefault();if(this.value&&!/,\s*$/.test(this.value))this.value+=', '}">
+    <label class="f">Pack / bundle barcodes (scanning one adds the quantity next to it)</label>
+    <div id="pkrows" style="display:flex;flex-direction:column;gap:6px">${[...(p.pk||[]),{}].map(k=>pkRow(k.c,k.n)).join('')}</div>
+    <button type="button" class="add" onclick="pkAdd()">+ Add pack barcode</button>
+  </div></div>
+  <div class="icol">  <div class="panel"><h3>Price and stock</h3>
     <label class="chk"><input id="par" type="checkbox" ${p.na?'':'checked'}> Age restricted (ID check at checkout)</label>
     <label class="chk"><input id="pdc" type="checkbox" ${p.nd?'':'checked'}> Can be discounted</label>
     <label class="chk"><input id="ptx" type="checkbox" ${p.tx?'checked':''}> Tax exempt (no sales tax)</label>
@@ -2427,30 +2463,24 @@ function prodModal(id){
     <label class="chk"><input id="psn" type="checkbox" ${p.sn?'checked':''}> Ask for the serial number when it's sold</label>
     ${A?`<label class="chk"><input id="pqk" type="checkbox" ${id&&QK().includes(id)?'checked':''}> ★ Quick key on the Register</label>`:''}
     <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th>Price</th><th>Stock</th></tr></thead><tbody>${S.locs.map(row).join('')}</tbody></table></div>
+    ${S.locs.length>1?`<div class="acts first"><button type="button" class="pri" onclick="samePrice()">Use the first price at every store</button></div>`:''}
     ${lockSt?`<span class="mute" style="font-size:13px">Stock can't be changed here. Use <b>Receive stock</b> or <b>Count stock</b> on the Inventory page, and an admin approves it.</span>`:!A?`<span class="mute" style="font-size:13px">Starting stock is sent to an admin to approve before it's added.</span>`:''}
     <div class="row" style="align-items:center;gap:10px"><label for="pmin" style="flex:1">Low-stock level <span class="mute" style="font-size:13px;display:block">The item shows as low, and you get the low-stock email, when stock is at or below this. Empty = 5.</span></label><input id="pmin" type="number" min="0" step="1" placeholder="5" style="width:90px" value="${p.min>0?p.min:''}"></div>
-    ${id?`<button type="button" onclick="histModal(${id})">Stock history for this item</button>`:''}
     ${S.locs.length<2?`<span class="mute" style="font-size:13px">To set a different price for another store, add the store under <b>Manage → Locations</b>.</span>`:''}
-    ${S.locs.length>1?`<button onclick="samePrice()">Use the first price at every store</button>`:''}
-    <button type="button" onclick="priceCheck()">Price check online</button><div id="pcx"></div>
-  </div>
-  <div class="panel"><h3>Barcodes</h3>
-    <label class="f" for="pbc">Single barcodes (each scan adds 1)</label><input id="pbc" placeholder="Scan each one here, separated by commas" value="${esc((p.bc||[]).join(', '))}" onkeydown="if(event.key==='Enter'){event.preventDefault();if(this.value&&!/,\s*$/.test(this.value))this.value+=', '}">
-    <label class="f">Pack / bundle barcodes (scanning one adds the quantity next to it)</label>
-    <div id="pkrows" style="display:flex;flex-direction:column;gap:6px">${[...(p.pk||[]),{}].map(k=>pkRow(k.c,k.n)).join('')}</div>
-    <button type="button" onclick="pkAdd()">+ Add pack barcode</button>
-  </div>
-  <div class="panel"><h3>Selling online</h3>
+    <div class="acts"><button type="button" onclick="priceCheck()">Price check online</button>${id?`<button type="button" onclick="histModal(${id})">Stock history</button>`:''}</div><div id="pcx"></div>
+  </div></div>
+  <div class="panel ionl"><h3>Selling online</h3><div class="ionl-a">
     ${A?'':'<span class="mute" style="font-size:13px">Only an admin can change the picture.</span>'}
     <div style="display:${A?'flex':'none'};flex-direction:column;gap:6px"><label class="f">Picture (shown on your online shop)</label>
     <div style="display:flex;gap:12px;align-items:center"><div id="pimgv" style="width:150px;height:150px;flex:none;border:1px dashed var(--line);border-radius:12px;display:grid;place-items:center;overflow:hidden;background:var(--bg)">${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}${BIZ!=='main'?'&b='+BIZ:''}" alt="" style="width:100%;height:100%;object-fit:contain;background:#fff">`:'<span class="mute" style="font-size:12px">No picture</span>'}</div>
-    <div style="display:flex;flex-direction:column;gap:6px"><label class="btn" style="display:inline-block"><input id="pimgf" type="file" accept="image/*" style="display:none" onchange="imgPick(this)"><span style="display:inline-block;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;background:var(--surf)">${p.img?'Change picture':'Add picture'}</span></label>
-    <label class="btn" style="display:inline-block"><input type="file" accept="image/*" capture="environment" style="display:none" onchange="imgPick(this)"><span style="display:inline-block;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;background:var(--surf)">Take photo</span></label>
+    <div style="display:flex;flex-direction:column;gap:6px"><label class="btn" style="display:inline-block"><input id="pimgf" type="file" accept="image/*" style="display:none" onchange="imgPick(this)"><span class="fbtn">${p.img?'Change picture':'Add picture'}</span></label>
+    <label class="btn" style="display:inline-block"><input type="file" accept="image/*" capture="environment" style="display:none" onchange="imgPick(this)"><span class="fbtn">Take photo</span></label>
     <button type="button" onclick="imgClear()">Remove picture</button></div></div>
     <div id="pbgbox" style="display:none;flex-direction:column;gap:6px"><label class="chk"><input id="pbg" type="checkbox" checked onchange="imgProcess()"> Remove background (white, item centred)</label>
      <label class="mute" style="font-size:13px;display:flex;gap:8px;align-items:center">Strength <input id="pbgs" type="range" min="0" max="100" value="50" style="flex:1" onchange="imgProcess()" aria-label="Background removal strength"></label>
      <span id="pbgm" class="mute" style="font-size:13px"></span><span class="mute" style="font-size:12px">Works best with the item on a plain background. If part of the item disappears, lower the strength. The picture is saved when you save the item and goes to your online shop on the next sync.</span></div>
     </div>
+    </div><div class="ionl-b">
     <label class="chk"><input id="pweb" type="checkbox" ${p.web?'checked':''} onchange="$('#chans').classList.toggle('off',!this.checked);$('#chans').querySelectorAll('input,textarea').forEach(e=>e.disabled=!this.checked)"> Sell this item online</label>
     <div id="chans" class="chans ${p.web?'':'off'}"><span class="mute" style="font-size:13px">Where to sell it:</span>
       ${CHANS.map(([k,n])=>`<label class="chk"><input class="pch" type="checkbox" value="${k}" ${ch.includes(k)?'checked':''} ${p.web?'':'disabled'}> ${n}</label>`).join('')}
@@ -2459,9 +2489,9 @@ function prodModal(id){
       <label class="f" for="pmeta">Meta description (shown under the link in Google)</label><textarea id="pmeta" rows="2" maxlength="300" style="resize:vertical" placeholder="One or two sentences, about 150 characters" oninput="$('#pmetan').textContent=this.value.length+' / 160'+(this.value.length>160?' · Google may cut it off':'')" ${p.web?'':'disabled'}>${esc(p.meta||'')}</textarea>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="pmetan" class="mute" style="font-size:12px">${(p.meta||'').length} / 160</span><button type="button" onclick="const d=$('#pdesc').value.replace(/\\s+/g,' ').trim();if(!d){toast('Write the description first');return}let m=d.length>155?d.slice(0,155).replace(/\\s+\\S*$/,'')+'…':d;$('#pmeta').value=m;$('#pmeta').oninput()">Fill from description</button></div>
     </div>
+  </div></div>
   </div>
-  </div>
-  <div class="ifoot"><button class="pri big" onclick="saveProd(${id||0})">Save item</button><button onclick="closeM()">Cancel</button>${id&&A?`<button onclick="delProd(${id})" style="color:var(--warn)">Delete item</button>`:''}</div>
+  <div class="ifoot"><button class="pri big" onclick="saveProd(${id||0})">Save item</button><button onclick="closeM()">Cancel</button>${id&&A?`<button class="dng" onclick="delProd(${id})">Delete item</button>`:''}</div>
   </div></div>`;
   if(!id)$('#pn').focus();
 }
