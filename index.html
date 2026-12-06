@@ -915,22 +915,34 @@ function tsCsv(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='timesheet-'+dkey(wkStart(TW))+'.csv';a.click()}
 /* ---- end time clock ---- */
 function drawerV(){
+  // Employees count blind: they only enter the cash they counted. Sales totals and expected cash stay with admins.
   const k=dkey(Date.now()),cl=DY()[k]||{},c=((cl.tills||{})[me.n])||{},lock=!!cl.closed,done=c.counted!=null;
-  return`<div class='top'><div><div class='mute'>${new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})} · ${esc(locName())}</div><h2>My cash drawer</h2></div></div>
-  <div class='panel' style='max-width:460px;display:flex;flex-direction:column;gap:10px'>
-    <b>${esc(me.n)}</b>
+  return`<div class='top'><div><div class='mute'>${new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})} · ${esc(locName())}</div><h2>End of day: count my cash</h2></div></div>
+  <div class='panel' style='max-width:520px;display:flex;flex-direction:column;gap:14px;padding:24px'>
+    <b style='font-size:18px'>${esc(me.n)}</b>
     ${lock?`<div class='mute'>An admin has closed today. Your count can no longer be changed.</div>`:''}
-    <label class='mute' for='dfl'>Opening float (cash in the drawer at the start of your shift)</label>
-    <input id='dfl' type='number' step='0.01' min='0' inputmode='decimal' value='${c.float??''}' ${lock?'disabled':''} onchange='mySet("float",this.value)'>
-    <label class='mute' for='dct'>Counted cash at the end of your shift</label>
-    <input id='dct' type='number' step='0.01' min='0' inputmode='decimal' value='${c.counted??''}' ${lock?'disabled':''} onchange='mySet("counted",this.value)'>
-    <div class='${done?'':'mute'}'>${done?'✓ Count saved: '+money(c.counted)+(c.at?' at '+new Date(c.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''):'Not counted yet.'}</div>
-    <span class='mute'>Count every note and coin in your drawer, including the float. An admin checks your count against your sales on the Daily page.</span>
+    ${done?`<div style='display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-radius:14px;background:var(--soft)'><span>✓ Count submitted${c.at?' at '+new Date(c.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}</span><b style='font-size:24px'>${money(c.counted)}</b></div>`:''}
+    ${lock?'':`<label class='mute' for='dct' style='font-weight:700'>${done?'Count again? Enter the new total':'Total cash in your drawer'}</label>
+    <input id='dct' class='payIn' type='number' step='0.01' min='0' inputmode='decimal' placeholder='0.00' onkeydown='if(event.key==="Enter")mySubmit()'>
+    <span class='mute' style='font-size:14px'>Count every note and coin in your drawer, then enter the total.</span>
+    <button class='pri big' onclick='mySubmit()'>${done?'Submit new count':'Submit count'}</button>`}
+    ${done?`<button onclick='cntSlip()'>Print my count slip to sign</button>`:''}
   </div>`}
-function mySet(f,v){if(!me||isAdmin())return;const k=dkey(Date.now()),d=DY()[k]=DY()[k]||{};
+function mySubmit(){if(!me||isAdmin())return;const e=$('#dct'),v=e?e.value.trim():'';
+  if(v===''){toast('Enter the cash you counted');if(e)e.focus();return}
+  const x=parseFloat(v);if(isNaN(x)||x<0){toast('Enter an amount of 0 or more');return}
+  const k=dkey(Date.now()),d=DY()[k]=DY()[k]||{};
   if(d.closed){toast('Today is closed. Ask an admin to reopen it.');render();return}
-  const x=v===''?null:parseFloat(v);if(x!=null&&(isNaN(x)||x<0)){toast('Enter an amount of 0 or more');return}
-  d.tills=d.tills||{};const t=d.tills[me.n]=d.tills[me.n]||{};t[f]=x;if(f==='counted')t.at=x==null?null:Date.now();save();render();toast(f==='counted'?(x==null?'Count cleared':'Count saved'):'Float saved')}
+  if(!confirm('Submit '+money(x)+' as your counted cash?'))return;
+  d.tills=d.tills||{};const t=d.tills[me.n]=d.tills[me.n]||{};t.counted=Math.round(x*100)/100;t.at=Date.now();save();render();toast('Count submitted');cntSlip()}
+// The paper the employee signs: only their name, store, date, time and the cash they counted.
+function cntSlip(){if(!me)return;const k=dkey(Date.now()),c=(((DY()[k]||{}).tills||{})[me.n])||{};if(c.counted==null){toast('Submit your count first');return}
+  const at=new Date(c.at||Date.now()),L=(a,b)=>`<div class='row'><span>${a}</span><b>${b}</b></div>`;
+  modal(`<div class='eod'><div style='text-align:center'><b style='font-size:18px'>BILL BEX</b><br>${esc(locName())}<br>End of day cash count</div>
+  <div style='margin-top:14px;display:flex;flex-direction:column;gap:6px'>${L('Employee',esc(me.n))}${L('Date',at.toLocaleDateString([],{weekday:'long',year:'numeric',month:'long',day:'numeric'}))}${L('Time counted',at.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))}</div>
+  <div style='margin:16px 0;padding:14px;border:2px solid var(--ink);border-radius:10px;display:flex;justify-content:space-between;align-items:center'><span style='font-weight:700'>Cash counted</span><b style='font-size:26px'>${money(c.counted)}</b></div>
+  <div style='display:flex;gap:24px;margin-top:44px'><div style='flex:1;border-top:1px solid var(--ink);padding-top:4px'>Employee signature</div><div style='flex:1;border-top:1px solid var(--ink);padding-top:4px'>Manager signature</div></div></div>
+  <div class='two'><button class='pri' onclick='window.print()'>Print</button><button onclick='closeM()'>Done</button></div>`)}
 /* ---- Render server: shared data in Postgres ---- */
 let SRV=null,srvState=/^https?:$/.test(location.protocol)?'checking':'off',stok='',sseq=0,SD={},sdirty=false,spollT=0;
 try{stok=sessionStorage.getItem('till-tok')||''}catch(e){}
@@ -1606,8 +1618,10 @@ function cntHistory(){const L=Object.entries(CH()).sort((a,b)=>b[1].at-a[1].at).
 // Employee page access is stored as lists of names in S.rset: v_<page> (view the page, read only).
 // Actions: rc = receive stock, ct = count stock. Register: dw = open the cash drawer with no sale, dc = type a manual discount. cs = see unit costs (and cost-based figures like profit).
 const BO_PAGES=[['inventory','Inventory'],['customers','Customers'],['orders','Orders'],['reports','Reports'],['daily','Daily'],['insights','Insights'],['dashboard','Dashboard']];
-const ACC_COLS=[...BO_PAGES.map(([v,t])=>['v_'+v,t,'Pages']),['st','Item stats','Pages'],['ed','Add and edit items','Actions'],['rc','Receive stock','Actions'],['ce','Edit customers','Actions'],['ct','Count stock','Actions'],['lc','Change store','Register'],['dw','Open cash drawer','Register'],['dc','Manual discounts','Register'],['cs','See costs','Costs']];
+const ACC_COLS=[...BO_PAGES.map(([v,t])=>['v_'+v,v==='daily'?'End of day statement & Daily':t,'Pages']),['st','Item stats','Pages'],['ed','Add and edit items','Actions'],['rc','Receive stock','Actions'],['ce','Edit customers','Actions'],['ct','Count stock','Actions'],['lc','Change store','Register'],['dw','Open cash drawer','Register'],['dc','Manual discounts','Register'],['cs','See costs','Costs']];
 const canCustEd=()=>isAdmin()||(!!me&&rsHas('ce',me.n));// employees may add customers and fill in empty details; changing saved details needs this
+// End of day statement and the Daily page: admins always; employees only when an admin ticks it in Staff and access.
+const canEod=()=>isAdmin()||(!!me&&rsHas('v_daily',me.n));
 const canLoc=()=>isAdmin()||(!!me&&rsHas('lc',me.n)),canDrawer=()=>isAdmin()||(!!me&&rsHas('dw',me.n)),canDisc=()=>isAdmin()||(!!me&&rsHas('dc',me.n));
 function rsAll(k,on){const emp=users().filter(u=>u.role!=='admin').map(u=>u.n);S.rset={...RS(),[k]:on?emp:[]};save();render()}
 // Security: weak admin PINs, recent sign-ins and blocked attempts, and signing out every other device.
@@ -1775,7 +1789,7 @@ function moreMenu(){modal(`<b>More</b>
    ${canEd()?`<button onclick="regNewItem()"><i>➕</i><span>Add a new item</span></button>`:''}
    ${isAdmin()||empRcv()?`<button onclick="closeM();rcvOpen()"><i>📦</i><span>Receive stock</span></button>`:''}
    <button onclick="dispOpen()"><i>🖥</i><span>Customer screen</span></button>
-   ${isAdmin()?`<button onclick="closeM();eod(dkey(Date.now()))"><i>📊</i><span>End of day</span></button>`:`<button onclick="closeM();setView('drawer')"><i>🧮</i><span>Count my drawer</span></button>`}</div>
+   ${isAdmin()?'':`<button onclick="closeM();setView('drawer')"><i>🧮</i><span>End of day: count my cash</span></button>`}${canEod()?`<button onclick="closeM();eod(dkey(Date.now()))"><i>📊</i><span>End of day statement</span></button>`:''}</div>
   <button onclick="closeM()">Close</button>`)}
 
 /* ---- Gift cards and store credit (S.gc, saved in its own document) ---- */
@@ -3343,6 +3357,7 @@ function balPanel(){
   <table><thead><tr><th>Cashier</th><th class='num'>Days counted</th><th class='num'>Expected</th><th class='num'>Counted</th><th class='num'>Over / short</th><th class='num'>Short days</th><th class='num'>Over days</th></tr></thead><tbody>${sm.map(b=>`<tr><td>${esc(b.n)}</td><td class='num'>${b.days}</td><td class='num'>${money(b.exp)}</td><td class='num'>${money(b.cnt)}</td><td class='num ${dcls(b.diff)}'>${dtxt(b.diff)}</td><td class='num'>${b.sh}</td><td class='num'>${b.ov}</td></tr>`).join('')}</tbody></table>
   <h3 style='margin:14px 0 6px'>Each count</h3><table><thead><tr><th>Date</th><th>Cashier</th><th class='num'>Expected</th><th class='num'>Counted</th><th class='num'>Difference</th></tr></thead><tbody>${det.slice().reverse().map(r=>`<tr><td>${r.k}</td><td>${esc(r.n)}</td><td class='num'>${money(r.exp)}</td><td class='num'>${money(r.counted)}</td><td class='num ${dcls(r.diff)}'>${dtxt(r.diff)}</td></tr>`).join('')}</tbody></table></div>`}
 function eod(k){
+  if(!canEod()){toast('Only an admin can see the end of day statement');return}
   dayK=k;const t=dayStats(k),cl=DY()[k]||{},netS=t.sub-t.disc-t.refNet,gp=netS-t.cogs,rows=tillRows(k).filter(r=>r.counted!=null||r.sales||r.ref),cnt=rows.filter(r=>r.diff!=null),sumD=cnt.reduce((a,r)=>a+r.diff,0);
   const items={};LS().filter(s=>dkey(s.at)===k).forEach(s=>s.lines.forEach(l=>{const o=items[l.name]=items[l.name]||{q:0,r:0};o.q+=l.qty;o.r+=l.qty*l.price}));
   const top=Object.entries(items).sort((a,b)=>b[1].r-a[1].r).slice(0,5),refs=LS().filter(s=>s.refunded&&dkey(s.refAt||s.at)===k);
@@ -3882,7 +3897,7 @@ function editAdj(p,loc,from,to){if(from===to||p.nt)return;ADJ()[nid()]={at:Date.
 ['rpClear','rpClear2','amOpen','amSave','rtsModal','rtsDone','lossModal','lsaModal','lsaSave','lsaTest','exAddNow','exRemove'].forEach(f=>{const o=window[f];window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 // Employees ticked "Add and edit items" may open and save the item page (stock and other stores stay locked inside it).
 // Moving stock between stores is open to employees too: it waits for an admin to approve it.
-const EMP_FN={prodModal:()=>canEd(),saveProd:()=>canEd(),xferModal:()=>!!me,xfer:()=>!!me,xferHint:()=>!!me};
+const EMP_FN={dclose:()=>canEod(),zOpen:()=>canEod(),prodModal:()=>canEd(),saveProd:()=>canEd(),xferModal:()=>!!me,xfer:()=>!!me,xferHint:()=>!!me};
 ['prodModal','saveProd','delProd','locIdle','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locCopyBtn','custImport','custApply','custExport','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
  'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','rpTabCsv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate','eslSetup','eslSave','eslTest','eslSend','eslCsv','rcModal','rdSave','tagModal','tagRen','tagDel','devModal','devCode','devEdit','billModal','billGo','billStores','intModal','intSave'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
