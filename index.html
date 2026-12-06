@@ -38,6 +38,30 @@ nav button.on{background:var(--soft);color:var(--acc)}
 .cl{font-size:11px;color:var(--mute);text-align:center;padding:0 6px;line-height:1.25;max-width:84px}
 @media(max-width:700px){nav button{width:auto;flex:1;min-width:0;font-size:11px}}
 .modal>div:has(.eod){max-width:640px}
+.modal>div:has(.pay){max-width:880px;padding:0;gap:0}
+.pay{display:grid;grid-template-columns:320px minmax(0,1fr);min-height:420px}
+.payL{background:var(--bg);padding:24px;display:flex;flex-direction:column;gap:14px;border-right:1px solid var(--line);border-radius:16px 0 0 0}
+.payTot{display:flex;flex-direction:column;gap:2px}.payTot span{font-size:14px;color:var(--mute);font-weight:600}
+.payTot b{font-size:46px;font-weight:800;letter-spacing:-.03em;line-height:1.05}.payTot small{color:var(--mute);font-size:14px}
+.paySum{display:flex;flex-direction:column;gap:4px;padding:10px 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)}.paySum .row{font-size:15px}
+.payLbl{font-size:13px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.payM{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.payM .pm{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;font-size:16px;font-weight:700;border-radius:14px;border:2px solid var(--line);background:var(--surf);color:var(--ink)}
+.payM .pm svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.8}
+.payM .pm.on{border-color:var(--acc);background:var(--soft);color:var(--acc)}
+.payR{padding:24px;display:flex;flex-direction:column;gap:14px}
+.payIn{font-size:34px!important;font-weight:700;padding:14px 16px!important;text-align:right;border-radius:14px!important}
+.payQ{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}.payQ button{padding:16px 8px;font-size:18px;font-weight:700;border-radius:14px}
+.payChg{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-radius:14px;background:var(--soft)}.payChg span{font-size:17px;font-weight:600}.payChg b{font-size:34px;font-weight:800;color:var(--good)}
+.payRest b{font-size:22px}
+.payR .panel{padding:16px!important;gap:12px!important;border-radius:16px}.payR .panel .row{font-size:16px}.payR .panel>.row:first-child b{font-size:18px}
+.payR #spv{font-size:28px;font-weight:700;padding:12px 14px;text-align:right;border-radius:14px}.payR .panel button{padding:14px 10px;font-size:16px;font-weight:700;border-radius:12px}.payR .panel button.x{padding:6px 12px;font-size:14px}
+.payIn::-webkit-outer-spin-button,.payIn::-webkit-inner-spin-button,.payR #spv::-webkit-outer-spin-button,.payR #spv::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}.payIn,.payR #spv{-moz-appearance:textfield}
+.payMsg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:var(--mute);font-size:16px;padding:24px;border:2px dashed var(--line);border-radius:16px}
+.payMsg svg{width:48px;height:48px;stroke:currentColor;fill:none;stroke-width:1.5}.payMsg b{font-size:34px;color:var(--ink)}
+.payF{display:grid;grid-template-columns:160px 1fr;gap:12px;padding:16px 24px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--surf)}
+.payF button{padding:18px;font-size:18px;font-weight:700;border-radius:14px}.payF .pri{font-size:20px}
+@media(max-width:760px){.pay{grid-template-columns:1fr}.payL{border-right:0;border-bottom:1px solid var(--line);border-radius:16px 16px 0 0}.payM{grid-template-columns:repeat(4,1fr)}.payM .pm{padding:12px 4px;font-size:14px}.payF{grid-template-columns:1fr 2fr}.payTot b{font-size:38px}}
 .locbar{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-bottom:8px}.locbar select{width:auto}
 main{padding:20px 24px;min-width:0}
 .top{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:6px;flex-wrap:wrap}
@@ -1037,18 +1061,32 @@ function payModal(){
   const c0=calc(0);if(method==='ebt'&&!c0.elig)method='cash';
   const c=calc(curEbt()),E=method==='ebt',rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004,cashDue=SP?0:E?(rest>.004&&ebtRest==='cash'?rest:0):method==='cash'?c.total:0,t=cashDue;
   const cardNow=!SP&&(method==='card'||(E&&rest>.004&&ebtRest==='card'))?rest:0,PX=paxOn()&&cardNow>.004;
-  const mb=(m,l)=>`<button class="${method===m?'pri':''}" onclick="method='${m}';${m==='ebt'?'ebtAmt=null;':''}payModal()">${l}</button>`;
-  modal(`<b>Take payment</b><div class="tot">${money(c.total)}</div>
-  <div style="display:grid;grid-template-columns:repeat(${c0.elig?5:4},1fr);gap:8px">${mb('cash','Cash')}${mb('card','Card')}${mb('split','Split')}<button onclick="gcPay()">Gift card</button>${c0.elig?mb('ebt','EBT'):''}</div>
+  const PI={cash:'<svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/></svg>',
+    card:'<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>',
+    split:'<svg viewBox="0 0 24 24"><path d="M12 3v7M12 10l-6 6v5M12 10l6 6v5"/></svg>',
+    gc:'<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M3 12h18M12 8v13M12 8c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/></svg>',
+    ebt:'<svg viewBox="0 0 24 24"><path d="M5 11h14l-1.5 9h-11z"/><path d="M8 11l4-7 4 7"/></svg>'};
+  const mb=(m,l)=>`<button class="pm ${method===m?'on':''}" onclick="method='${m}';${m==='ebt'?'ebtAmt=null;':''}payModal()">${PI[m]}<span>${l}</span></button>`;
+  const nItems=cart.reduce((a,l)=>a+l.qty,0),dueNow=SP?rest:E?rest:c.total;
+  const sumRow=(l,v,st)=>`<div class="row"${st?` style="${st}"`:''}><span>${l}</span><span>${v}</span></div>`;
+  modal(`<div class="pay">
+  <div class="payL">
+    <div class="payTot"><span>Total to pay</span><b>${money(c.total)}</b><small>${nItems} item${nItems===1?'':'s'}${cust?' · '+esc(cust):''}</small></div>
+    <div class="paySum">${sumRow('Subtotal',money(c.sub))}${c.d>.004?sumRow('Discounts','−'+money(c.d),'color:var(--good)'):''}${sumRow('Tax',money(c.tax))}${c.ebt>.004?sumRow('Paid by EBT','−'+money(c.ebt),'color:var(--good)'):''}</div>
+    <div class="payLbl">Payment method</div>
+    <div class="payM">${mb('cash','Cash')}${mb('card','Card')}${mb('split','Split')}<button class="pm" onclick="gcPay()">${PI.gc}<span>Gift card</span></button>${c0.elig?mb('ebt','EBT'):''}</div>
+  </div>
+  <div class="payR">
   ${E?`<div class="row"><span class="mute">EBT eligible items</span><b>${money(c.elig)}</b></div>
-    <label class="mute" for="ebtv">Amount charged to the EBT card</label><input id="ebtv" type="number" min="0" max="${c.elig}" step="0.01" value="${c.ebt.toFixed(2)}" onchange="ebtAmt=Math.max(0,+this.value||0);payModal()">
+    <label class="payLbl" for="ebtv">Amount charged to the EBT card</label><input id="ebtv" class="payIn" type="number" min="0" max="${c.elig}" step="0.01" value="${c.ebt.toFixed(2)}" onchange="ebtAmt=Math.max(0,+this.value||0);payModal()">
     ${c0.tax-c.tax>.004?`<div class="row mute"><span>Tax not charged on EBT items</span><span>−${money(c0.tax-c.tax)}</span></div>`:''}
-    ${rest>.004?`<div class="row"><span>Rest to pay</span><b>${money(rest)}</b></div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><button class="${ebtRest==='cash'?'pri':''}" onclick="ebtRest='cash';payModal()">Rest in cash</button><button class="${ebtRest==='card'?'pri':''}" onclick="ebtRest='card';payModal()">Rest by card</button><button class="${ebtRest==='split'?'pri':''}" onclick="ebtRest='split';payModal()">Split the rest</button></div>`:'<div class="mute">The EBT card covers the whole order.</div>'}`:''}
-  ${SP?splitBox(rest):cashDue?`<input id="tend" type="number" min="0" step="0.01" placeholder="Cash received" value="${esc(tendV)}" oninput="chgDue(${t})">
-    <div class="quick"><button onclick="tend(${t})">Exact</button>${[5,10,20,50,100].filter(n=>n>=t).slice(0,3).map(n=>`<button onclick="tend(${n})">$${n}</button>`).join('')}</div>
-    <div class="row"><span class="mute">Change due</span><b id="due">${money(0)}</b></div>`:E?'<div class="empty">Run the EBT card'+(rest>.004?(PX?' on your EBT reader, then tap the button below to send the rest to the card terminal.':' and then the card'):'')+(PX?'':' on your reader, then confirm.')+'</div>':method==='split'?'':PX?'<div class="empty">Tap the button below to send the amount to the card terminal.</div>':'<div class="empty">Run the card on your reader, then confirm.</div>'}
+    ${rest>.004?`<div class="row payRest"><span>Rest to pay</span><b>${money(rest)}</b></div><div class="payQ">${['cash','card','split'].map(k=>`<button class="${ebtRest===k?'pri':''}" onclick="ebtRest='${k}';payModal()">${{cash:'Rest in cash',card:'Rest by card',split:'Split the rest'}[k]}</button>`).join('')}</div>`:'<div class="mute">The EBT card covers the whole order.</div>'}`:''}
+  ${SP?splitBox(rest):cashDue?`<label class="payLbl" for="tend">Cash received</label><input id="tend" class="payIn" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(tendV)}" oninput="chgDue(${t})">
+    <div class="payQ"><button onclick="tend(${t})">Exact ${money(t)}</button>${[5,10,20,50,100].filter(n=>n>=t).slice(0,3).map(n=>`<button onclick="tend(${n})">$${n}</button>`).join('')}</div>
+    <div class="payChg"><span>Change due</span><b id="due">${money(0)}</b></div>`:E?'<div class="payMsg">Run the EBT card'+(rest>.004?(PX?' on your EBT reader, then tap the button below to send the rest to the card terminal.':' and then the card'):'')+(PX?'':' on your reader, then confirm.')+'</div>':method==='split'?'':PX?`<div class="payMsg">${PI.card}<b>${money(cardNow)}</b>Tap the button below to send the amount to the card terminal.</div>`:`<div class="payMsg">${PI.card}<b>${money(dueNow)}</b>Run the card on your reader, then confirm.</div>`}
   ${needId()?(idValid()||(idOk=null),idBox()):''}
-  <button id="fin" class="pri big" onclick="finish()" disabled>${PX?'Charge '+money(cardNow)+' on card terminal':'Complete sale'}</button><button onclick="closeM()">Cancel</button>`);
+  </div></div>
+  <div class="payF"><button onclick="closeM()">Cancel</button><button id="fin" class="pri big" onclick="finish()" disabled>${PX?'Charge '+money(cardNow)+' on card terminal':'Complete sale'}</button></div>`);
   if(tendV&&$('#tend'))chgDue(cashDueNow());
   chk();
   if(needId()&&!idValid()&&$('#idscan'))$('#idscan').focus();else if($('#tend'))$('#tend').focus();else if($('#spv'))$('#spv').select();
