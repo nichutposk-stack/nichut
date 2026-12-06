@@ -369,33 +369,14 @@ button.dng:hover:not(:disabled){background:color-mix(in srgb,var(--warn) 8%,var(
 .ipage .in{padding-top:0}
 .ifoot button:not(.pri){min-width:96px}
 @media(max-width:700px){.ipage .hd{margin:0 -14px 12px;padding:10px 14px}}
-/* ---- Register look: "Bill Bex counter" — dark espresso counter, jewel-tone glossy item keys, receipt-style sale panel ---- */
+/* ---- Register look: light, with glossy quick-key buttons ---- */
 :root{--gl:.6;--gl2:.18}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--gl:.1;--gl2:.05}}
 :root[data-theme="dark"]{--gl:.1;--gl2:.05}
-.reg .rp{background:radial-gradient(120% 80% at 0% 0%,#3b2418 0%,rgba(59,36,24,0) 60%),radial-gradient(90% 70% at 100% 100%,#3a1a0c 0%,rgba(58,26,12,0) 55%),linear-gradient(160deg,#1f1612,#130d0a);
-  color:#fff;border-radius:26px;padding:18px;box-shadow:0 24px 60px -30px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08);min-height:calc(100vh - 32px)}
-.reg .rhead h2{color:#fff;font-size:28px;display:flex;align-items:center;gap:10px}
-.reg .rhead h2::before{content:"";width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd1a8,#ff6a1a 55%,#b33c00);box-shadow:0 0 12px #ff6a1a}
-.reg .who-chip{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);color:#fff;backdrop-filter:blur(6px)}
-.reg .who-chip i{background:linear-gradient(180deg,#ff9a4d,#e2520a);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
-.reg .rp select option{color:#222;background:#fff}
-.reg .sbox input{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 -1px 0 rgba(0,0,0,.3)}
-.reg .sbox input::placeholder{color:rgba(255,255,255,.55)}
-.reg .sbox input:focus{border-color:#ff8a3d;box-shadow:0 0 0 4px rgba(255,138,61,.25)}
-.reg .sbox>svg{stroke:rgba(255,255,255,.6)}
-.reg .sbox kbd{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:rgba(255,255,255,.75)}
-/* category pills */
-.reg .cats button{--h:24;position:relative;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:99px;padding:9px 16px;
-  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 50%,rgba(255,255,255,0) 51%,rgba(255,255,255,.05));box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
-.reg .cats button small{color:rgba(255,255,255,.6)}
-.reg .cats button[data-all] i{background:#fff}
-.reg .cats button:hover{background-color:rgba(255,255,255,.08)}
-.reg .cats button.on{color:#fff;border-color:hsl(var(--h) 80% 60%);
-  background:linear-gradient(180deg,hsl(var(--h) 90% 70%) 0%,hsl(var(--h) 80% 52%) 48%,hsl(var(--h) 80% 42%) 52%,hsl(var(--h) 75% 36%) 100%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.2),0 6px 16px -6px hsl(var(--h) 80% 45% / .8);text-shadow:0 1px 1px rgba(0,0,0,.35)}
-.reg .cats button.on i{background:#fff;box-shadow:0 0 6px #fff}
-.reg .cats button[data-all].on{--h:22}
+.qkbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.qkbar b{font-size:16px}.qkbar button{margin-left:auto;border-radius:99px;font-weight:600;
+  background:linear-gradient(180deg,rgba(255,255,255,var(--gl)) 0%,rgba(255,255,255,var(--gl2)) 50%,rgba(0,0,0,.03) 51%,rgba(0,0,0,0)),var(--surf);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 2px 4px -2px rgba(0,0,0,.25)}
+.reg .pc.qkadd{background:var(--surf);color:var(--ink);border:2px dashed var(--line);box-shadow:none;text-shadow:none;justify-content:center}.reg .pc.qkadd::before{display:none}
+.reg .pc.qkadd .tgs{color:var(--mute)}.reg .pc.qkadd:hover{border-color:var(--acc)}
 /* item keys */
 .reg .pgrid{gap:14px}
 .reg .pc{--h:24;color:#fff;border:1px solid rgba(255,255,255,.18);border-top:1px solid rgba(255,255,255,.45);border-radius:18px;isolation:isolate;
@@ -412,13 +393,8 @@ button.dng:hover:not(:disabled){background:color-mix(in srgb,var(--warn) 8%,var(
 .reg .pc.has{border-color:#fff;box-shadow:0 0 0 2px #ff8a3d,0 0 22px -2px #ff8a3d,inset 0 1px 0 rgba(255,255,255,.5)}
 .reg .pc:disabled{filter:grayscale(.9) brightness(.7)}
 .reg .pc .th{border-color:rgba(255,255,255,.6);box-shadow:0 2px 6px rgba(0,0,0,.25)}
-.reg .pc[style*="dashed"]{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.3)}.reg .pc[style*="dashed"]::before{display:none}
-.reg .pgrid .empty{color:rgba(255,255,255,.7)}
 /* sale panel: receipt-style, glossy buttons */
 .reg .sale{border:0;box-shadow:0 30px 60px -30px rgba(0,0,0,.55),0 0 0 1px var(--line)}
-.reg .sh{background:linear-gradient(160deg,#2a1d17,#160f0c);color:#fff;border-bottom:0;position:relative;padding-bottom:18px}
-.reg .sh::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:8px;background:radial-gradient(circle at 6px 8px,var(--surf) 5px,transparent 5.5px) 0 0/12px 8px repeat-x}
-.reg .sh .mute{color:rgba(255,255,255,.65)}.reg .sh a{color:#ffb37a!important}
 .reg .stools button,.reg .qs,.reg .padk button{background:linear-gradient(180deg,rgba(255,255,255,var(--gl)) 0%,rgba(255,255,255,var(--gl2)) 50%,rgba(0,0,0,.03) 51%,rgba(0,0,0,0)) ,var(--surf);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 2px 4px -2px rgba(0,0,0,.25)}
 .reg .stools button{border-radius:14px;transition:transform .08s ease}
@@ -438,8 +414,6 @@ button.dng:hover:not(:disabled){background:color-mix(in srgb,var(--warn) 8%,var(
 .reg .charge:disabled{filter:grayscale(.6)}
 @keyframes bbShine{to{left:130%}}
 @media (prefers-reduced-motion:reduce){.reg .charge:not(:disabled):hover::after{animation:none}.reg .pc:hover:not(:disabled){transform:none}}
-@media(max-width:1000px){.reg .rp{min-height:0}}
-@media(max-width:700px){.reg .rp{padding:12px;border-radius:20px}}
 </style>
 </head>
 <body>
@@ -3049,8 +3023,9 @@ const IK={search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path 
 function sxToggle(k){sxOpen=sxOpen===k?'':k;render();setTimeout(()=>{const e=$(k==='cust'?'#scust':k==='disc'?'#sdisc':'');if(e)e.focus()},30)}
 function sellV2(){
   const all=S.products,cats=usedCats(),cnt=c=>all.filter(p=>p.cat===c).length,qq=q.trim().toLowerCase();
-  if(!qkInit){qkInit=true;if(QK().length&&cat==='All')cat='★'}
-  const list=cat==='★'&&!qq?qkItems():all.filter(p=>(cat==='All'||cat==='★'||p.cat===cat)&&(p.name.toLowerCase().includes(qq)||(qq&&((p.bc||[]).includes(q.trim())||(p.pk||[]).some(k=>k.c===q.trim())))));
+  // The Register shows only your quick keys. Every other item is found by scanning it or typing in the search box.
+  const found=qq?all.filter(p=>p.name.toLowerCase().includes(qq)||(p.bc||[]).includes(q.trim())||(p.pk||[]).some(k=>k.c===q.trim())):[];
+  const list=qq?found.slice(0,48):qkItems();
   const c=calc(),inC=id=>(cart.find(l=>l.id===id)||{}).qty||0,items=cart.reduce((a,l)=>a+l.qty,0),P=id=>S.products.find(x=>x.id===id)||{};
   const ini=n=>n.split(/\s+/).filter(w=>/^[A-Za-z0-9]/.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'•';
   const tile=sellTile;
@@ -3064,8 +3039,8 @@ function sellV2(){
   <section class="rp">
     <div class="rhead"><h2>Register</h2><span class="who-chip"><i>${esc(ini(cashier||'?'))}</i>${esc(cashier)} ·${S.locs.length>1&&canLoc()?` <select aria-label="Store" onchange="setLoc(this.value)">${S.locs.map(l=>`<option value="${l.id}" ${l.id===CUR?'selected':''}>${esc(l.name)}</option>`).join('')}</select>`:' '+esc(locName())}</span>
       <div class="sbox">${IK.search}<input id="search" placeholder="Search items or scan a barcode" aria-label="Search items or scan a barcode" value="${esc(q)}" onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();if(byBC(this.value)){scan(this.value);q='';render()}else if(list.length===1&&!list[0].nt&&list[0].stock<=0){toast(list[0].name+' is sold out')}else noBC(this.value)}" oninput="q=this.value;render();const e=document.getElementById('search');e.focus();e.setSelectionRange(e.value.length,e.value.length)"><kbd>${IK.scan}Scan ready</kbd></div></div>
-    <div class="cats" role="tablist" aria-label="Categories">${QK().length||isAdmin()?`<button class="${cat==='★'?'on':''}" style="--h:38" onclick="cat='★';render()">★ Quick keys <small>${qkItems().length}</small></button>`:''}<button data-all class="${cat==='All'?'on':''}" onclick="cat='All';render()"><i></i>All <small>${all.length}</small></button>${cats.map(x=>`<button class="${cat===x?'on':''}" style="--h:${hue(x)}" onclick="cat=${esc(JSON.stringify(x))};render()"><i></i>${esc(x)} <small>${cnt(x)}</small></button>`).join('')}</div>
-    <div class="pgrid">${vlist(list).map(x=>x.g?gtile(x):cat==='★'&&!qq?qkTile(tile(x),x):tile(x)).join('')}${cat==='★'&&!qq&&isAdmin()?`<button class="pc" onclick="qkModal()" style="border-style:dashed;justify-content:center;align-items:center"><div class="pb" style="justify-content:center;align-items:center;text-align:center"><span class="pn">${QK().length?'✎ Edit quick keys':'+ Add quick keys'}</span><span class="tgs">Pick the items you sell most</span></div></button>`:''}${list.length||cat==='★'?'':`<div class="empty" style="grid-column:1/-1">No items match “${esc(q)}”.</div>`}</div>
+    <div class="qkbar">${qq?`<b>${found.length} item${found.length===1?'':'s'} found</b>${found.length>48?'<span class="mute">Showing the first 48. Keep typing to narrow it down.</span>':''}<button onclick="q='';render()">Back to quick keys</button>`:`<b>★ Quick keys</b><span class="mute">Scan an item or search to sell anything else.</span>${isAdmin()?`<button onclick="qkModal()">✎ ${QK().length?'Edit':'Add'} quick keys</button>`:''}`}</div>
+    <div class="pgrid">${qq?vlist(list).map(x=>x.g?gtile(x):tile(x)).join(''):list.map(x=>qkTile(tile(x),x)).join('')}${!qq&&isAdmin()?`<button class="pc qkadd" onclick="qkModal()"><div class="pb"><span class="pn">${QK().length?'✎ Edit quick keys':'+ Add quick keys'}</span><span class="tgs">Choose the items you want as buttons, with your own colours and labels</span></div></button>`:''}${qq&&!found.length?`<div class="empty" style="grid-column:1/-1">No items match “${esc(q)}”.</div>`:''}${!qq&&!list.length&&!isAdmin()?`<div class="empty" style="grid-column:1/-1">Scan an item or search to start a sale. An admin can add quick keys here.</div>`:''}</div>
     <div class="paybar">${charge}</div>
   </section>
   <aside class="sale" aria-label="Current sale">
