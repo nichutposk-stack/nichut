@@ -1107,8 +1107,8 @@ async function revJob() {
   } catch (e) { console.error('reviews', e.message); } finally { revBusy.delete(biz()); }
 }
 setInterval(() => forEachBiz(revJob), 5 * 6e4).unref();
-setTimeout(() => forEachBiz(lowStockJob), 5 * 6e4).unref();
-setInterval(() => forEachBiz(lowStockJob), 60 * 6e4).unref();
+// Low-stock emails were replaced by automatic reorder (per-store reorder points add items to draft purchase orders in the app).
+
 const routes = {
   'POST /api/lowstock-test': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
