@@ -479,6 +479,14 @@ button.dng:hover:not(:disabled){background:color-mix(in srgb,var(--warn) 8%,var(
 .mgrid button{height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;font-size:15.5px;font-weight:700;line-height:1.2;text-align:center;border-radius:16px}
 .mgrid button i{font-style:normal;font-size:30px;line-height:1}
 @media(max-width:560px){.mgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Back office: action buttons use the same glossy orange as the Register (not tabs, filters, links or close ✕) */
+body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs) button){color:#fff;border:1px solid #d24d00;font-weight:700;text-shadow:0 1px 1px rgba(0,0,0,.3);
+  background:linear-gradient(180deg,#ffb27a 0%,#ff8233 46%,#f26510 52%,#d24d00 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.15),0 5px 10px -6px #e2520a;border-radius:12px}
+body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs) button):hover:not(:disabled){filter:brightness(1.07);border-color:#d24d00}
+body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs) button):active:not(:disabled){transform:scale(.97);box-shadow:inset 0 2px 5px rgba(0,0,0,.3)}
+body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs) button):disabled{opacity:.5;filter:saturate(.6)}
+body.bo :is(#app,#layer) button.pri:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs) button){background:linear-gradient(180deg,#ff9a55 0%,#f26510 48%,#d9560a 52%,#b84300 100%);border-color:#a83800}
+body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc) svg{stroke:currentColor}
 </style>
 </head>
 <body>
