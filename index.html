@@ -470,6 +470,8 @@ button.dng:hover:not(:disabled){background:color-mix(in srgb,var(--warn) 8%,var(
 .reg .sfoot .row{font-size:14px}
 .reg .grand{font-size:28px;margin:2px 0 4px}
 .reg .charge{padding:14px 18px}
+.modal [role=dialog]:has(#tiered){width:min(680px,100%);max-width:680px}
+#tiered table input{padding:6px 8px}
 /* More menu: big tiles, all the same size */
 .modal [role=dialog]:has(.mgrid){width:min(640px,100%);max-width:640px}
 .mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -515,7 +517,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},cats:X.cats||[],promos:X.promos||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{}};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},cats:X.cats||[],promos:X.promos||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{}};
   P.pos_gc={cards:X.gc||{}};
   P.pos_cpn={c:X.cpn||{}};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
@@ -527,7 +529,7 @@ function parts(X){
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),xfq:nn(g.xfq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),xfq:nn(g.xfq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),rev:nn(g.rev),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price),wh=nn(d.wh);
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id]});
@@ -1196,9 +1198,9 @@ function finish(){
   const sale={no:++S.receiptNo,at:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines,...cs,method:m,...(pays?{pays}:{}),...(tc&&tc.card?{card:tc.card}:{}),tendered,change,cashier,cust,redeemed:!!disc.r,idChecked:needId()?'scan':false,...(needId()?{idAge:idOk.age}:{}),loc:CUR};
   splits=[];idOk=null;idErr='';tendV='';
   cart.forEach(l=>{const p=S.products.find(x=>x.id===l.id);if(p&&!p.nt)p.stock-=l.qty});
-  cpnUse(sale,c);if(cust){const L=LOY(),cu=S.cust[cust]=S.cust[cust]||{pts:0,spent:0,visits:0},gcs=sale.lines.filter(l=>l.gc).reduce((a,l)=>a+l.price*l.qty,0);if(disc.r)cu.pts-=L.need;cu.pts+=Math.floor(Math.max(0,c.total-gcs)*L.rate)+(sale.bonus||0);cu.spent+=c.total;cu.visits++;cu.last=Date.now()}
+  cpnUse(sale,c);let tierUp=null;if(cust){const L=LOY(),cu=S.cust[cust]=S.cust[cust]||{pts:0,spent:0,visits:0},gcs=sale.lines.filter(l=>l.gc).reduce((a,l)=>a+l.price*l.qty,0),t0=tierOf(cu);if(disc.r)cu.pts-=L.need;cu.pts+=Math.floor(Math.max(0,c.total-gcs)*L.rate*((t0&&t0.x)||1))+(sale.bonus||0);if(t0)sale.tier=t0.n;cu.spent+=c.total;cu.visits++;cu.last=Date.now();const t1=tierOf(cu);if(t1&&(!t0||t1.min>t0.min))tierUp=t1}
   gcApply(sale);S.sales.push(sale);save();cart=[];disc={type:'%',val:0};cust='';
-  receipt(sale,true);render();
+  receipt(sale,true);render();if(tierUp)setTimeout(()=>toast('🎉 Customer reached '+tierUp.n+' member level!'),400);revAsk(sale);
   const cashIn=payAmt(sale,'cash')>0||sale.change>0;if(prnOn()&&PRN.auto)prnSale(sale,PRN.drawer&&cashIn);else if(cashIn)drawerOpen();
   dispSend({total:sale.total,change:sale.change});
 }
@@ -2044,6 +2046,12 @@ function tillRows(k){const rows=tillRows0(k),d=DY()[k]||{},tl=d.tills||{},R=[];L
    Loyalty and marketing: members, consent (confirmed by the customer), coupons, smart offers, campaigns
    ===================================================================================================== */
 const LOY=()=>({rate:1,need:100,val:5,...(S.loy||{})});
+/* ---- member tiers (S.loy.tiers): reached by lifetime spend; each tier earns more points and can have a member % off ---- */
+const TIERS=()=>(LOY().tiers||[]).filter(t=>t&&t.n&&t.min>0).slice().sort((a,b)=>a.min-b.min);
+const tierOf=c=>{const sp=(c&&c.spent)||0;let r=null;TIERS().forEach(t=>{if(sp>=t.min-.004)r=t});return r};
+const tierNext=c=>{const sp=(c&&c.spent)||0;return TIERS().find(t=>sp<t.min-.004)||null};
+const tierBadge=t=>t?`<span class="tg" style="background:${esc(t.c||'#b08d57')};color:#fff;border-color:transparent">★ ${esc(t.n)}</span>`:'';
+const TIER_DEF=[{n:'Silver',min:250,x:1.25,pct:0,c:'#8a94a6'},{n:'Gold',min:750,x:1.5,pct:5,c:'#c9a227'},{n:'Platinum',min:2000,x:2,pct:10,c:'#5b6b8c'}];
 const MK=()=>({name:'Bill Bex',addr:'',tz:'America/Los_Angeles',cap:4,help:'',minM:30,maxP:20,days:14,xa:1,...(S.mktc||{})});
 const ckey=v=>{let d=String(v||'').replace(/\D/g,'');if(d.length===11&&d[0]==='1')d=d.slice(1);return d};
 const custFind=v=>{const d=ckey(v);if(!d)return String(v||'').trim();return Object.keys(S.cust).find(k=>ckey(k)===d)||d};
@@ -2072,9 +2080,11 @@ function cpnUse(sale,c){const at=Date.now();
   if(cpnB&&CP()[cpnB]){const x=CP()[cpnB],elig=c.sub-c.d;if(!x.min||elig>=x.min-.004){x.used={at,sale:sale.no,by:cashier};sale.cpn=sale.cpn||cpnB;sale.bonus=x.v}}cpnB=null}
 
 /* ---- customer card at the Register and the sign-up form ---- */
+function tierLine(c){const t=tierOf(c),nx=tierNext(c);if(!TIERS().length)return'';
+  return`${t&&t.pct>0?`<div class="row"><span>${esc(t.n)} member discount: ${t.pct}% off</span>${disc.tier?'<span class="mute">applied</span>':disc.val?'':`<a href="#" style="color:var(--acc);font-weight:600" onclick="disc={type:'%',val:${+t.pct},tier:1};sxOpen='';render();return false">Apply</a>`}</div>`:''}${t&&t.x>1?`<div class="mute" style="font-size:12px">Earns ${t.x}× points</div>`:''}${nx?`<div class="mute" style="font-size:12px">Spend ${money(nx.min-(c.spent||0))} more to reach ${esc(nx.n)}</div>`:''}`}
 function custMini(){const c=S.cust[cust],L=LOY(),cps=cpnFor(cust);
   if(!c)return`<div class="row" style="font-size:14px"><span>New customer: they earn points on this sale.</span><a href="#" style="color:var(--acc);font-weight:600" onclick="custForm(cust);return false">Sign up</a></div>`;
-  return`<div style="display:flex;flex-direction:column;gap:4px;font-size:14px"><div class="row"><b>${esc(c.nm||fmtPh(cust))}</b><a href="#" style="color:var(--acc)" onclick="custForm(cust);return false">${c.nm?'Edit':'Add details'}</a></div>
+  return`<div style="display:flex;flex-direction:column;gap:4px;font-size:14px"><div class="row"><b>${esc(c.nm||fmtPh(cust))} ${tierBadge(tierOf(c))}</b><a href="#" style="color:var(--acc)" onclick="custForm(cust);return false">${c.nm?'Edit':'Add details'}</a></div>${tierLine(c)}
    <div class="row"><span>${c.pts||0} points</span>${(c.pts||0)>=L.need&&!disc.r&&!disc.cpn?`<a href="#" style="color:var(--acc);font-weight:600" onclick="disc={type:'$',val:${L.val},r:1};sxOpen='';render();return false">Use ${L.need} pts for ${money(L.val)} off</a>`:''}</div>
    ${cps.map(([code,x])=>`<div class="row"><span>🎟 ${esc(cpnTxt(x))}</span>${disc.cpn===code||cpnB===code?'<span class="mute">applied</span>':`<a href="#" style="color:var(--acc);font-weight:600" onclick="cpnApply('${code}');return false">Apply</a>`}</div>`).join('')}
    <div>${cBadge(c.sms,'Texts')} ${cBadge(c.eml,'Email')}</div></div>`}
@@ -2089,7 +2099,7 @@ function custForm(k){k=k||'';const c=S.cust[k]||{},isNew=!S.cust[k],sms=c.sms||{
    ${cOn(eml)?`<div class="row" style="font-size:14px"><span>${cBadge(eml,'Email')} since ${new Date(eml.at).toLocaleDateString()}</span><a href="#" style="color:var(--warn)" onclick="custOff('${esc(k)}','eml');return false">Stop emails</a></div>`
     :`<label class="chk"><input id="cfm" type="checkbox" ${eml.rq&&!(eml.off>eml.rq)?'checked':''}> <span style="font-size:13px"><b>Email me offers.</b> Unsubscribe any time.</span></label>`}
    <span class="mute" style="font-size:12px">Let the customer read this and tick the boxes themselves. They get a text (reply YES) and an email (tap confirm). Nothing is sent until they confirm.</span></div>
-  ${isNew?'':`<div class="mute" style="font-size:13px">${c.visits||0} visits · ${money(c.spent||0)} spent · ${c.pts||0} points</div>`}
+  ${isNew?'':`<div class="mute" style="font-size:13px">${tierBadge(tierOf(c))} ${c.visits||0} visits · ${money(c.spent||0)} spent · ${c.pts||0} points${tierNext(c)?' · '+money(tierNext(c).min-(c.spent||0))+' more to '+esc(tierNext(c).n):''}</div>`}
   <button class="pri big" onclick="custSave(${esc(JSON.stringify(k))})">Save</button><button onclick="${view==='sell'?'closeM()':'closeM();render()'}">Cancel</button>`);if(isNew)(k?$('#cfn'):$('#cfp')).focus()}
 async function custSave(k){const nm=$('#cfn').value.trim(),em=$('#cfe').value.trim(),dob=$('#cfd').value,ws=$('#cfs')&&$('#cfs').checked,we=$('#cfm')&&$('#cfm').checked;
   if(!k){k=ckey($('#cfp').value);if(k.length<10){toast('Enter the 10-digit mobile number');return}k=custFind(k)}
@@ -2138,21 +2148,70 @@ function mktSuggest(){const st=custStats(),M=MK(),L=LOY(),now=Date.now(),hist=(S
 
 /* ---- the Customers page ---- */
 let CQ2='',SUGSEL=new Set();
+let CTF='';
+/* ---- customer import (moving from another POS) and export ---- */
+const CI_F=[['phone','Mobile number',['phone','mobile','cell','mobile phone','phone number','mobile number','cell phone','telephone','tel','phone 1','primary phone']],['name','Name',['name','full name','customer','customer name','client','contact name']],['first','First name',['first name','first','firstname','given name']],['last','Last name',['last name','last','lastname','surname','family name']],
+  ['email','Email',['email','email address','e-mail','mail']],['dob','Date of birth',['dob','birthday','date of birth','birth date','birthdate']],['pts','Reward points',['points','reward points','loyalty points','points balance','loyalty balance','rewards','balance points']],
+  ['spent','Total spent',['total spent','spent','lifetime spend','lifetime value','total sales','total spend','sales','lifetime sales','amount spent']],['visits','Visits',['visits','visit count','orders','number of orders','order count','transactions','total visits','purchases']],['lv','Last visit',['last visit','last purchase','last order','last seen','last sale','last visited','last transaction']]];
+let CI=null;
+function custImport(){modal(`<b>Import or export customers</b>
+  <span class="mute">Moving from another POS? Export your customers there as a CSV file (most systems have Customers › Export), then choose it here. Points, total spent and visits come across, so customers keep their rewards${TIERS().length?' and member level':''}.</span>
+  <label class="btn" style="display:block"><input type="file" accept=".csv,text/csv,.txt" style="display:none" onchange="custRead(this)"><span style="display:block;text-align:center;border:2px dashed var(--line);border-radius:12px;padding:18px;cursor:pointer">📄 Choose a CSV file</span></label>
+  <span class="mute" style="font-size:13px">Customers are matched by mobile number. Imported customers are <b>not</b> signed up for texts or emails, even if they were in your old system: the law needs their own confirmation, so they sign up again at the till or with your join link. Their points and level are kept.</span>
+  <div class="two"><button onclick="custTemplate()">Download a template</button><button onclick="custExport()">Download all customers</button></div><button onclick="closeM()">Cancel</button>`)}
+function custRead(inp){const f=inp.files&&inp.files[0];if(!f)return;if(f.size>15e6){toast('That file is too big (15 MB max)');return}const r=new FileReader();r.onload=()=>{try{const rows=csvParse(String(r.result));if(rows.length<2){toast('The file has no rows');return}
+  const head=rows[0].map(h=>h.trim().toLowerCase().replace(/[_\-]+/g,' ').replace(/\s+/g,' ')),map={};CI_F.forEach(([k,,names])=>{map[k]=head.findIndex(h=>names.includes(h))});
+  if(map.phone<0){const i=head.findIndex(h=>/phone|mobile|cell/.test(h));if(i>=0)map.phone=i}
+  CI={rows,head:rows[0],map,dup:'max',name:f.name};custMap()}catch(e){toast('Could not read that file')}};r.readAsText(f)}
+const ciNum=v=>{const n=parseFloat(String(v||'').replace(/[$,\s]/g,''));return Number.isFinite(n)?n:0};
+function ciDate(v){v=String(v||'').trim();if(!v)return'';let m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+  m=/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/.exec(v);if(m){let y=+m[3];if(y<100)y+=y>(new Date().getFullYear()%100)?1900:2000;return y+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0')}
+  const d=new Date(v);return isNaN(d)?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+// turn the file into customer records using the chosen columns
+function ciPlan(){const M=CI.map,g=(r,k)=>M[k]>=0?String(r[M[k]]||'').trim():'',out=[],bad=[],seen=new Set();
+  CI.rows.slice(1).forEach((r,i)=>{const ph=ckey(g(r,'phone'));if(ph.length!==10){bad.push('Row '+(i+2)+': '+(g(r,'phone')?'phone "'+g(r,'phone')+'" is not a 10-digit number':'no mobile number'));return}
+    if(seen.has(ph)){bad.push('Row '+(i+2)+': '+fmtPh(ph)+' appears twice, first one used');return}seen.add(ph);
+    const nm=(g(r,'name')||[g(r,'first'),g(r,'last')].filter(Boolean).join(' ')).slice(0,60),em=g(r,'email').toLowerCase(),dob=ciDate(g(r,'dob')),lv=ciDate(g(r,'lv'));
+    out.push({k:custFind(ph),nm,em:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)?em:'',dob:/^(19|20)\d\d-/.test(dob)?dob:'',pts:Math.max(0,Math.round(ciNum(g(r,'pts')))),spent:Math.max(0,Math.round(ciNum(g(r,'spent'))*100)/100),visits:Math.max(0,Math.round(ciNum(g(r,'visits')))),last:lv?new Date(lv+'T12:00').getTime():0})});
+  return{out,bad,nw:out.filter(x=>!S.cust[x.k]).length,old:out.filter(x=>S.cust[x.k]).length}}
+function custMap(){const P=ciPlan(),opt=k=>`<select onchange="CI.map['${k}']=+this.value;custMap()" style="width:auto;max-width:200px"><option value="-1">(not in file)</option>${CI.head.map((h,i)=>`<option value="${i}" ${CI.map[k]===i?'selected':''}>${esc(h)}</option>`).join('')}</select>`;
+  const ex=P.out.slice(0,4);
+  modal(`<b>Import customers · ${esc(CI.name)}</b><span class="mute" style="font-size:13px">Check which column in your file goes with each detail. Only the mobile number is required.</span>
+  <table style="font-size:14px"><tbody>${CI_F.map(([k,l])=>`<tr><td>${l}${k==='phone'?' <span class="low">*</span>':''}</td><td>${opt(k)}</td></tr>`).join('')}</tbody></table>
+  <div class="panel" style="padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-size:14px"><b>${P.out.length} customer${P.out.length===1?'':'s'} ready</b><span>${P.nw} new · ${P.old} already in Bill Bex${P.bad.length?` · <span class="low">${P.bad.length} row${P.bad.length===1?'':'s'} skipped</span>`:''}</span>
+   ${ex.length?`<table style="font-size:13px;margin-top:4px"><thead><tr><th>Mobile</th><th>Name</th><th class="num">Points</th><th class="num">Spent</th>${TIERS().length?'<th>Level</th>':''}</tr></thead><tbody>${ex.map(x=>`<tr><td>${esc(fmtPh(x.k))}</td><td>${esc(x.nm)}</td><td class="num">${x.pts}</td><td class="num">${money(x.spent)}</td>${TIERS().length?`<td>${tierBadge(tierOf(x))}</td>`:''}</tr>`).join('')}</tbody></table>`:''}
+   ${P.bad.length?`<details><summary style="cursor:pointer">Skipped rows</summary><div class="mute" style="font-size:12px;max-height:140px;overflow:auto">${P.bad.slice(0,200).map(esc).join('<br>')}</div></details>`:''}</div>
+  ${P.old?`<label class="f">Customers already in Bill Bex</label><select onchange="CI.dup=this.value"><option value="max" ${CI.dup==='max'?'selected':''}>Keep the higher points and spending, fill in missing details</option><option value="add" ${CI.dup==='add'?'selected':''}>Add the imported points, spending and visits to theirs</option><option value="skip" ${CI.dup==='skip'?'selected':''}>Leave them as they are</option></select>`:''}
+  <button class="pri big" onclick="custApply()" ${P.out.length?'':'disabled'}>Import ${P.out.length} customer${P.out.length===1?'':'s'}</button><button onclick="custImport()">Back</button>`)}
+function custApply(){if(!CI)return;const P=ciPlan(),d=CI.dup;let n=0,u=0;
+  P.out.forEach(x=>{const c=S.cust[x.k];
+    if(!c){S.cust[x.k]={...(x.nm?{nm:x.nm}:{}),...(x.em?{em:x.em}:{}),...(x.dob?{dob:x.dob}:{}),pts:x.pts,spent:x.spent,visits:x.visits,...(x.last?{last:x.last}:{}),src:'import'};n++;return}
+    if(d==='skip')return;u++;
+    ['nm','em','dob'].forEach(f=>{if(!c[f]&&x[f])c[f]=x[f]});if(x.last&&!(c.last>x.last))c.last=x.last;
+    if(d==='add'){c.pts=(c.pts||0)+x.pts;c.spent=Math.round(((c.spent||0)+x.spent)*100)/100;c.visits=(c.visits||0)+x.visits}
+    else{c.pts=Math.max(c.pts||0,x.pts);c.spent=Math.max(c.spent||0,x.spent);c.visits=Math.max(c.visits||0,x.visits)}});
+  CI=null;save();closeM();render();toast(n+' customer'+(n===1?'':'s')+' added'+(u?', '+u+' updated':''))}
+const csvQ=v=>{v=String(v??'');return/[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function csvDown(name,rows){const b=new Blob(['﻿'+rows.map(r=>r.map(csvQ).join(',')).join('\r\n')],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function custTemplate(){csvDown('customers-template.csv',[['phone','name','email','date_of_birth','points','total_spent','visits','last_visit'],['(555) 123-4567','Jane Doe','jane@example.com','1990-04-21','250','812.40','17','2026-11-30']])}
+function custExport(){const rows=[['phone','name','email','date_of_birth','points','total_spent','visits','last_visit','level','texts','emails']];
+  Object.entries(S.cust).sort((a,b)=>(b[1].spent||0)-(a[1].spent||0)).forEach(([k,c])=>rows.push([fmtPh(k),c.nm||'',c.em||'',c.dob||'',c.pts||0,(c.spent||0).toFixed(2),c.visits||0,c.last?dkey(c.last):'',(tierOf(c)||{}).n||'',cOn(c.sms)?'yes':'no',cOn(c.eml)?'yes':'no']));
+  csvDown('customers-'+dkey(Date.now())+'.csv',rows);toast(rows.length-1+' customers downloaded')}
 function custV(){const M=MK(),all=Object.entries(S.cust),sub=all.filter(([k,c])=>cOn(c.sms)||cOn(c.eml)),sms=all.filter(([k,c])=>cOn(c.sms)).length,eml=all.filter(([k,c])=>cOn(c.eml)).length;
   const sug=mktSuggest(),st=custStats(),since30=Date.now()-30*864e5;
   const used=Object.values(CP()).filter(x=>x.used&&x.used.at>=since30),cpSales=S.sales.filter(s=>s.cpn&&s.at>=since30&&!s.refunded),cpRev=cpSales.reduce((a,s)=>a+s.total,0);
-  const q=CQ2.toLowerCase(),list=all.filter(([k,c])=>!q||k.includes(ckey(q)||'§')||(c.nm||'').toLowerCase().includes(q)||(c.em||'').toLowerCase().includes(q)).sort((a,b)=>(b[1].spent||0)-(a[1].spent||0)).slice(0,200);
+  const q=CQ2.toLowerCase(),list=all.filter(([k,c])=>(!CTF||(CTF==='-'?!tierOf(c):(tierOf(c)||{}).n===CTF))&&(!q||k.includes(ckey(q)||'§')||(c.nm||'').toLowerCase().includes(q)||(c.em||'').toLowerCase().includes(q))).sort((a,b)=>(b[1].spent||0)-(a[1].spent||0)).slice(0,200);
   const camps=Object.entries((S.mkt&&S.mkt.camps)||{}).sort((a,b)=>b[1].at-a[1].at).slice(0,15);
-  return`<div class="top"><div><div class="mute">Loyalty and marketing</div><h2>Customers</h2></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button onclick="custForm('')">+ Add customer</button><button onclick="mktCompose()">✉ Send a message</button><button onclick="mktSettings()">Settings</button></span></div>
+  return`<div class="top"><div><div class="mute">Loyalty and marketing</div><h2>Customers</h2></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button onclick="custForm('')">+ Add customer</button>${isAdmin()?`<button onclick="custImport()">⬆ Import / export</button>`:''}<button onclick="mktCompose()">✉ Send a message</button><button onclick="mktSettings()">Settings</button></span></div>
   ${!M.addr?`<div class="panel low" style="margin-bottom:12px">Before sending anything, open <b>Settings</b> and add your store's mailing address and details. Marketing emails must include it by law.</div>`:''}
-  <div class="stats" style="margin-bottom:12px"><div class="panel stat"><span class="mute">Members</span><b>${all.length}</b></div><div class="panel stat"><span class="mute">Text subscribers</span><b>${sms}</b></div><div class="panel stat"><span class="mute">Email subscribers</span><b>${eml}</b></div><div class="panel stat"><span class="mute">Coupons used, 30 days</span><b>${used.length}</b></div><div class="panel stat"><span class="mute">Sales with a coupon, 30 days</span><b>${money(cpRev)}</b></div></div>
+  <div class="stats" style="margin-bottom:12px"><div class="panel stat"><span class="mute">Members</span><b>${all.length}</b></div>${TIERS().map(t=>`<div class="panel stat"><span class="mute">★ ${esc(t.n)}</span><b>${all.filter(([k,c])=>(tierOf(c)||{}).n===t.n).length}</b></div>`).join('')}<div class="panel stat"><span class="mute">Text subscribers</span><b>${sms}</b></div><div class="panel stat"><span class="mute">Email subscribers</span><b>${eml}</b></div><div class="panel stat"><span class="mute">Coupons used, 30 days</span><b>${used.length}</b></div><div class="panel stat"><span class="mute">Sales with a coupon, 30 days</span><b>${money(cpRev)}</b></div></div>
   <div class="panel scroll" style="margin-bottom:12px"><div class="row" style="align-items:center;flex-wrap:wrap;gap:8px"><div><b>Smart offers</b><div class="mute" style="font-size:13px">Customers who are due back, picked from their visits. Each offer is sized from what they usually buy and your item costs, so you keep at least ${M.minM}% profit and never give more than ${M.maxP}% off.${M.xa?' Coupons don\'t apply to age-restricted items.':''}</div></div>
    ${sug.length?`<span style="display:flex;gap:6px"><button onclick="sug4All(${sug.length})">Select all</button><button class="pri" onclick="mktSendOffers()">Send selected offers</button></span>`:''}</div>
    ${sug.length?`<table style="margin-top:8px"><thead><tr><th></th><th>Customer</th><th>Why</th><th>Offer</th><th class="num">Profit kept</th><th>Send by</th></tr></thead><tbody>${sug.map((x,i)=>`<tr><td><input type="checkbox" style="width:auto" ${SUGSEL.has(x.k)?'checked':''} ${x.ch?'':'disabled'} onchange="SUGSEL[this.checked?'add':'delete'](${esc(JSON.stringify(x.k))})" aria-label="Select ${esc(x.c.nm||x.k)}"></td>
     <td><a href="#" onclick="custForm(${esc(JSON.stringify(x.k))});return false" style="color:inherit"><b>${esc(x.c.nm||fmtPh(x.k))}</b></a><div class="mute" style="font-size:12px">${x.o.n} visits · ${money(x.o.all)}</div></td><td><span class="tg">${x.seg}</span> <span style="font-size:13px">${esc(x.why)}</span></td><td><b>${esc(cpnTxt(x.offer))}</b></td>
     <td class="num">${money(x.keep)}<div class="mute" style="font-size:12px">${Math.round(x.keepPct*100)}% margin</div></td><td>${x.ch==='sms'?'Text':x.ch==='email'?'Email':'<span class="mute" style="font-size:12px">Not subscribed: offer it at the counter</span>'}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No one is due an offer right now. Suggestions appear as customers build up visits.</div>'}</div>
-  <div class="panel scroll" style="margin-bottom:12px"><div class="row" style="align-items:center"><b>Members</b><input placeholder="Search name, phone or email" value="${esc(CQ2)}" style="max-width:260px" oninput="CQ2=this.value;render();const e=$('#cq2');e.focus();e.setSelectionRange(e.value.length,e.value.length)" id="cq2"></div>
-   <table style="margin-top:8px"><thead><tr><th>Customer</th><th>Contact</th><th class="num">Visits</th><th class="num">Spent</th><th class="num">Points</th><th>Last visit</th></tr></thead><tbody>${list.map(([k,c])=>{const o=st[k];return`<tr style="cursor:pointer" onclick="custForm(${esc(JSON.stringify(k))})"><td><b>${esc(c.nm||'')}</b><div class="mute" style="font-size:12px">${esc(fmtPh(k))}</div></td><td>${cBadge(c.sms,'Texts')} ${cBadge(c.eml,'Email')}</td><td class="num">${c.visits||0}</td><td class="num">${money(c.spent||0)}</td><td class="num">${c.pts||0}</td><td>${o?new Date(o.last).toLocaleDateString():'–'}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">No customers yet. They are added when a phone number is entered at the Register.</td></tr>'}</tbody></table></div>
+  <div class="panel scroll" style="margin-bottom:12px"><div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><b>Members</b>${TIERS().length?`<select style="width:auto" aria-label="Filter by member level" onchange="CTF=this.value;render()"><option value="">All levels</option>${TIERS().map(t=>`<option ${CTF===t.n?'selected':''}>${esc(t.n)}</option>`).join('')}<option value="-" ${CTF==='-'?'selected':''}>No level yet</option></select>`:''}<input placeholder="Search name, phone or email" value="${esc(CQ2)}" style="max-width:260px" oninput="CQ2=this.value;render();const e=$('#cq2');e.focus();e.setSelectionRange(e.value.length,e.value.length)" id="cq2"></div>
+   <table style="margin-top:8px"><thead><tr><th>Customer</th><th>Contact</th><th class="num">Visits</th><th class="num">Spent</th><th class="num">Points</th><th>Last visit</th></tr></thead><tbody>${list.map(([k,c])=>{const o=st[k];return`<tr style="cursor:pointer" onclick="custForm(${esc(JSON.stringify(k))})"><td><b>${esc(c.nm||'')}</b> ${tierBadge(tierOf(c))}<div class="mute" style="font-size:12px">${esc(fmtPh(k))}</div></td><td>${cBadge(c.sms,'Texts')} ${cBadge(c.eml,'Email')}</td><td class="num">${c.visits||0}</td><td class="num">${money(c.spent||0)}</td><td class="num">${c.pts||0}</td><td>${o?new Date(o.last).toLocaleDateString():'–'}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">No customers yet. They are added when a phone number is entered at the Register.</td></tr>'}</tbody></table></div>
   <div class="panel scroll"><b>Messages sent</b>${camps.length?`<table style="margin-top:8px"><thead><tr><th>When</th><th>Message</th><th class="num">Sent</th><th class="num">Not sent</th><th class="num">Came back</th><th class="num">Their sales</th></tr></thead><tbody>${camps.map(([id,x])=>{const cs=Object.entries(CP()).filter(([c,v])=>v.camp===id),u=cs.filter(([c,v])=>v.used),rev=S.sales.filter(s=>s.cpn&&u.some(([c])=>c===s.cpn)).reduce((a,s)=>a+s.total,0);
     return`<tr><td>${new Date(x.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}<div class="mute" style="font-size:12px">${x.ch==='sms'?'Text':'Email'} · by ${esc(x.by||'')}</div></td><td style="max-width:320px">${esc(x.name||x.body||'').slice(0,90)}</td><td class="num">${x.done?x.sent:'sending…'}</td><td class="num" title="${esc(Object.entries(x.why||{}).map(([w,n])=>n+' '+w).join(', '))}">${x.done?(x.skip||0)+(x.fail||0):''}</td><td class="num">${cs.length?u.length+' of '+cs.length:'–'}</td><td class="num">${cs.length?money(rev):'–'}</td></tr>`}).join('')}</tbody></table><span class="mute" style="font-size:12px">Hover "Not sent" to see why (not subscribed, monthly limit, quiet hours).</span>`:'<div class="empty">Nothing sent yet.</div>'}</div>`}
 function sug4All(n){mktSuggest().forEach(x=>{if(x.ch)SUGSEL.add(x.k)});render()}
@@ -2170,10 +2229,10 @@ async function mktSendOffers(){const M=MK(),sug=mktSuggest().filter(x=>SUGSEL.ha
   SUGSEL.clear();save();render();if(done.length)toast('Sending '+done.join(' and ')+'. Results show under Messages sent.');setTimeout(()=>{if(srvOn())srvLoad(false).then(()=>render())},15000)}
 let MC={ch:'sms',aud:'all',cp:0,v:5,min:20};
 function mktCompose(){const M=MK(),st=custStats(),now=Date.now();
-  const aud={all:'Everyone subscribed',lapsed:"Haven't visited in 30+ days",recent:'Visited in the last 30 days',vip:'Top 20% by spending'};
+  const aud={all:'Everyone subscribed',lapsed:"Haven't visited in 30+ days",recent:'Visited in the last 30 days',vip:'Top 20% by spending'};TIERS().forEach(t=>aud['t:'+t.n]=t.n+' members and up');
   const spends=Object.values(st).map(o=>o.all).sort((a,b)=>b-a),vip=spends[Math.floor(spends.length*.2)]||0;
   const who=Object.entries(S.cust).filter(([k,c])=>{const ok=MC.ch==='sms'?cOn(c.sms)&&c.ph:cOn(c.eml)&&c.em;if(!ok)return false;const o=st[k];
-    return MC.aud==='all'||(MC.aud==='lapsed'?!o||o.since>30:MC.aud==='recent'?o&&o.since<=30:o&&o.all>=vip&&vip>0)});
+    if(MC.aud.startsWith('t:')){const T=TIERS().find(t=>'t:'+t.n===MC.aud),tc=tierOf(c);return!!(T&&tc&&tc.min>=T.min)}return MC.aud==='all'||(MC.aud==='lapsed'?!o||o.since>30:MC.aud==='recent'?o&&o.since<=30:o&&o.all>=vip&&vip>0)});
   modal(`<b>Send a message</b>
   <div class="two"><button class="${MC.ch==='sms'?'pri':''}" onclick="MC.ch='sms';mktCompose()">Text</button><button class="${MC.ch==='email'?'pri':''}" onclick="MC.ch='email';mktCompose()">Email</button></div>
   <label class="f">Send to</label><select onchange="MC.aud=this.value;mktCompose()">${Object.entries(aud).map(([k,t])=>`<option value="${k}" ${MC.aud===k?'selected':''}>${t}</option>`).join('')}</select>
@@ -2196,7 +2255,7 @@ async function mktSendNow(){const M=MK(),body=(($('#mcb')||{}).value||'').trim()
   const r=await api('POST','/api/mkt/send',{ch:MC.ch,name:body.slice(0,60),subj,body,list}).catch(()=>null);
   if(!r||!r.ok){toast((r&&r.j.error)||'Could not reach the server');list.forEach(x=>{if(x.cpn)delete CP()[x.cpn]});save();return}
   list.forEach(x=>{if(x.cpn)CP()[x.cpn].camp=r.j.id});save();MC.body='';closeM();render();toast('Sending to '+r.j.n+'. Results show under Messages sent.');setTimeout(()=>{if(srvOn())srvLoad(false).then(()=>render())},15000)}
-function mktSettings(){const M=MK(),L=LOY(),join=location.origin+'/join'+(BIZ!=='main'?'?b='+BIZ:'');
+function mktSettings(){TED=(LOY().tiers||[]).map(t=>({...t}));REVD=JSON.parse(JSON.stringify(REV()));const M=MK(),L=LOY(),join=location.origin+'/join'+(BIZ!=='main'?'?b='+BIZ:'');
   modal(`<b>Customers settings</b>
   <label class="f" for="msn">Business name (starts every text)</label><input id="msn" maxlength="40" value="${esc(M.name)}">
   <label class="f" for="msa">Store mailing address (required in marketing emails)</label><input id="msa" value="${esc(M.addr)}" placeholder="Street, city, state, ZIP">
@@ -2204,6 +2263,11 @@ function mktSettings(){const M=MK(),L=LOY(),join=location.origin+'/join'+(BIZ!==
   <div class="two"><div><label class="f" for="mst">Store time zone</label><select id="mst">${[['America/Los_Angeles','Pacific'],['America/Denver','Mountain'],['America/Phoenix','Arizona'],['America/Chicago','Central'],['America/New_York','Eastern'],['America/Anchorage','Alaska'],['Pacific/Honolulu','Hawaii']].map(([v,t])=>`<option value="${v}" ${M.tz===v?'selected':''}>${t}</option>`).join('')}</select></div><div><label class="f" for="msc">Most texts per person per month</label><input id="msc" type="number" min="1" max="10" value="${M.cap}"></div></div>
   <b style="margin-top:6px">Rewards</b>
   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><div><label class="f" for="lr">Points per $1</label><input id="lr" type="number" min="0" step="0.5" value="${L.rate}"></div><div><label class="f" for="ln">Points needed</label><input id="ln" type="number" min="10" step="10" value="${L.need}"></div><div><label class="f" for="lv">Worth $</label><input id="lv" type="number" min="1" step="1" value="${L.val}"></div></div>
+  <b style="margin-top:6px">Member levels</b>
+  <span class="mute" style="font-size:13px">Customers move up a level by their total spending. Higher levels earn more points per $1 and can get a member discount they can use at the till.</span>
+  <div id="tiered">${tierEd()}</div>
+  <b style="margin-top:6px">Google review requests</b>
+  ${revEd()}
   <b style="margin-top:6px">Offer rules (smart offers)</b>
   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><div><label class="f" for="mm">Keep at least % profit</label><input id="mm" type="number" min="0" max="90" value="${M.minM}"></div><div><label class="f" for="mx">Never more than % off</label><input id="mx" type="number" min="1" max="50" value="${M.maxP}"></div><div><label class="f" for="md">Coupon valid days</label><input id="md" type="number" min="1" max="90" value="${M.days}"></div></div>
   <label class="chk"><input id="mxa" type="checkbox" ${M.xa?'':'checked'}> Coupons can also be used on age-restricted items</label>
@@ -2213,7 +2277,48 @@ function mktSettings(){const M=MK(),L=LOY(),join=location.origin+'/join'+(BIZ!==
   <button class="pri big" onclick="mktSave()">Save</button><button onclick="closeM()">Cancel</button>`)}
 function mktSave(){const n=v=>parseFloat($(v).value);
   S.mktc={name:$('#msn').value.trim()||'Bill Bex',addr:$('#msa').value.trim(),help:$('#msh').value.trim(),tz:$('#mst').value,cap:Math.min(10,Math.max(1,parseInt($('#msc').value)||4)),minM:Math.min(90,Math.max(0,n('#mm')||0)),maxP:Math.min(50,Math.max(1,n('#mx')||20)),days:Math.min(90,Math.max(1,parseInt($('#md').value)||14)),xa:$('#mxa').checked?0:1};
-  S.loy={rate:Math.max(0,n('#lr')||0),need:Math.max(10,parseInt($('#ln').value)||100),val:Math.max(1,n('#lv')||5)};save();closeM();render();toast('Saved')}
+  const tiers=TED.map(t=>({n:String(t.n||'').trim().slice(0,20),min:Math.max(0,+t.min||0),x:Math.min(10,Math.max(1,+t.x||1)),pct:Math.min(50,Math.max(0,+t.pct||0)),c:/^#[0-9a-f]{6}$/i.test(t.c)?t.c:'#b08d57'})).filter(t=>t.n&&t.min>0);
+  if(new Set(tiers.map(t=>t.n.toLowerCase())).size<tiers.length){toast('Give each member level a different name');return}
+  const rv=revRead();if(rv===null)return;
+  S.loy={rate:Math.max(0,n('#lr')||0),need:Math.max(10,parseInt($('#ln').value)||100),val:Math.max(1,n('#lv')||5),tiers};S.rev=rv;save();closeM();render();toast('Saved')}
+/* member levels editor (TED is the working copy while the settings are open) */
+let TED=[];
+function tierEd(){return`${TED.length?`<table style="font-size:14px"><thead><tr><th>Name</th><th>From $ spent</th><th>Points ×</th><th>% off</th><th>Colour</th><th></th></tr></thead><tbody>${TED.map((t,i)=>`<tr>
+  <td><input value="${esc(t.n||'')}" maxlength="20" aria-label="Level name" onchange="TED[${i}].n=this.value"></td>
+  <td><input type="number" min="1" step="1" style="width:90px" value="${t.min||''}" aria-label="Spending needed" onchange="TED[${i}].min=+this.value"></td>
+  <td><input type="number" min="1" max="10" step="0.25" style="width:70px" value="${t.x||1}" aria-label="Points multiplier" onchange="TED[${i}].x=+this.value"></td>
+  <td><input type="number" min="0" max="50" step="1" style="width:64px" value="${t.pct||0}" aria-label="Member discount %" onchange="TED[${i}].pct=+this.value"></td>
+  <td><input type="color" style="width:44px;height:34px;padding:2px" value="${esc(t.c||'#b08d57')}" aria-label="Badge colour" onchange="TED[${i}].c=this.value"></td>
+  <td><button class="x" aria-label="Remove level" onclick="TED.splice(${i},1);$('#tiered').innerHTML=tierEd()">✕</button></td></tr>`).join('')}</tbody></table>`:'<span class="mute" style="font-size:13px">No levels yet: every member earns the same.</span>'}
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="TED.push({n:'',min:'',x:1.25,pct:0,c:'#b08d57'});$('#tiered').innerHTML=tierEd()">+ Add a level</button>${TED.length?'':`<button onclick="TED=TIER_DEF.map(t=>({...t}));$('#tiered').innerHTML=tierEd()">Use Silver, Gold, Platinum</button>`}</div>`}
+/* ---- Google review requests (S.rev): the server texts or emails subscribed customers a review link after a sale ---- */
+const REV=()=>({on:0,ch:'sms',delay:2,every:180,min:0,links:{},msg:'Thanks for visiting {store}! Would you leave us a quick Google review? It really helps: {link}',...(S.rev||{})});
+let REVD={};
+function revEd(){const R=REVD;return`<label class="chk"><input id="rvon" type="checkbox" ${R.on?'checked':''}> Ask customers for a Google review after they buy</label>
+  <span class="mute" style="font-size:13px">Only customers who signed up for texts or emails (and are 21+) get it. Each customer is asked at most once in the period below. Texts go out between 8am and 8pm.</span>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+   <div><label class="f" for="rvch">Send by</label><select id="rvch">${[['sms','Text'],['email','Email'],['both','Text, or email if no texts']].map(([v,t])=>`<option value="${v}" ${R.ch===v?'selected':''}>${t}</option>`).join('')}</select></div>
+   <div><label class="f" for="rvd">When</label><select id="rvd">${[[0,'Right after the sale'],[1,'1 hour later'],[2,'2 hours later'],[4,'4 hours later'],[24,'The next day']].map(([v,t])=>`<option value="${v}" ${+R.delay===v?'selected':''}>${t}</option>`).join('')}</select></div>
+   <div><label class="f" for="rve">Ask the same customer again after</label><select id="rve">${[[90,'3 months'],[180,'6 months'],[365,'1 year'],[3650,'Never']].map(([v,t])=>`<option value="${v}" ${+R.every===v?'selected':''}>${t}</option>`).join('')}</select></div>
+   <div><label class="f" for="rvm">Only for sales of at least $</label><input id="rvm" type="number" min="0" step="1" value="${R.min||0}"></div></div>
+  <label class="f">Google review link for each store</label>
+  ${S.locs.map(l=>`<div class="row" style="align-items:center;gap:8px"><span style="min-width:110px">${esc(l.name)}</span><input class="rvl" data-l="${l.id}" type="url" placeholder="https://g.page/r/…/review" value="${esc((R.links||{})[l.id]||'')}"></div>`).join('')}
+  <span class="mute" style="font-size:12px">Get the link in your Google Business Profile: search your store name on Google, tap <b>Ask for reviews</b> (or <b>Get more reviews</b>) and copy the link. A store without a link is skipped.</span>
+  <label class="f" for="rvt">Message</label><textarea id="rvt" rows="3" style="resize:vertical">${esc(R.msg)}</textarea>
+  <span class="mute" style="font-size:12px">Use {name}, {store} and {link}. Texts start with your business name and end with "Reply STOP to opt out". Don't mention restricted products, phone carriers block those texts.</span>
+  ${revStats()}`}
+function revStats(){const L=((S.mkt&&S.mkt.revlog)||[]).filter(x=>x.at>=Date.now()-30*864e5),sent=L.filter(x=>x.ok),clk=sent.filter(x=>x.clk);
+  return L.length?`<div class="mute" style="font-size:13px">Last 30 days: <b>${sent.length}</b> review request${sent.length===1?'':'s'} sent, <b>${clk.length}</b> opened the review link.</div>`:''}
+function revRead(){const R={on:$('#rvon').checked?1:0,ch:$('#rvch').value,delay:+$('#rvd').value,every:+$('#rve').value,min:Math.max(0,+$('#rvm').value||0),links:{},msg:$('#rvt').value.trim().slice(0,300)};
+  document.querySelectorAll('.rvl').forEach(e=>{const v=e.value.trim();if(v)R.links[e.dataset.l]=v});
+  if(Object.values(R.links).some(v=>!/^https:\/\/\S+$/i.test(v))){toast('Review links must start with https://');return null}
+  if(!R.msg.includes('{link}')){toast('Put {link} in the review message');return null}
+  if(SHAFT_RX.test(R.msg)){toast('Remove the restricted product words from the review message');return null}
+  if(R.on&&!Object.keys(R.links).length){toast('Add the Google review link for at least one store');return null}
+  return R}
+// after a sale: ask the server to queue a review request (it checks consent, age and how recently we asked)
+function revAsk(sale){try{const R=REV();if(!R.on||!srvOn()||!sale.cust||!(R.links||{})[sale.loc]||sale.total<(R.min||0)-.004)return;
+  api('POST','/api/review/ask',{k:enc(sale.cust),loc:sale.loc,no:sale.no}).catch(()=>{})}catch(e){}}
 /* ---- end loyalty and marketing ---- */
 /* ---- Deal ideas: one suggestion per category from the sales data, priced to keep the profit floor ---- */
 let DEALS=[];
@@ -2385,12 +2490,12 @@ function rcHead(s,title){const r=RCD(),loc=s.loc||S.locs[0].id,st=rcStore(loc);
   return`<div class="rh">${r.logo?`<img src="${r.logo}" alt="" class="rlogo">`:''}<div class="rname">${esc(r.name)}</div>${S.locs.length>1?`<div>${esc(locName(loc))}</div>`:''}${st.addr?`<div>${esc(st.addr).replace(/\n/g,'<br>')}</div>`:''}${st.phone?`<div>${esc(st.phone)}</div>`:''}${r.web?`<div>${esc(r.web)}</div>`:''}${r.taxid?`<div class="rsm">Tax ID ${esc(r.taxid)}</div>`:''}</div>
   <div class="rmeta"><span>${title||'Receipt #'+s.no}</span><span>${rcDate(s.at)}</span></div>${r.cashier&&s.cashier?`<div class="rmeta"><span>Served by ${esc(s.cashier)}</span>${s.cust?`<span>${esc(fmtPh(s.cust))}</span>`:''}</div>`:''}`}
 function rcFoot(s){const r=RCD(),c=s.cust&&S.cust[s.cust];
-  return`${r.pts&&c?`<div class="rpts">Rewards: ${c.pts||0} points${(c.pts||0)>=LOY().need?' · enough for '+money(LOY().val)+' off':''}</div>`:''}${r.footer?`<div class="rfoot">${esc(r.footer).replace(/\n/g,'<br>')}</div>`:''}`}
+  return`${r.pts&&c?`<div class="rpts">${tierOf(c)?esc(tierOf(c).n)+' member · ':''}Rewards: ${c.pts||0} points${(c.pts||0)>=LOY().need?' · enough for '+money(LOY().val)+' off':''}</div>`:''}${r.footer?`<div class="rfoot">${esc(r.footer).replace(/\n/g,'<br>')}</div>`:''}`}
 // the same header and footer as plain lines for the receipt printer
 function rcLines(s,w,title){const r=RCD(),loc=s.loc||S.locs[0].id,st=rcStore(loc),ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t.slice(0,w)},L=[];
   if(r.lr)L.push({logo:1});L.push(['B',ctr(r.name)]);if(S.locs.length>1)L.push(ctr(locName(loc)));(st.addr||'').split('\n').filter(Boolean).forEach(x=>L.push(ctr(x)));if(st.phone)L.push(ctr(st.phone));if(r.web)L.push(ctr(r.web));if(r.taxid)L.push(ctr('Tax ID '+r.taxid));
   L.push('','  '.slice(2)+asc(title||'Receipt #'+s.no)+' '.repeat(Math.max(1,w-asc(title||'Receipt #'+s.no).length-asc(rcDate(s.at)).length))+asc(rcDate(s.at)));if(r.cashier&&s.cashier)L.push('Served by '+asc(s.cashier));return L}
-function rcFootLines(s,w){const r=RCD(),c=s.cust&&S.cust[s.cust],ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t},L=[];if(r.pts&&c)L.push('',ctr('Rewards: '+(c.pts||0)+' points'));if(r.footer){L.push('');r.footer.split('\n').forEach(x=>L.push(ctr(x)))}return L}
+function rcFootLines(s,w){const r=RCD(),c=s.cust&&S.cust[s.cust],ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t},L=[];if(r.pts&&c)L.push('',ctr((tierOf(c)?tierOf(c).n+' member - ':'')+'Rewards: '+(c.pts||0)+' points'));if(r.footer){L.push('');r.footer.split('\n').forEach(x=>L.push(ctr(x)))}return L}
 let RCE=null;
 function rcModal(){RCE=cp(RCD());rcDraw()}
 function rcDraw(){const r=RCE,sample=S.sales.slice(-1)[0]||{no:S.receiptNo+1,at:Date.now(),lines:[{name:'Sample item',qty:2,price:4.99},{name:'Another item',qty:1,price:12.5}],sub:22.48,d:0,tax:1.8,total:24.28,method:'card',tendered:24.28,change:0,cashier:me?me.n:'',loc:CUR};
@@ -3129,7 +3234,7 @@ function sellV2(){
     <div class="paybar">${charge}</div>
   </section>
   <aside class="sale" aria-label="Current sale">
-    <div class="sh"><div><b>Current sale</b><div class="mute">Receipt #${S.receiptNo+1}${cust?' · '+esc(cust)+' · '+pts(cust)+' pts':''}</div></div>${S.held.length?`<a href="#" style="color:var(--acc);font-weight:600;font-size:14px" onclick="heldModal();return false">${S.held.length} on hold</a>`:''}</div>
+    <div class="sh"><div><b>Current sale</b><div class="mute">Receipt #${S.receiptNo+1}${cust?' · '+esc(cust)+(tierOf(S.cust[cust])?' · ★ '+esc(tierOf(S.cust[cust]).n):'')+' · '+pts(cust)+' pts':''}</div></div>${S.held.length?`<a href="#" style="color:var(--acc);font-weight:600;font-size:14px" onclick="heldModal();return false">${S.held.length} on hold</a>`:''}</div>
     <div class="stools">
       <button class="${sxOpen==='cust'||cust?'on':''}" onclick="sxToggle('cust')">${IK.user}Customer</button>
       <button class="${sxOpen==='disc'||disc.val?'on':''}" onclick="sxToggle('disc')">${IK.tag}Discount</button>
@@ -3139,12 +3244,12 @@ function sellV2(){
       ${isAdmin()||empRcv()?`<button onclick="rcvOpen()" title="Receive a delivery of stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive</button>`:''}
       <button onclick="moreMenu()"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>More</button>
       <button class="tcb ${me&&openShift(me.n)?'on':''}" onclick="tcOpen()" title="Clock in, breaks and clock out"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${tcLabel()}</button></div>
-    ${sxOpen==='cust'?`<div class="sx"><input id="scust" placeholder="Customer phone for rewards" aria-label="Customer phone" inputmode="tel" value="${esc(cust?fmtPh(cust):'')}" onchange="cust=custFind(this.value);disc.r=0;render()" onkeydown="if(event.key==='Enter')this.blur()">${cust?custMini():`<a href="#" style="color:var(--acc);font-size:14px" onclick="custForm('');return false">+ Sign up a new member</a>`}</div>`:''}
+    ${sxOpen==='cust'?`<div class="sx"><input id="scust" placeholder="Customer phone for rewards" aria-label="Customer phone" inputmode="tel" value="${esc(cust?fmtPh(cust):'')}" onchange="cust=custFind(this.value);disc.r=0;if(disc.tier)disc={type:'%',val:0};render()" onkeydown="if(event.key==='Enter')this.blur()">${cust?custMini():`<a href="#" style="color:var(--acc);font-size:14px" onclick="custForm('');return false">+ Sign up a new member</a>`}</div>`:''}
     ${sxOpen==='disc'?`<div class="sx"><div class="two"><input id="scpn" placeholder="Coupon code" aria-label="Coupon code" autocomplete="off" onkeydown="if(event.key==='Enter')cpnApply(this.value)"><button onclick="cpnApply($('#scpn').value)">Apply coupon</button></div>${canDisc()?`<div class="two"><select aria-label="Discount type" onchange="disc.type=this.value;render()"><option ${disc.type==='%'?'selected':''}>%</option><option ${disc.type==='$'?'selected':''}>$</option></select><input id="sdisc" type="number" min="0" step="any" placeholder="Discount" aria-label="Discount amount" value="${disc.val||''}" onchange="discSet(this.value)" onkeydown="if(event.key==='Enter')this.blur()"></div>`:`<span class="mute" style="font-size:13px">Manual discounts need an admin. Coupons and reward points still work.</span>`}${disc.val?`<a href="#" style="color:var(--acc);font-size:14px" onclick="disc={type:'%',val:0};render();return false">Remove discount</a>`:''}</div>`:''}
     <div class="slines">${cart.length?cart.map(line).join(''):`<div class="sempty">${IK.cart}<b style="color:var(--ink)">No items yet</b><span>Scan a barcode or tap an item to start a sale.</span></div>`}</div>
     ${padOn?`<div class="sx"><span class="mute" style="font-size:13px">${sel&&cart.some(l=>l.id===sel)?'Type a quantity for the selected line':'Tap a line, then type its quantity'}</span><div class="padk">${['7','8','9','4','5','6','1','2','3','<','0','C'].map(k=>`<button onclick="key('${k}')" aria-label="${k==='<'?'Backspace':k==='C'?'Reset quantity':'Digit '+k}">${k==='<'?'⌫':k}</button>`).join('')}</div></div>`:''}
     <div class="sfoot">
-      <div class="row mute"><span>Subtotal</span><span>${money(c.sub)}</span></div>${c.promos.map(p=>`<div class="row" style="color:var(--good)"><span>${esc(p.n)}</span><span>−${money(p.a)}</span></div>`).join('')}${c.d-c.pd>.004?`<div class="row" style="color:var(--good)"><span>${disc.cpn?'Coupon '+disc.cpn:'Discount'+(disc.r?' (rewards)':'')}</span><span>−${money(c.d-c.pd)}</span></div>`:''}${c.cshort?`<div class="row low" style="font-size:13px"><span>Coupon ${disc.cpn} needs ${money(c.cshort)} more of eligible items</span><a href="#" onclick="cpnClear();return false">Remove</a></div>`:''}${cpnB&&CP()[cpnB]?`<div class="row" style="color:var(--good);font-size:13px"><span>Coupon ${cpnB}: +${CP()[cpnB].v} bonus points</span><a href="#" onclick="cpnClear();return false">Remove</a></div>`:''}
+      <div class="row mute"><span>Subtotal</span><span>${money(c.sub)}</span></div>${c.promos.map(p=>`<div class="row" style="color:var(--good)"><span>${esc(p.n)}</span><span>−${money(p.a)}</span></div>`).join('')}${c.d-c.pd>.004?`<div class="row" style="color:var(--good)"><span>${disc.cpn?'Coupon '+disc.cpn:'Discount'+(disc.r?' (rewards)':disc.tier?' ('+((tierOf(S.cust[cust])||{}).n||'member')+')':'')}</span><span>−${money(c.d-c.pd)}</span></div>`:''}${c.cshort?`<div class="row low" style="font-size:13px"><span>Coupon ${disc.cpn} needs ${money(c.cshort)} more of eligible items</span><a href="#" onclick="cpnClear();return false">Remove</a></div>`:''}${cpnB&&CP()[cpnB]?`<div class="row" style="color:var(--good);font-size:13px"><span>Coupon ${cpnB}: +${CP()[cpnB].v} bonus points</span><a href="#" onclick="cpnClear();return false">Remove</a></div>`:''}
       <div class="row mute"><span>Tax (${TR()}%)${c.tb<c.sub-c.d-.004?' on '+money(c.tb):''}</span><span>${money(c.tax)}</span></div>${c.elig?`<div class="row mute"><span>EBT eligible</span><span>${money(c.elig)}</span></div>`:''}
       <div class="grand"><span>Total</span><span>${money(c.total)}</span></div>
       ${charge}</div>
@@ -3778,7 +3883,7 @@ function editAdj(p,loc,from,to){if(from===to||p.nt)return;ADJ()[nid()]={at:Date.
 // Employees ticked "Add and edit items" may open and save the item page (stock and other stores stay locked inside it).
 // Moving stock between stores is open to employees too: it waits for an admin to approve it.
 const EMP_FN={prodModal:()=>canEd(),saveProd:()=>canEd(),xferModal:()=>!!me,xfer:()=>!!me,xferHint:()=>!!me};
-['prodModal','saveProd','delProd','locIdle','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locCopyBtn','locRename','locDel','xferModal','xfer',
+['prodModal','saveProd','delProd','locIdle','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locCopyBtn','custImport','custApply','custExport','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
  'srvExport','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','rpTabCsv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate','eslSetup','eslSave','eslTest','eslSend','eslCsv','rcModal','rdSave','tagModal','tagRen','tagDel','devModal','devCode','devEdit','billModal','billGo','billStores','intModal','intSave'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   const ok=EMP_FN[f]||isAdmin; // a few of these are open to employees with the right access; they check the rest themselves

@@ -789,6 +789,13 @@ async function mktPublic(req, res, url) { // pages customers open: join, confirm
 <label class="ck"><input type="checkbox" name="eml" value="1"><span>Email me offers. Unsubscribe any time.</span></label>
 <input name="hp" style="display:none" tabindex="-1" autocomplete="off"><button>Join</button><small>We'll text or email you to confirm.</small></form>`), H);
   }
+  if (url.pathname === '/r') { // review link opened: count it, then go to the store's Google review page
+    const id = muntok(url.searchParams.get('t'), 'r'); if (!id) return send(res, 400, page('Link not valid', '<h1>This link is not valid</h1>'), H);
+    let to = '';
+    await tx(async qq => { const d = (await getDoc(qq, 'pos_mkt')) || {}, e = (d.revlog || []).find(x => x.id === id); if (!e) return; const R = revCfg((await getDoc(qq, 'pos_g')) || {}); to = R.links[e.loc] || ''; if (!e.clk) { e.clk = Date.now(); await putDoc(qq, 'pos_mkt', d); } });
+    if (!okLink(to)) return send(res, 404, page('Link expired', '<h1>This link has expired</h1>'), H);
+    return send(res, 302, '', { Location: to, 'Cache-Control': 'no-store' });
+  }
   if (url.pathname === '/sms-terms') {
     return send(res, 200, page('Text terms', `<h1>${esch(cfg.name)} text offers</h1><div class="c"><p>What you get: offers and rewards updates from ${esch(cfg.name)}, up to ${cfg.cap} messages a month, sent between 8am and 8pm.</p><p>Message and data rates may apply. Consent is not a condition of purchase.</p><p>Reply <b>STOP</b> to cancel at any time; you will get one message confirming you are unsubscribed. Reply <b>HELP</b> for help${cfg.help ? ' or contact ' + esch(cfg.help) : ''}.</p><p>We only text people who confirm they are 21 or older. We do not sell or share your number. Mobile numbers and consent records are used only to send these messages.</p>${cfg.addr ? '<p>' + esch(cfg.name) + ', ' + esch(cfg.addr) + '</p>' : ''}</div>`), H);
   }
@@ -1045,6 +1052,61 @@ async function lowStockJob() {
     await putDoc(q, 'pos_lsx', { at: was.at || 0, sent: Object.fromEntries(out.filter(x => sent[x.k]).map(x => [x.k, sent[x.k]])) });
   }
 }
+// Google review requests (pos_g.rev settings). The till queues one after a sale (pos_mkt.revq); this job sends the
+// due ones by text or email, only to customers who confirmed consent and are 21+, at most once per customer per
+// rev.every days, texts only 8am-8pm and within the monthly text limit. Each link goes through /r so opens are counted.
+const revCfg = g => { const r = isObj(g.rev) ? g.rev : {}; return { on: !!r.on, ch: ['sms', 'email', 'both'].includes(r.ch) ? r.ch : 'sms', delay: Math.min(48, Math.max(0, +r.delay || 0)), every: Math.min(3650, Math.max(30, +r.every || 180)), links: isObj(r.links) ? r.links : {}, msg: String(r.msg || 'Thanks for visiting {store}! Would you leave us a quick Google review? {link}').slice(0, 300) }; };
+const okLink = u => typeof u === 'string' && /^https:\/\/[^\s<>"']+$/i.test(u) && u.length < 400;
+let revBusy = new Set();
+async function revJob() {
+  if (revBusy.has(biz())) return; revBusy.add(biz());
+  try {
+    const q = (s, a) => pool.query(s, a), md0 = (await getDoc(q, 'pos_mkt')) || {}, now = Date.now();
+    const due = (Array.isArray(md0.revq) ? md0.revq : []).filter(x => isObj(x) && x.due <= now);
+    if (!due.length) return;
+    const g = (await getDoc(q, 'pos_g')) || {}, R = revCfg(g), cfg = await mktCfg(q), cust = ((await getDoc(q, 'pos_cust')) || {}).cust || {};
+    const hist = isObj(md0.hist) ? { ...md0.hist } : {}, done = new Set(), asked = {}, log = [];
+    for (const x of due) {
+      const drop = why => { done.add(x.id); log.push({ id: x.id, at: now, k: x.k, loc: x.loc, ok: 0, why }); };
+      if (!R.on) { drop('review requests turned off'); continue; }
+      if (now - x.due > 3 * 864e5) { drop('too old'); continue; }
+      const c = cust[x.k], link = R.links[x.loc];
+      if (!isObj(c) || ageOf(c.dob) < 21) { drop('not 21+ or removed'); continue; }
+      if (!okLink(link)) { drop('no review link for the store'); continue; }
+      const h = (hist[x.k] = (Array.isArray(hist[x.k]) ? hist[x.k] : []).filter(y => now - y.t < 30 * 864e5));
+      const canSms = consentOn(c.sms) && !!c.ph && h.filter(y => y.ch === 'sms').length < cfg.cap, canEml = consentOn(c.eml) && !!c.em && !!cfg.addr && h.filter(y => y.ch === 'email').length < 8;
+      const ch = R.ch === 'sms' ? (canSms ? 'sms' : '') : R.ch === 'email' ? (canEml ? 'email' : '') : (canSms ? 'sms' : canEml ? 'email' : '');
+      if (!ch) { drop('not subscribed or monthly limit reached'); continue; }
+      if (ch === 'sms' && quietNow(cfg.tz)) continue; // stays queued until 8am
+      const url = base() + '/r?t=' + mtok('r', x.id) + bq('&');
+      const fill = t => String(t).replace(/\{(name|store|link)\}/g, (_, k) => ({ name: c.nm ? String(c.nm).split(' ')[0] : 'Hi', store: cfg.name, link: url }[k]));
+      let err = '';
+      if (ch === 'sms') {
+        const body = cfg.name + ': ' + fill(R.msg).trim() + ' Reply STOP to opt out';
+        if (SHAFT.test(body)) { drop('blocked words'); continue; }
+        err = await smsSend(c.ph, body);
+      } else {
+        const unsub = base() + '/u?t=' + mtok('u', x.k) + bq('&'), text = fill(R.msg);
+        err = await emailSend(c.em, 'How did we do? - ' + cfg.name, text + '\n\nUnsubscribe: ' + unsub + '\n' + cfg.name + '\n' + cfg.addr,
+          '<div style="font:15px/1.5 system-ui,sans-serif;max-width:520px"><p>' + esch(fill(R.msg).replace(url, '')).replace(/\n/g, '<br>') + '</p><p><a href="' + url + '" style="display:inline-block;background:#FF5A1F;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px">Leave a Google review</a></p><p style="color:#888;font-size:12px">' + esch(cfg.name) + '<br>' + esch(cfg.addr) + '<br><a href="' + unsub + '">Unsubscribe</a></p></div>', unsub);
+      }
+      done.add(x.id);
+      if (err) log.push({ id: x.id, at: now, k: x.k, loc: x.loc, ch, ok: 0, why: err.slice(0, 80) });
+      else { h.push({ t: Date.now(), ch, c: 'rev' }); asked[x.k] = Date.now(); log.push({ id: x.id, at: Date.now(), k: x.k, loc: x.loc, ch, ok: 1 }); }
+      await new Promise(ok => setTimeout(ok, 250));
+    }
+    if (!done.size) return;
+    await tx(async qq => {
+      const d = (await getDoc(qq, 'pos_mkt')) || {};
+      d.revq = (Array.isArray(d.revq) ? d.revq : []).filter(x => !done.has(x.id));
+      d.rev = { ...(isObj(d.rev) ? d.rev : {}), ...asked };
+      d.hist = { ...(isObj(d.hist) ? d.hist : {}), ...Object.fromEntries(Object.keys(hist).filter(k => due.some(x => x.k === k)).map(k => [k, hist[k]])) };
+      d.revlog = [...(Array.isArray(d.revlog) ? d.revlog : []), ...log].slice(-1000);
+      await putDoc(qq, 'pos_mkt', d);
+    });
+  } catch (e) { console.error('reviews', e.message); } finally { revBusy.delete(biz()); }
+}
+setInterval(() => forEachBiz(revJob), 5 * 6e4).unref();
 setTimeout(() => forEachBiz(lowStockJob), 5 * 6e4).unref();
 setInterval(() => forEachBiz(lowStockJob), 60 * 6e4).unref();
 const routes = {
@@ -1456,6 +1518,22 @@ const routes = {
     const r = await sendOptins(String(b.k || ''));
     return r.error ? [400, r] : [200, r];
   },
+  // After a sale: queue a Google review request (anyone signed in). Consent and age are checked when it is sent.
+  'POST /api/review/ask': async (req, b, who) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    const g = (await getDoc((s, a) => pool.query(s, a), 'pos_g')) || {}, R = revCfg(g), k = String(b.k || '').slice(0, 60), loc = String(b.loc || '').slice(0, 40);
+    if (!R.on) return [200, { skip: 'off' }];
+    if (!k || !okLink(R.links[loc])) return [200, { skip: 'no link' }];
+    let out = { queued: 1 };
+    await tx(async q => {
+      const d = (await getDoc(q, 'pos_mkt')) || {}, now = Date.now(), last = isObj(d.rev) ? d.rev[k] : 0, qu = Array.isArray(d.revq) ? d.revq : [];
+      if (last && now - last < R.every * 864e5) { out = { skip: 'asked recently' }; return; }
+      if (qu.some(x => x.k === k) || qu.length >= 2000) { out = { skip: 'already queued' }; return; }
+      qu.push({ id: now.toString(36) + crypto.randomBytes(3).toString('hex'), k, loc, no: parseInt(b.no) || 0, at: now, due: now + R.delay * 36e5, by: who.n });
+      d.revq = qu; await putDoc(q, 'pos_mkt', d);
+    });
+    return [200, out];
+  },
   // Admin: send a campaign (texts or emails) to customers who have confirmed
   'POST /api/mkt/send': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
@@ -1684,7 +1762,7 @@ async function handleReq(req, res) {
     { const st = bctx.getStore() || {};
       if (url.pathname.startsWith('/api/') && !['/api/status', '/api/link', '/api/twilio/in'].includes(url.pathname) && (st.bad || (biz() !== LEGACY && !st.dev) || (biz() === LEGACY && !st.dev && process.env.LEGACY_OPEN === '0')))
         return send(res, 401, { error: 'This till is not linked to a business', link: 1 }); }
-    if (['/join', '/c', '/u', '/sms-terms'].includes(url.pathname) || url.pathname === '/api/twilio/in') {
+    if (['/join', '/c', '/u', '/r', '/sms-terms'].includes(url.pathname) || url.pathname === '/api/twilio/in') {
       if (tooMany(req)) return send(res, 429, 'Too many requests');
       if (url.pathname === '/api/twilio/in' && req.method === 'POST') return mktTwilio(req, res);
       if (url.pathname === '/join' && req.method === 'POST') return mktJoin(req, res);
