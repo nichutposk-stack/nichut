@@ -138,7 +138,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 .pc .pr{margin-right:auto}
 .pc:disabled{opacity:.5;cursor:not-allowed}.pc:disabled .ph{filter:grayscale(1)}
 /* the sale */
-.sale{position:sticky;top:16px;display:flex;flex-direction:column;height:calc(100vh - 32px);min-height:480px;overflow-y:auto;overscroll-behavior:contain;border-radius:22px;background:var(--surf);border:1px solid var(--line);box-shadow:0 20px 50px -30px rgba(0,0,0,.35);overflow:hidden}
+.sale{position:sticky;top:16px;display:flex;flex-direction:column;height:calc(100vh - 32px);min-height:480px;overflow-y:auto;overscroll-behavior:contain;border-radius:22px;background:var(--surf);border:1px solid var(--line);box-shadow:0 20px 50px -30px rgba(0,0,0,.35)}
 .sh{padding:16px 18px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
 .sh b{font-size:17px}.sh .mute{font-size:13px}
 .stools{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line)}
@@ -146,8 +146,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 .stools button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
 .stools button.on{background:var(--soft);border-color:var(--acc);color:var(--acc)}
 .stools button:disabled{opacity:.45}
-.sx{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px;background:var(--bg)}
-.slines{flex:1 0 auto;padding:6px 8px;min-height:120px}
+.sx{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px;background:var(--bg);flex-shrink:0}
+.slines{flex:1 1 auto;padding:6px 8px;min-height:64px;overflow-y:auto}
 .sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px;border-radius:14px;cursor:pointer;border:1px solid transparent}
 .sl:hover{background:var(--bg)}.sl.sel{background:var(--soft);border-color:var(--acc)}
 .sl .nm{font-weight:600;font-size:15px;line-height:1.25;overflow:hidden;text-overflow:ellipsis}
@@ -161,7 +161,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 .sempty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--mute);text-align:center;padding:30px}
 .sempty svg{width:46px;height:46px;stroke:var(--line);fill:none;stroke-width:1.5}
 .padk{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.padk button{padding:10px 0;font-size:18px;font-weight:700;border-radius:12px;background:var(--surf)}
+.padk button{padding:7px 0;font-size:18px;font-weight:700;border-radius:12px;background:var(--surf)}
 .sfoot{position:sticky;bottom:0;border-top:1px solid var(--line);padding:12px 18px 16px;display:flex;flex-direction:column;gap:6px;background:var(--surf);box-shadow:0 -10px 20px -18px rgba(0,0,0,.4)}
 .sfoot .row{font-size:14px}
 .grand{display:flex;justify-content:space-between;align-items:baseline;font-size:30px;font-weight:800;letter-spacing:-.03em;margin:4px 0 6px}
@@ -3067,7 +3067,7 @@ function sellV2(){
     <div class="stools">
       <button class="${sxOpen==='cust'||cust?'on':''}" onclick="sxToggle('cust')">${IK.user}Customer</button>
       <button class="${sxOpen==='disc'||disc.val?'on':''}" onclick="sxToggle('disc')">${IK.tag}Discount</button>
-      <button class="${padOn?'on':''}" onclick="padOn=!padOn;render()">${IK.pad}Keypad</button>
+      <button class="${padOn?'on':''}" onclick="padOn=!padOn;if(padOn&&cart.length&&!cart.some(l=>l.id===sel)){sel=cart[cart.length-1].id;buf=''}render();if(padOn)setTimeout(()=>{const k=document.querySelector('.padk');if(k)k.scrollIntoView({block:'nearest'})},30)">${IK.pad}Keypad</button>
       <button onclick="hold()" ${cart.length?'':'disabled'}>${IK.hold}Hold</button>
       <button onclick="if(cart.length&&!confirm('Clear this sale?'))return;cart=[];sel=null;disc={type:'%',val:0};cust='';idOk=null;render()" ${cart.length?'':'disabled'}>${IK.clear}Clear</button>
       ${isAdmin()||empRcv()?`<button onclick="rcvOpen()" title="Receive a delivery of stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive</button>`:''}
