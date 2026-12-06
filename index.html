@@ -452,6 +452,24 @@ button.dng:hover:not(:disabled){background:color-mix(in srgb,var(--warn) 8%,var(
 .reg .stools button.tcb.on{border-color:#0f6b33;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.15),0 6px 12px -6px #15803d;background:linear-gradient(180deg,#86efac 0%,#22c55e 46%,#16a34a 52%,#15803d 100%)}
 @keyframes bbShine{to{left:130%}}
 @media (prefers-reduced-motion:reduce){.reg .charge:not(:disabled):hover::after{animation:none}.reg .pc:hover:not(:disabled){transform:none}}
+/* compact Current sale: one row per item so many more fit before scrolling */
+.reg .sh{padding:10px 16px 8px}
+.reg .stools{gap:6px;padding:8px 12px}
+.reg .stools button{flex-direction:row;justify-content:center;padding:8px 4px;font-size:12.5px;border-radius:12px;gap:5px;white-space:nowrap}
+.reg .stools button svg{width:17px;height:17px;flex:none}
+.reg .slines{padding:4px 6px}
+.reg .sl{grid-template-columns:minmax(0,1fr) auto 76px 28px;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;border-bottom:1px solid var(--line)}
+.reg .sl .li{display:flex;flex-direction:column;min-width:0;gap:1px}
+.reg .sl .nm{font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reg .sl .mt{font-size:12px;flex-wrap:nowrap;overflow:hidden}
+.reg .sl .lt{font-size:15.5px}
+.reg .sl .qs button{width:30px;height:28px}
+.reg .sl .rmv{width:28px;height:28px;padding:0;border-radius:8px;text-decoration:none;font-size:14px;display:grid;place-items:center}
+.reg .sl .rmv:hover{background:#fee2e2;color:#b91c1c}
+.reg .sfoot{padding:8px 16px 12px;gap:3px}
+.reg .sfoot .row{font-size:14px}
+.reg .grand{font-size:28px;margin:2px 0 4px}
+.reg .charge{padding:14px 18px}
 </style>
 </head>
 <body>
@@ -973,12 +991,13 @@ function calc(e){
   const ebt=e==null?0:Math.max(0,Math.min(r2(e),elig)),tb=Math.max(0,taxable-Math.min(ebt,eT)),tax=tb*TR()/100;
   return{sub,d,tax,total:sub-d+tax,tb,elig,ebt,pd:r2(pd),promos,cshort};
 }
+let selScroll=0; // scroll the newly added line into view
 function add(id,n){
   n=n||1;const p=S.products.find(x=>x.id===id);const l=cart.find(x=>x.id===id);
   const have=l?l.qty:0;
   if(!p.nt&&have>=p.stock){toast('No more '+p.name+' in stock');return}
   if(!p.nt&&have+n>p.stock){toast('Only '+(p.stock-have)+' more '+p.name+' in stock, need '+n);return}
-  l?l.qty+=n:cart.push({id,name:p.name,price:p.price,qty:n});sel=id;buf='';if(n>1)toast('Added pack of '+n+' × '+p.name);
+  l?l.qty+=n:cart.push({id,name:p.name,price:p.price,qty:n});sel=id;buf='';selScroll=1;if(n>1)toast('Added pack of '+n+' × '+p.name);
   render();
 }
 function chg(id,n){
@@ -1001,6 +1020,7 @@ function render(){
   $('#app').innerHTML=bizBanner()+(!isAdmin()&&!EMP_VIEWS.includes(view)?`<div class="panel mute" style="margin-bottom:10px;padding:8px 14px">View only. Ask an admin to make changes.</div>`:'')+(view==='dashboard'||view==='sell'||view==='customers'||view==='reports'?'':locBar())+(view==='customers'?custV():view==='dashboard'?dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():view==='drawer'?drawerV():view==='time'?timeV():view==='settings'?settingsV():repV());
   if(view==='time')sigInit();
   if(view==='sell')dispSend();
+  if(view==='sell'&&selScroll){selScroll=0;const e=document.querySelector('.slines .sl.sel');if(e)e.scrollIntoView({block:'nearest'})}
   const s=$('#search');if(s&&document.activeElement===document.body&&q){s.focus();s.setSelectionRange(q.length,q.length)}
 }
 function sellV(){
@@ -1746,7 +1766,8 @@ function moreMenu(){modal(`<b>More</b>
    ${canDrawer()?`<button onclick="drawerOpen(1)">🗄 Open cash drawer</button>`:''}
    ${canEd()?`<button onclick="regNewItem()">➕ Add a new item</button>`:''}
    ${isAdmin()||empRcv()?`<button onclick="closeM();rcvOpen()">📦 Receive stock</button>`:''}
-   <button onclick="dispOpen()">🖥 Customer screen</button></div>
+   <button onclick="dispOpen()">🖥 Customer screen</button>
+   ${isAdmin()?`<button onclick="closeM();eod(dkey(Date.now()))">📊 End of day</button>`:`<button onclick="closeM();setView('drawer')">🧮 Count my drawer</button>`}</div>
   <button onclick="closeM()">Close</button>`)}
 
 /* ---- Gift cards and store credit (S.gc, saved in its own document) ---- */
@@ -3088,9 +3109,10 @@ function sellV2(){
   const tile=sellTile;
   const line=l=>{const p=P(l.id),tg=l.gc?['Gift card']:[p.ebt?'EBT':'',p.tx?'No tax':'',p.na?'':'ID'].filter(Boolean);
     return`<div class="sl ${l.id===sel?'sel':''}" onclick="sel=${l.id};buf='';render()">
-      <span class="nm">${esc(l.name)}</span><span class="lt">${money(l.price*l.qty)}</span>
-      <span class="mt"><span class="qs" onclick="event.stopPropagation()"><button onclick="chg(${l.id},-1)" aria-label="One less ${esc(l.name)}">−</button><span>${l.qty}</span><button onclick="chg(${l.id},1)" aria-label="One more ${esc(l.name)}">+</button></span>× ${money(l.price)}${tg.map(t=>`<span class="tg">${t}</span>`).join('')}${disc.val&&noDisc(l.id)?'<span class="tg">No discount</span>':''}</span>
-      <button class="rmv" onclick="event.stopPropagation();rm(${l.id})" aria-label="Remove ${esc(l.name)}">Remove</button></div>`};
+      <span class="li"><span class="nm" title="${esc(l.name)}">${esc(l.name)}</span><span class="mt">${money(l.price)} each${tg.map(t=>`<span class="tg">${t}</span>`).join('')}${disc.val&&noDisc(l.id)?'<span class="tg">No discount</span>':''}</span></span>
+      <span class="qs" onclick="event.stopPropagation()"><button onclick="chg(${l.id},-1)" aria-label="One less ${esc(l.name)}">−</button><span>${l.qty}</span><button onclick="chg(${l.id},1)" aria-label="One more ${esc(l.name)}">+</button></span>
+      <span class="lt">${money(l.price*l.qty)}</span>
+      <button class="rmv" onclick="event.stopPropagation();rm(${l.id})" aria-label="Remove ${esc(l.name)}" title="Remove">✕</button></div>`};
   const charge=`<button class="charge" onclick="payModal()" ${cart.length?'':'disabled'}><span>Charge${items?` · ${items} item${items>1?'s':''}`:''}</span><span>${money(c.total)}</span></button>`;
   return`<div class="reg">
   <section class="rp">
