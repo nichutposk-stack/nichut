@@ -487,6 +487,10 @@ body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where
 body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs) button):disabled{opacity:.5;filter:saturate(.6)}
 body.bo :is(#app,#layer) button.pri:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs) button){background:linear-gradient(180deg,#ff9a55 0%,#f26510 48%,#d9560a 52%,#b84300 100%);border-color:#a83800}
 body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc) svg{stroke:currentColor}
+#stgbar{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:2000;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 18px;background:#1f1a17;color:#fff;border-radius:16px;box-shadow:0 12px 30px -8px rgba(0,0,0,.45);font-weight:600;max-width:calc(100vw - 24px);flex-wrap:wrap}
+#stgbar button{border-radius:12px;padding:9px 16px;font-weight:700}
+#stgbar button:not(.pri){background:#3a332e;color:#fff;border:1px solid #5a514b;box-shadow:none;text-shadow:none}
+#stgbar button.pri{color:#fff;border:1px solid #d24d00;background:linear-gradient(180deg,#ffb27a 0%,#ff8233 46%,#f26510 52%,#d24d00 100%);text-shadow:0 1px 1px rgba(0,0,0,.3)}
 </style>
 </head>
 <body>
@@ -523,7 +527,7 @@ const cp=o=>JSON.parse(JSON.stringify(o));
 const enc=k=>encodeURIComponent(k).replace(/\./g,'%2E'),dec=k=>decodeURIComponent(k);
 const sj=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:1)):v);
 const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
-const save=()=>{S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave();if(typeof arqSoon==='function')arqSoon()};
+const save=()=>{if(typeof STG!=='undefined'&&STG){STG=0;stgBar()}S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave();if(typeof arqSoon==='function')arqSoon()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
   P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},cats:X.cats||[],promos:X.promos||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{}};
@@ -633,7 +637,7 @@ async function lockNow(){
   me=null;try{sessionStorage.removeItem('till-me')}catch(e){}closeM();lk={u:null,pin:'',msg:''};render();
   if(srvOn()&&await srvStatus())drawLock()}
 function poke(){clearTimeout(idleT);const m=idleMin();if(me&&m>0)idleT=setTimeout(()=>{if(me){lockNow();toast('Locked after '+(IDLE_OPT.find(o=>o[0]===m)||[0,m+' minutes'])[1]+' without use')}},m*60e3)}
-function locIdle(i,v){const l=S.locs[i];if(!l)return;l.idle=+v;save();poke();render();toast('Auto sign-out for '+l.name+' saved')}
+function locIdle(i,v){const l=S.locs[i];if(!l)return;l.idle=+v;stage();poke();render()}
 const signList=()=>srvOn()?(SRV.staff||[]):users().filter(u=>u.h);
 let LINKMODE=location.hash==='#link';
 function linkMode(on){LINKMODE=on;try{history.replaceState(null,'',on?'#link':location.pathname+location.search)}catch(e){}drawLock()}
@@ -981,7 +985,7 @@ async function srvLoad(full){
     const X=fromDocs(wrapDocs());if(!X)return true;
     if(full||sj(parts(X))!==sj(parts(S))){cart=full?[]:cart;applyRemote(X);arqSoon();if(full||!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))render();if(!full)cset('☁ Updated from another Bill Bex device')}
     return true}catch(e){cset('Offline, will retry');return false}}
-function startPoll(){clearInterval(spollT);spollT=setInterval(()=>{if(srvOn()&&stok&&me&&!sdirty&&!ctimer&&!pushing&&document.visibilityState!=='hidden')srvLoad(false)},5000)}
+function startPoll(){clearInterval(spollT);spollT=setInterval(()=>{if(srvOn()&&stok&&me&&!sdirty&&!ctimer&&!pushing&&!STG&&!window.PDRAFT&&document.visibilityState!=='hidden')srvLoad(false)},5000)}
 function srvSave(){sdirty=true;clearTimeout(ctimer);cset('Saving…');ctimer=setTimeout(()=>{ctimer=0;srvPush()},800)}
 async function srvPush(){
   if(pushing){again=true;return false}pushing=true;let ok=true;
@@ -1090,7 +1094,17 @@ function heldModal(){
 function resume(i){idOk=null;if(cart.length)hold();const h=S.held.splice(i,1)[0];cart=h.cart;disc=h.disc;save();closeM();render()}
 
 function modal(h){$('#layer').innerHTML=`<div class="modal" onclick="if(event.target===this)closeM()"><div role="dialog">${h}</div></div>`}
-function closeM(){camStop();tendV='';TCM=false;$('#layer').innerHTML=''}
+/* ---- Nothing is saved until Save is pressed: settings, names, counts and order edits are held here (STG) and
+   a bar offers Save changes / Discard. Any real save() saves them too. Discard reloads the last saved data. ---- */
+let STG=0;
+function stage(){STG=1;stgBar()}
+function stgBar(){let b=document.getElementById('stgbar');if(!STG){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id='stgbar';b.setAttribute('role','status');document.body.appendChild(b)}
+  b.innerHTML='<span>⚠ You have unsaved changes</span><button onclick="stgDiscard()">Discard</button><button class="pri" onclick="stgSave()">Save changes</button>'}
+function stgSave(){save();toast('Saved')}
+function stgDiscard(){if(!confirm('Discard your unsaved changes?'))return;STG=0;location.reload()}
+window.addEventListener('beforeunload',e=>{if(STG||window.PDRAFT){e.preventDefault();e.returnValue=''}});
+function closeM(){if(window.PDRAFT)vDraftDrop();camStop();tendV='';TCM=false;$('#layer').innerHTML=''}
 
 const idValid=()=>!!idOk&&Date.now()-idOk.at<6e5;
 let tendV='';
@@ -1419,7 +1433,7 @@ function rcSet(i,k,v){const r=RC.rows[i];if(!r)return;
   if(k==='price'){r.price=Math.max(0,parseFloat(v)||0);r.manual=1}
   if(k==='ex')r.ex=/^\d{4}-\d{2}-\d{2}$/.test(v)?v:'';
   rcvDraw()}
-function rsSet(k,n,on){const a=(Array.isArray(RS()[k])?RS()[k]:[]).filter(x=>x!==n&&users().some(u=>u.n===x));if(on)a.push(n);S.rset={...RS(),[k]:a};save();if(CN)cntDraw();else if(RC)rcvDraw();else render()}
+function rsSet(k,n,on){const a=(Array.isArray(RS()[k])?RS()[k]:[]).filter(x=>x!==n&&users().some(u=>u.n===x));if(on)a.push(n);S.rset={...RS(),[k]:a};stage();if(CN)cntDraw();else if(RC)rcvDraw();else render()}
 function rcRule(k,v){RCR[k]=v;try{localStorage.setItem('till-rcr',JSON.stringify(RCR))}catch(e){}RC.rows.forEach(rcAuto);rcvDraw()}
 function rcvDraw(){const nm=id=>(S.products.find(p=>p.id===id)||{name:'?'}).name,ae=document.activeElement,fid=ae&&ae.id,fs=ae&&ae.selectionStart;
   const A=isAdmin(),SC=seeCost(),units=RC.rows.reduce((a,r)=>a+r.qty,0),val=RC.rows.reduce((a,r)=>a+r.qty*r.cost,0),chg=RC.rows.filter(r=>Math.abs(r.price-r.oldPrice)>.004).length;
@@ -1632,7 +1646,7 @@ const canCustEd=()=>isAdmin()||(!!me&&rsHas('ce',me.n));// employees may add cus
 // End of day statement and the Daily page: admins always; employees only when an admin ticks it in Staff and access.
 const canEod=()=>isAdmin()||(!!me&&rsHas('v_daily',me.n));
 const canLoc=()=>isAdmin()||(!!me&&rsHas('lc',me.n)),canDrawer=()=>isAdmin()||(!!me&&rsHas('dw',me.n)),canDisc=()=>isAdmin()||(!!me&&rsHas('dc',me.n));
-function rsAll(k,on){const emp=users().filter(u=>u.role!=='admin').map(u=>u.n);S.rset={...RS(),[k]:on?emp:[]};save();render()}
+function rsAll(k,on){const emp=users().filter(u=>u.role!=='admin').map(u=>u.n);S.rset={...RS(),[k]:on?emp:[]};stage();render()}
 // Security: weak admin PINs, recent sign-ins and blocked attempts, and signing out every other device.
 let SEC=null;
 async function secLoad(){const [r,a]=await Promise.all([api('GET','/api/audit').catch(()=>null),api('GET','/api/account').catch(()=>null)]);SEC=r&&r.ok?r.j:{events:[],sessions:[],err:1};SEC.acct=a&&a.ok?a.j:null;if(view==='settings')render()}
@@ -1895,7 +1909,7 @@ function promoCalc(ln){const out=[];if(!PR().length)return out;const used=cart.m
     if(tot>.004)out.push({n:prName(pr),a:R2(tot)})});
   return out}
 function promoModal(){const L=PR();modal(`<b>Promotions</b><span class="mute">Promotions apply by themselves at the Register when the items are in the sale.</span>
-  <div style="display:flex;flex-direction:column;gap:6px">${L.map((p,i)=>`<div class="row" style="align-items:center;gap:8px"><label class="chk" style="flex:1"><input type="checkbox" ${p.on?'checked':''} onchange="PR()[${i}].on=this.checked?1:0;save();render()"> <span><b>${esc(prName(p))}</b><div class="mute" style="font-size:12px">${prText(p)} · ${p.at==='cat'?'category':p.at==='tag'?'tag':'item'}: ${esc(p.at==='item'?((S.products.find(x=>String(x.id)===String(p.v))||{}).name||'deleted item'):p.v)}${p.from||p.to?' · '+(p.from||'…')+' to '+(p.to||'…'):''}${prActive(p)?'':' · <span class=low>not running</span>'}</div></span></label>
+  <div style="display:flex;flex-direction:column;gap:6px">${L.map((p,i)=>`<div class="row" style="align-items:center;gap:8px"><label class="chk" style="flex:1"><input type="checkbox" ${p.on?'checked':''} onchange="PR()[${i}].on=this.checked?1:0;stage();render()"> <span><b>${esc(prName(p))}</b><div class="mute" style="font-size:12px">${prText(p)} · ${p.at==='cat'?'category':p.at==='tag'?'tag':'item'}: ${esc(p.at==='item'?((S.products.find(x=>String(x.id)===String(p.v))||{}).name||'deleted item'):p.v)}${p.from||p.to?' · '+(p.from||'…')+' to '+(p.to||'…'):''}${prActive(p)?'':' · <span class=low>not running</span>'}</div></span></label>
    <button onclick="promoEdit(${i})">Edit</button><button class="x" aria-label="Delete" onclick="if(confirm('Delete this promotion?')){PR().splice(${i},1);save();render();promoModal()}">✕</button></div>`).join('')||'<div class="empty">No promotions yet.</div>'}</div>
   <button class="pri big" onclick="promoEdit(-1)">+ New promotion</button><button onclick="closeM()">Close</button>`)}
 let PE=null;
@@ -1928,10 +1942,15 @@ function vAdd(id){const p=S.products.find(x=>x.id===id);if(!p)return;
   <label class="f" for="vn">New variant name</label><input id="vn" placeholder="e.g. Strawberry Kiwi">
   <button class="pri big" onclick="vAdd2(${id})">Create variant</button><button onclick="prodModal(${id})">Back</button>`);($('#vo')||$('#vn')).focus()}
 function vAdd2(id){const p=S.products.find(x=>x.id===id),vn=($('#vn').value||'').trim();if(!vn){toast('Enter the new variant name');return}
+  const orig={id:p.id,vg:p.vg,vn:p.vn,name:p.name};
   if(!p.vg){const g=($('#vgn').value||'').trim()||p.name,o=($('#vo').value||'').trim();if(!o){toast("Enter this item's own variant name");return}p.vg=g;p.vn=o;p.name=g+' '+o}
   const n={...cp(p),id:Math.max(0,...S.products.map(q=>q.id))+1,vn,name:p.vg+' '+vn,bc:[],pk:[],img:null,L:{}};
   S.locs.forEach(l=>{const o=(p.L||{})[l.id]||{};n.L[l.id]={stock:0,...(o.price!=null?{price:o.price}:{})}});
-  S.products.push(n);norm();save();render();window.PNEW=n.id;prodModal(n.id);toast('Variant created. Scan its barcode and enter its stock, then save.')}
+  S.products.push(n);norm();render();window.PNEW=n.id;window.PDRAFT={id:n.id,orig};prodModal(n.id);toast('Scan the new variant\'s barcode and enter its stock, then press Save. Nothing is saved until then.')}
+// leaving a new variant's page without saving: remove it and undo the variant name given to the original item
+function vDraftDrop(){const d=window.PDRAFT;window.PDRAFT=null;if(!d)return;S.products=S.products.filter(x=>x.id!==d.id);
+  const o=S.products.find(x=>x.id===d.orig.id);if(o){if(d.orig.vg)o.vg=d.orig.vg;else delete o.vg;if(d.orig.vn!=null)o.vn=d.orig.vn;else delete o.vn;o.name=d.orig.name}
+  window.PNEW=undefined;setTimeout(render,0)}
 
 /* ---- Receipt printer and cash drawer (through the Bill Bex Bridge) ---- */
 let PRN={on:0,name:'',w:48,auto:0,drawer:1};try{Object.assign(PRN,JSON.parse(localStorage.getItem('till-prn'))||{})}catch(e){}
@@ -2055,7 +2074,7 @@ const CM=()=>S.comm=S.comm||{};
 function commPanel(ss){const by={};ss.forEach(s=>{const n=s.cashier||'';const b=by[n]=by[n]||0;by[n]=b+(s.sub-s.d)-s.lines.filter(l=>l.gc).reduce((a,l)=>a+l.price*l.qty,0)-(s.returns||[]).reduce((a,r)=>a+r.amt-r.tax,0)});
   const names=[...new Set([...S.staff,...Object.keys(by).filter(Boolean)])];
   return`<div class="panel scroll" style="margin-top:14px"><b>Commission</b><span class="mute" style="font-size:13px;display:block">Set each person's commission as a percent of the sales they rang up (after discounts and returns, before tax). Uses the period chosen above.</span>
-  <table><thead><tr><th>Staff</th><th class="num">Net sales</th><th class="num">Rate %</th><th class="num">Commission</th></tr></thead><tbody>${names.map(n=>{const net=by[n]||0,pc=+CM()[n]||0;return`<tr><td>${esc(n)}</td><td class="num">${money(net)}</td><td class="num"><input type="number" min="0" max="100" step="0.1" style="width:80px" value="${pc||''}" placeholder="0" aria-label="Commission rate for ${esc(n)}" onchange="CM()[${esc(JSON.stringify(n))}]=Math.max(0,Math.min(100,parseFloat(this.value)||0));save();render()"></td><td class="num"><b>${money(net*pc/100)}</b></td></tr>`}).join('')}</tbody></table></div>`}
+  <table><thead><tr><th>Staff</th><th class="num">Net sales</th><th class="num">Rate %</th><th class="num">Commission</th></tr></thead><tbody>${names.map(n=>{const net=by[n]||0,pc=+CM()[n]||0;return`<tr><td>${esc(n)}</td><td class="num">${money(net)}</td><td class="num"><input type="number" min="0" max="100" step="0.1" style="width:80px" value="${pc||''}" placeholder="0" aria-label="Commission rate for ${esc(n)}" onchange="CM()[${esc(JSON.stringify(n))}]=Math.max(0,Math.min(100,parseFloat(this.value)||0));stage();render()"></td><td class="num"><b>${money(net*pc/100)}</b></td></tr>`}).join('')}</tbody></table></div>`}
 /* ---- end more features ---- */
 /* variants on the Register: one button per group */
 function vlist(list){const out=[],seen=new Set();list.forEach(p=>{if(!p.vg){out.push(p);return}if(seen.has(p.vg))return;seen.add(p.vg);const ps=S.products.filter(x=>x.vg===p.vg);if(ps.length>1)out.push({g:p.vg,ps});else out.push(p)});return out}
@@ -2561,7 +2580,7 @@ function tagModal(){const T=allTags(),n=t=>S.products.filter(p=>(p.tags||[]).inc
   <button onclick="closeM()">Done</button>`)}
 function tagRen(i,v){const T=allTags(),old=T[i];v=String(v||'').trim();if(!old||v===old)return;if(!v){tagModal();return}
   const ex=T.find(t=>t!==old&&t.toLowerCase()===v.toLowerCase());if(ex&&!confirm('"'+ex+'" already exists. Merge "'+old+'" into it?')){tagModal();return}const to=ex||v;
-  S.products.forEach(p=>{if((p.tags||[]).includes(old)){p.tags=[...new Set(p.tags.map(t=>t===old?to:t))]}});PR().forEach(p=>{if(p.at==='tag'&&p.v===old)p.v=to});save();render();tagModal();toast('Tag renamed')}
+  S.products.forEach(p=>{if((p.tags||[]).includes(old)){p.tags=[...new Set(p.tags.map(t=>t===old?to:t))]}});PR().forEach(p=>{if(p.at==='tag'&&p.v===old)p.v=to});stage();render();tagModal()}
 function tagDel(i){const t=allTags()[i];if(!t||!confirm('Remove the tag "'+t+'" from every item?'))return;S.products.forEach(p=>{if(p.tags)p.tags=p.tags.filter(x=>x!==t)});save();render();tagModal();toast('Tag removed')}
 /* ---- end receipt design and tags ---- */
 /* ---- Bill Bex account: linked tills, billing, integrations (multi-business) ---- */
@@ -2641,7 +2660,7 @@ function catRen(i,v){const old=S.cats[i];v=String(v||'').trim();if(!old||v===old
   if(ex){if(!confirm('"'+ex+'" already exists. Move the '+catN(old)+' item(s) in "'+old+'" into "'+ex+'" and remove "'+old+'"?')){catModal();return}
     catMoveItems(old,ex);S.cats.splice(i,1)}
   else{catMoveItems(old,v);S.cats[i]=v}
-  save();render();catModal();toast('Category renamed')}
+  stage();render();catModal()}
 function catDel(i){const c=S.cats[i];if(!c)return;const k=catN(c);
   if(!k){if(!confirm('Delete the category "'+c+'"?'))return;S.cats.splice(i,1);save();render();catModal();return}
   const others=S.cats.filter(x=>x!==c);
@@ -2851,7 +2870,7 @@ function saveProd(id){
   if(!id){S.products.push(p);norm()}
   ask.forEach(([loc,qty])=>{const at=Date.now(),k=at.toString(36)+Math.random().toString(36).slice(2,6);RQ()[k]={at,loc,by:me?me.n:(cashier||''),nw:1,lines:[{id:p.id,qty}]}});
   if(ask.length)toast('Item saved. Starting stock sent to an admin to approve');
-  window.PNEW=undefined;
+  window.PNEW=undefined;window.PDRAFT=null;
   if(A){const a=QK(),i=a.indexOf(p.id),on=$('#pqk').checked;if(on&&i<0)a.push(p.id);if(!on&&i>=0)a.splice(i,1)}
   const pic=A?window.PIMG:undefined;
   save();closeM();render();
@@ -2864,7 +2883,7 @@ function taxModal(){modal(`<b>Sales tax rate (%)</b><span class="mute">Each loca
 ${S.locs.map(l=>`<label class="row" style="align-items:center"><span>${esc(l.name)}</span><input class="ltx" type="number" step="0.001" min="0" style="width:110px" placeholder="${S.taxRate}" value="${l.tax??''}" aria-label="Tax rate at ${esc(l.name)}"></label>`).join('')}
 <button class="pri big" onclick="saveTax()">Save rates</button><button onclick="closeM()">Cancel</button>`)}
 function saveTax(){const d=parseFloat($('#tx').value);S.taxRate=isNaN(d)?0:d;document.querySelectorAll('.ltx').forEach((e,i)=>{const v=parseFloat(e.value),l=S.locs[i];if(l){if(isNaN(v))delete l.tax;else l.tax=v}});save();closeM();render();toast('Tax rates saved')}
-function locTax(i,v){const x=parseFloat(v),l=S.locs[i];if(!l)return;if(isNaN(x))delete l.tax;else l.tax=x;save();render()}
+function locTax(i,v){const x=parseFloat(v),l=S.locs[i];if(!l)return;if(isNaN(x))delete l.tax;else l.tax=x;stage();render()}
 
 /* Reports */
 /* ---- Reports: one date range (shared with the Daily page: rFrom..rTo), one store or all stores, simple tabs.
@@ -3296,11 +3315,11 @@ function makePOs(){const g={};(window.REO||[]).forEach(r=>{const s=r.p.sup||'Una
   save();toast(ks.length+' draft order(s) ready');setView('orders')}
 function newPO(){modal(`<b>New purchase order</b><input id='ns' list='sl' placeholder='Supplier name'><datalist id='sl'>${[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])].map(s=>`<option value='${esc(s)}'>`).join('')}</datalist><button class='pri big' onclick='mkPO()'>Create order</button><button onclick='closeM()'>Cancel</button>`)}
 function mkPO(){const s=$('#ns').value.trim();if(!s){toast('Enter a supplier name');return}if(!S.sup[s])S.sup[s]={};S.pos.push({no:poNo(),sup:s,lines:[],status:'draft',at:Date.now(),loc:CUR});save();closeM();render()}
-function poQty(no,id,v){poGet(no).lines.find(l=>l.id===id).qty=Math.max(0,parseInt(v)||0);save();render()}
-function setEmail(no,v){const s=poGet(no).sup;S.sup[s]=S.sup[s]||{};S.sup[s].email=v.trim();save()}
-function poAdd(no){const id=+$('#ai'+no).value,p=S.products.find(x=>x.id===id),o=poGet(no),l=o.lines.find(x=>x.id===id);if(l)l.qty++;else o.lines.push({id,name:p.name,qty:1,cost:p.cost});save();render()}
+function poQty(no,id,v){poGet(no).lines.find(l=>l.id===id).qty=Math.max(0,parseInt(v)||0);stage();render()}
+function setEmail(no,v){const s=poGet(no).sup;S.sup[s]=S.sup[s]||{};S.sup[s].email=v.trim();stage()}
+function poAdd(no){const id=+$('#ai'+no).value,p=S.products.find(x=>x.id===id),o=poGet(no),l=o.lines.find(x=>x.id===id);if(l)l.qty++;else o.lines.push({id,name:p.name,qty:1,cost:p.cost});stage();render()}
 function delPO(no){if(!confirm('Delete this draft order?'))return;S.pos=S.pos.filter(p=>p.no!==no);save();render()}
-function poText(o){return 'Purchase order PO-'+o.no+'\nDate: '+new Date().toLocaleDateString()+'\nSupplier: '+o.sup+'\n\n'+o.lines.filter(l=>l.qty>0).map(l=>l.qty+' x '+l.name+' @ '+money(l.cost)).join('\n')+'\n\nTotal: '+money(poTotal(o))+'\n\nPlease confirm availability and delivery date. Thank you.'}
+function poText(o){return 'Purchase order PO-'+o.no+'\nDate: '+new Date().toLocaleDateString()+'\nSupplier: '+o.sup+'\n\n'+o.lines.filter(l=>l.qty>0).map(l=>l.qty+' x '+l.name+' @ '+money(l.cost)).join('\n')+'\n\nTotal: '+money(poTotal(o))+((o.tx||[]).filter(t=>t.trim()).length?'\n\nNotes:\n'+o.tx.filter(t=>t.trim()).join('\n'):'')+'\n\nPlease confirm availability and delivery date. Thank you.'}
 function sendPO(no,via){const o=poGet(no),em=(S.sup[o.sup]||{}).email||'';o.lines=o.lines.filter(l=>l.qty>0);if(!o.lines.length){toast('Add at least one item');return}
   if(o.status==='draft'){o.status='sent';o.sentAt=Date.now()}save();render();
   const su=encodeURIComponent('Purchase order PO-'+no),bd=encodeURIComponent(poText(o)),e=encodeURIComponent(em),a=document.createElement('a');
@@ -3313,19 +3332,43 @@ function recv(no){const o=poGet(no);o.lines.forEach((l,i)=>{const n=Math.max(0,p
 function poCard(o){
   const em=(S.sup[o.sup]||{}).email||'',dr=o.status==='draft',lab={draft:'Draft',sent:'Sent, waiting for delivery',received:'Received'}[o.status];
   return`<div class='panel'><div class='row'><b>PO-${o.no} · ${esc(o.sup)}${o.auto&&o.status==='draft'?' <span class="tg">Auto</span>':''}</b><span class='mute'>${lab}</span></div>
-  ${o.lines.map(l=>`<div class='row'><span>${esc(l.name)}</span>${dr?`<span><input type='number' min='0' value='${l.qty}' style='width:70px' aria-label='Quantity' onchange='poQty(${o.no},${l.id},this.value)'> × ${money(l.cost)}</span>`:`<span class='mute'>${o.status==='received'?(l.got??l.qty)+' of '+l.qty:l.qty} × ${money(l.cost)}</span>`}</div>`).join('')||'<div class=empty>No items yet. Add one below.</div>'}
+  ${o.lines.map(l=>`<div class='row'><span>${esc(l.name)}</span>${dr?`<span style='display:flex;align-items:center;gap:6px'><input type='number' min='0' value='${l.qty}' style='width:70px' aria-label='Quantity' onchange='poQty(${o.no},${l.id},this.value)'> × ${money(l.cost)}<button class='x' title='Remove from this order' aria-label='Remove ${esc(l.name)} from this order' onclick='poRm(${o.no},${l.id})'>✕</button></span>`:`<span class='mute'>${o.status==='received'?(l.got??l.qty)+' of '+l.qty:l.qty} × ${money(l.cost)}</span>`}</div>`).join('')||'<div class=empty>No items yet. Add one below.</div>'}
   <div class='row'><b>Total</b><b>${money(poTotal(o))}</b></div>
+  ${(o.tx||[]).length||dr?`<div style='display:flex;flex-direction:column;gap:6px'><span class='mute' style='font-size:13px'>Notes and extra lines (printed on the order)</span>${(o.tx||[]).map((t,i)=>dr?`<div style='display:flex;gap:6px;align-items:center'><input value='${esc(t)}' maxlength='200' placeholder='e.g. Please deliver before Friday' aria-label='Text line ${i+1}' onchange='poTx(${o.no},${i},this.value)'><button class='x' aria-label='Remove this line' onclick='poTxRm(${o.no},${i})'>✕</button></div>`:`<div>${esc(t)}</div>`).join('')}${dr?`<button onclick='poTxAdd(${o.no})'>+ Add a text line</button>`:''}</div>`:''}
   ${o.status!=='received'?`<input placeholder='Supplier email' value='${esc(em)}' onchange='setEmail(${o.no},this.value)'>`:''}
   ${dr?`<div class='two'><select id='ai${o.no}'>${S.products.map(p=>`<option value='${p.id}'>${esc(p.name)}</option>`).join('')}</select><button onclick='poAdd(${o.no})'>Add item</button></div>`:''}
   <div class='two'>${o.status==='received'?`<span class='mute'>Received ${new Date(o.recAt).toLocaleDateString()}</span>`:`<button class='pri' onclick='${dr?'sendModal':'recvModal'}(${o.no})'>${dr?'Send to supplier':'Receive delivery'}</button>`}
   ${o.status==='sent'?`<button onclick='sendModal(${o.no})'>Email again</button>`:o.status==='draft'?`<button onclick='delPO(${o.no})'>Delete</button>`:''}</div>
-  ${o.status!=='received'?`<button onclick='copyPO(${o.no})'>Copy order text</button>`:''}</div>`}
+  <div class='two'><button onclick='poPdf(${o.no})'>⬇ Save as PDF</button>${o.status!=='received'?`<button onclick='copyPO(${o.no})'>Copy order text</button>`:''}</div></div>`}
+function poRm(no,id){const o=poGet(no);if(!o)return;o.lines=o.lines.filter(l=>l.id!==id);stage();render()}
+function poTxAdd(no){const o=poGet(no);if(!o)return;(o.tx=o.tx||[]).push('');stage();render();const f=[...document.querySelectorAll(`[aria-label^='Text line']`)].pop();if(f)f.focus()}
+function poTx(no,i,v){const o=poGet(no);if(!o||!o.tx)return;o.tx[i]=String(v).slice(0,200);stage()}
+function poTxRm(no,i){const o=poGet(no);if(!o||!o.tx)return;o.tx.splice(i,1);if(!o.tx.length)delete o.tx;stage();render()}
+// purchase order as a PDF: store and supplier details, items, notes, total
+function poPdf(no){const o=poGet(no);if(!o)return;let blob;try{
+  const p=PDFDoc(),L=p.M,R=p.W-p.M,acc='#FF5A1F',rc=RCD(),st=rcStore(o.loc||L0id()),sup=S.sup[o.sup]||{},m=money,lab={draft:'Draft',sent:'Sent',received:'Received'}[o.status]||'';
+  const when=new Date(o.sentAt||o.at||Date.now()).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'});
+  p.onPage=()=>{p.rect(0,0,p.W,6,acc);p.text(L,40,(rc.name||'Bill Bex').toUpperCase(),{bold:1,size:11,color:acc});p.text(R,40,'Purchase order PO-'+o.no,{size:8,align:'right',color:'#555555'});p.line(L,48,R,48,'#dddddd');p.y=68};
+  p.page();p.y=80;p.text(L,p.y,'Purchase order',{bold:1,size:22});p.text(R,p.y,'PO-'+o.no,{bold:1,size:16,align:'right'});p.y+=18;
+  p.text(L,p.y,'Date: '+when+(lab?'   |   '+lab:''),{size:10,color:'#444444'});p.y+=26;
+  const top=p.y,box=(x,title,rows)=>{let y=top;p.text(x,y,title,{bold:1,size:9,color:acc});y+=14;rows.filter(Boolean).forEach(r=>{p.text(x,y,p.fit(r,(R-L)/2-16,10),{size:10});y+=13});return y};
+  const y1=box(L,'SUPPLIER',[o.sup,sup.email,sup.phone]),y2=box(L+(R-L)/2,'DELIVER TO',[rc.name||'',locName(o.loc||L0id()),...String(st.addr||'').split(/\n|,\s*(?=\S)/).slice(0,3),st.phone]);
+  p.y=Math.max(y1,y2)+16;
+  const cols=[['Qty',L,0],['Item',L+50,0],['Unit cost',R-110,1],['Total',R,1]],hdr=()=>{p.rect(L,p.y-11,R-L,18,'#f3f0ec');cols.forEach(([t,x,r])=>p.text(x+(r?-6:6),p.y+1,t,{bold:1,size:9,align:r?'right':'left'}));p.y+=20};
+  hdr();o.lines.filter(l=>l.qty>0||o.status!=='draft').forEach(l=>{p.need(18);if(p.y<90)hdr();const q=o.status==='received'?(l.got??l.qty):l.qty;
+    p.text(L+6,p.y,String(q),{size:10});p.text(L+56,p.y,p.fit(l.name,R-L-200,10),{size:10});p.text(R-116,p.y,m(l.cost||0),{size:10,align:'right'});p.text(R-6,p.y,m(q*(l.cost||0)),{size:10,align:'right'});p.line(L,p.y+6,R,p.y+6,'#eeeeee');p.y+=18});
+  p.need(30);p.y+=4;p.text(R-116,p.y,'Total',{bold:1,size:11,align:'right'});p.text(R-6,p.y,m(poTotal(o)),{bold:1,size:11,align:'right'});p.y+=26;
+  const tx=(o.tx||[]).filter(t=>t.trim());if(tx.length){p.need(30);p.text(L,p.y,'NOTES',{bold:1,size:9,color:acc});p.y+=14;tx.forEach(t=>{const words=String(t).split(/\s+/);let line='';const flush=()=>{if(line){p.need(14);p.text(L,p.y,line,{size:10});p.y+=13;line=''}};words.forEach(w=>{const tryL=line?line+' '+w:w;if(pdfW(pdfTxt(tryL),10)>R-L){flush();line=w}else line=tryL});flush();p.y+=3})}
+  p.need(30);p.y+=10;p.text(L,p.y,'Please confirm availability and delivery date. Thank you.',{size:10,color:'#444444'});
+  blob=p.build((i,nP)=>{p.line(L,p.H-40,R,p.H-40,'#dddddd');p.text(L,p.H-28,(rc.name||'Bill Bex')+' - PO-'+o.no,{size:8,color:'#777777'});p.text(R,p.H-28,'Page '+i+' of '+nP,{size:8,color:'#777777',align:'right'})})
+  }catch(e){console.error(e);toast('Could not make the PDF');return}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='PO-'+o.no+'-'+String(o.sup).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('PDF downloaded')}
 function ordersV(){
   return`<div class='top'><h2>Purchase orders</h2><span><button onclick='supModal()'>Suppliers</button> <button class='pri' onclick='newPO()'>New order</button></span></div>`+(POL().length?`<div class='ins'>${POL().reverse().map(poCard).join('')}</div>`:`<div class='panel empty'>No orders yet. Open Insights and tap Create purchase orders, or start one here.</div>`)}
 function supModal(){const ks=Object.keys(S.sup);modal(`<b>Suppliers</b>${ks.map((k,i)=>`<div class='panel' style='padding:10px;display:flex;flex-direction:column;gap:6px'><div class='row'><b>${esc(k)}</b><button onclick='delSup(${i})' aria-label='Delete supplier ${esc(k)}'>Delete</button></div><div class='two'><input placeholder='Email' aria-label='Email' value='${esc(S.sup[k].email||'')}' onchange='supSet(${i},0,this.value)'><input placeholder='Phone' aria-label='Phone' value='${esc(S.sup[k].phone||'')}' onchange='supSet(${i},1,this.value)'></div></div>`).join('')||'<div class=empty>No suppliers yet. Add your first one below.</div>'}<input id='sn' placeholder='Supplier name'><div class='two'><input id='se' placeholder='Email'><input id='sp' placeholder='Phone'></div><button class='pri big' onclick='addSup()'>Add supplier</button><button onclick='closeM()'>Close</button>`)}
 function addSup(){const n=$('#sn').value.trim();if(!n){toast('Enter a supplier name');return}if(S.sup[n]){toast('That supplier already exists');return}S.sup[n]={email:$('#se').value.trim(),phone:$('#sp').value.trim()};save();supModal();render()}
 function delSup(i){delete S.sup[Object.keys(S.sup)[i]];save();supModal();render()}
-function supSet(i,f,v){S.sup[Object.keys(S.sup)[i]][['email','phone'][f]]=v.trim();save()}
+function supSet(i,f,v){S.sup[Object.keys(S.sup)[i]][['email','phone'][f]]=v.trim();stage()}
 const dkey=t=>{const x=new Date(t);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 let dayK=dkey(Date.now()),rFrom=dayK,rTo=dayK;
 function dayStats0(k){
@@ -3335,7 +3378,7 @@ function dayStats0(k){
   return{orders:g.length,sub:sum(g,s=>s.sub),disc:sum(g,s=>s.d),tax:sum(g,s=>s.tax),total:sum(g,s=>s.total),refN:r.length,refT:sum(r,s=>s.total),refNet:sum(r,s=>s.sub-s.d),refTax:sum(r,s=>s.tax),
    cash:sum(g,s=>payAmt(s,'cash')),card:sum(g,s=>payAmt(s,'card')),cashRef:sum(r,s=>payAmt(s,'cash')),cardRef:sum(r,s=>payAmt(s,'card')),
    ebt:sum(g,s=>s.ebt||0),ebtRef:sum(r,s=>s.ebt||0),tb:sum(g,s=>s.tb??(s.sub-s.d)),refTb:sum(r,s=>s.tb??(s.sub-s.d)),cogs:cg(g)-cg(r),exp:sum(S.exp.filter(e=>dkey(e.at)===k),e=>e.a)}}
-function dset(f,v){DY()[dayK]=DY()[dayK]||{};DY()[dayK][f]=v===''?null:parseFloat(v);save();render()}
+function dset(f,v){DY()[dayK]=DY()[dayK]||{};DY()[dayK][f]=v===''?null:parseFloat(v);stage();render()}
 function dclose(){const d=DY()[dayK]=DY()[dayK]||{};if(!d.closed&&!Object.values(d.tills||{}).some(c=>c.counted!=null)){toast('Enter the counted cash first');return}
   if(!d.closed&&zNeeds(dayK).length){if(!isAdmin()){toast('This day needs an admin to approve it before it can be closed');return}if(!confirm('Drawer counts are off by more than '+money(EAP().lim)+'. Approve this Z report and close the day?'))return;d.ap={by:me.n,at:Date.now()}}d.closed=!d.closed;d.closedAt=Date.now();save();render();if(d.closed)eod(dayK)}
 function rangeStats(a,b){const t={},days=[],end=new Date(b+'T12:00'),d=new Date(a+'T12:00');for(let i=0;d<=end&&i<366;i++){const k=dkey(d),s=dayStats(k);days.push([k,s]);for(const f in s)t[f]=(t[f]||0)+s[f];d.setDate(d.getDate()+1)}t.days=days;return t}
@@ -3358,7 +3401,7 @@ function tillRows0(k){
   const g=LS().filter(s=>dkey(s.at)===k&&payAmt(s,'cash')>0),r=LS().filter(s=>s.refunded&&payAmt(s,'cash')>0&&dkey(s.refAt||s.at)===k),tl=(DY()[k]||{}).tills||{};
   const names=[...new Set([...S.staff,...g.map(s=>s.cashier).filter(Boolean),...r.map(s=>s.refBy).filter(Boolean),...Object.keys(tl)])];
   return names.map(n=>{const sales=g.filter(s=>s.cashier===n).reduce((a,s)=>a+payAmt(s,'cash'),0),ref=r.filter(s=>s.refBy===n).reduce((a,s)=>a+payAmt(s,'cash'),0),c=tl[n]||{},fl=c.float||0,exp=fl+sales-ref;return{n,sales,ref,fl,exp,counted:c.counted,diff:c.counted==null?null:c.counted-exp}})}
-function tset(i,f,v){const k=rFrom,n=tillRows(k)[i].n,d=DY()[k]=DY()[k]||{};d.tills=d.tills||{};d.tills[n]=d.tills[n]||{};d.tills[n][f]=v===''?null:parseFloat(v);save();
+function tset(i,f,v){const k=rFrom,n=tillRows(k)[i].n,d=DY()[k]=DY()[k]||{};d.tills=d.tills||{};d.tills[n]=d.tills[n]||{};d.tills[n][f]=v===''?null:parseFloat(v);stage();
   const r=tillRows(k)[i],x=$('#ex'+i),e=$('#df'+i);if(x)x.textContent=money(r.exp);if(e){e.textContent=dtxt(r.diff);e.className='num '+dcls(r.diff)}}
 function balPanel(){
   const head=(t,b)=>`<div class='row'><h3 style='margin:0'>${t}</h3><span><button onclick='staffModal()'>Staff and access</button> ${b||''}</span></div>`;
@@ -3642,8 +3685,8 @@ const EAP=()=>({on:false,lim:2,...(S.eap||{})});
 const zOff=k=>EAP().on?tillRows(k).filter(r=>r.diff!=null&&Math.abs(r.diff)>EAP().lim+.004):[];
 const zNeeds=k=>{const d=DY()[k]||{};return d.ap?[]:zOff(k)};
 function zApprove(k){if(!isAdmin()){toast('Only an admin can approve');return}const d=DY()[k]=DY()[k]||{};d.ap={by:me.n,at:Date.now()};save();toast('Z report approved');if($('#layer .eod'))eod(k);else render()}
-function eapSet(on){S.eap={...EAP(),on:!!on};save();render();toast(on?'End of day approval is on':'End of day approval is off')}
-function eapLim(v){const x=parseFloat(v);if(isNaN(x)||x<0){toast('Enter an amount of 0 or more');render();return}S.eap={...EAP(),lim:Math.round(x*100)/100};save();render();toast('Saved')}
+function eapSet(on){S.eap={...EAP(),on:!!on};stage();render()}
+function eapLim(v){const x=parseFloat(v);if(isNaN(x)||x<0){toast('Enter an amount of 0 or more');render();return}S.eap={...EAP(),lim:Math.round(x*100)/100};stage();render()}
 // Dashboard notice: every Z report in the last 30 days, in any store, that still needs approval.
 function eapPending(){if(!EAP().on)return[];const o=[],now=new Date();
   for(let i=0;i<30;i++){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i),k=dkey(d);S.locs.forEach(l=>withLoc(l.id,()=>{const r=zNeeds(k);if(r.length)o.push({l,k,r})}))}return o}
@@ -3672,7 +3715,7 @@ function locAdd(){const n=$('#ln').value.trim();if(!n){toast('Enter a location n
 function locCopy(from,to){let k=0;S.products.forEach(p=>{const f=(p.L[from]||{}).price,t=p.L[to]=p.L[to]||{stock:0};if(f!=null&&Math.abs(f-p.base)>.004){t.price=f;k++}else delete t.price});return k}
 function locCopyBtn(){const f=$('#lcf').value,t=$('#lct').value;if(f===t){toast('Pick two different locations');return}
   if(!confirm('Replace every price at '+locName(t)+' with the prices at '+locName(f)+'?'))return;locCopy(f,t);save();toast('Prices at '+locName(t)+' now match '+locName(f));locModal();render()}
-function locRename(i,v){v=v.trim();if(!v)return;S.locs[i].name=v;save();render()}
+function locRename(i,v){v=v.trim();if(!v)return;S.locs[i].name=v;stage();render()}
 function locDel(i){const l=S.locs[i];if(!confirm('Delete '+l.name+'? Its stock counts and closings are removed.'))return;S.locs.splice(i,1);S.products.forEach(p=>delete p.L[l.id]);if(S.dl)delete S.dl[l.id];if(CUR===l.id){CUR=S.locs[0].id;cart=[]}try{localStorage.setItem('till-loc',CUR)}catch(e){}save();locModal();render()}
 function xferModal(){const o=S.products.filter(p=>!p.nt).map(p=>`<option value='${p.id}'>${esc(p.name)}</option>`).join(''),lo=S.locs.map(l=>`<option value='${l.id}'>${esc(l.name)}</option>`).join('');
   if(S.locs.length<2){toast('Add a second store under Manage → Locations to move stock between stores');return}
@@ -3957,7 +4000,7 @@ function editAdj(p,loc,from,to){if(from===to||p.nt)return;ADJ()[nid()]={at:Date.
 const EMP_FN={dclose:()=>canEod(),zOpen:()=>canEod(),prodModal:()=>canEd(),saveProd:()=>canEd(),xferModal:()=>!!me,xfer:()=>!!me,xferHint:()=>!!me};
 ['prodModal','saveProd','delProd','locIdle','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locCopyBtn','custImport','custApply','custExport','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','eapSet','eapLim','zApprove','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','arsModal','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','rpTabCsv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate','eslSetup','eslSave','eslTest','eslSend','eslCsv','rcModal','rdSave','tagModal','tagRen','tagDel','devModal','devCode','devEdit','billModal','billGo','billStores','intModal','intSave'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','arsModal','poRm','poTxAdd','poTx','poTxRm','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','rpTabCsv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate','eslSetup','eslSave','eslTest','eslSend','eslCsv','rcModal','rdSave','tagModal','tagRen','tagDel','devModal','devCode','devEdit','billModal','billGo','billStores','intModal','intSave'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   const ok=EMP_FN[f]||isAdmin; // a few of these are open to employees with the right access; they check the rest themselves
   window[f]=function(...a){if(!ok()){toast('Admin access needed');return}return o.apply(this,a)}});
 if(/^#billing=ok/.test(location.hash)){setTimeout(()=>toast('Thank you! Your subscription is active.'),1500);history.replaceState(null,'','/pos')}else if(/^#billing=/.test(location.hash))history.replaceState(null,'','/pos');
