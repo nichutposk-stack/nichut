@@ -470,6 +470,12 @@ button.dng:hover:not(:disabled){background:color-mix(in srgb,var(--warn) 8%,var(
 .reg .sfoot .row{font-size:14px}
 .reg .grand{font-size:28px;margin:2px 0 4px}
 .reg .charge{padding:14px 18px}
+/* More menu: big tiles, all the same size */
+.modal [role=dialog]:has(.mgrid){width:min(640px,100%);max-width:640px}
+.mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mgrid button{height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;font-size:15.5px;font-weight:700;line-height:1.2;text-align:center;border-radius:16px}
+.mgrid button i{font-style:normal;font-size:30px;line-height:1}
+@media(max-width:560px){.mgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -1758,16 +1764,16 @@ function noBC(c){c=String(c||'').trim();if(!canEd()||!/^(?=.*\d)[A-Za-z0-9-]{6,}
   modal(`<b>No item has barcode ${esc(c)}</b><span class="mute">Add it as a new item now? The barcode is filled in for you.</span><button class="pri big" onclick="regNewItem('${c}')">Add a new item</button><button onclick="closeM()">Not now</button>`)}
 function regNewItem(bc){closeM();prodModal();const e=$('#pbc');if(e&&bc)e.value=String(bc).trim();const n=$('#pn');if(n)setTimeout(()=>n.focus(),50)}
 function moreMenu(){modal(`<b>More</b>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-   <button onclick="retFind()">↩︎ Return or exchange</button>
-   <button onclick="gcSell()">🎁 Sell a gift card</button>
-   <button onclick="gcCheck()">🔎 Gift card balance</button>
-   <button onclick="cioModal()">💵 Cash in / out</button>
-   ${canDrawer()?`<button onclick="drawerOpen(1)">🗄 Open cash drawer</button>`:''}
-   ${canEd()?`<button onclick="regNewItem()">➕ Add a new item</button>`:''}
-   ${isAdmin()||empRcv()?`<button onclick="closeM();rcvOpen()">📦 Receive stock</button>`:''}
-   <button onclick="dispOpen()">🖥 Customer screen</button>
-   ${isAdmin()?`<button onclick="closeM();eod(dkey(Date.now()))">📊 End of day</button>`:`<button onclick="closeM();setView('drawer')">🧮 Count my drawer</button>`}</div>
+  <div class="mgrid">
+   <button onclick="retFind()"><i>↩︎</i><span>Return or exchange</span></button>
+   <button onclick="gcSell()"><i>🎁</i><span>Sell a gift card</span></button>
+   <button onclick="gcCheck()"><i>🔎</i><span>Gift card balance</span></button>
+   <button onclick="cioModal()"><i>💵</i><span>Cash in / out</span></button>
+   ${canDrawer()?`<button onclick="drawerOpen(1)"><i>🗄</i><span>Open cash drawer</span></button>`:''}
+   ${canEd()?`<button onclick="regNewItem()"><i>➕</i><span>Add a new item</span></button>`:''}
+   ${isAdmin()||empRcv()?`<button onclick="closeM();rcvOpen()"><i>📦</i><span>Receive stock</span></button>`:''}
+   <button onclick="dispOpen()"><i>🖥</i><span>Customer screen</span></button>
+   ${isAdmin()?`<button onclick="closeM();eod(dkey(Date.now()))"><i>📊</i><span>End of day</span></button>`:`<button onclick="closeM();setView('drawer')"><i>🧮</i><span>Count my drawer</span></button>`}</div>
   <button onclick="closeM()">Close</button>`)}
 
 /* ---- Gift cards and store credit (S.gc, saved in its own document) ---- */
