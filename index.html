@@ -419,6 +419,13 @@ button.dng:hover:not(:disabled){background:color-mix(in srgb,var(--warn) 8%,var(
 .reg .stools button:hover:not(:disabled){filter:brightness(1.06)}
 .reg .stools button.on{border-color:#7a2a00;background:linear-gradient(180deg,#e2641a 0%,#c94400 50%,#a83800 100%);box-shadow:inset 0 2px 6px rgba(0,0,0,.35),0 0 0 2px #ffb27a}
 .reg .stools button:disabled{opacity:.5;filter:saturate(.6)}
+/* wider Current sale panel with slightly larger text */
+.reg{grid-template-columns:minmax(0,1fr) 480px}
+.reg .sl{padding:12px}.reg .sl .nm,.reg .sl .lt{font-size:16.5px}.reg .sl .mt{font-size:13.5px}
+.reg .sh b{font-size:19px}.reg .sfoot .row{font-size:15px}.reg .grand{font-size:34px}
+@media(max-width:1250px){.reg{grid-template-columns:minmax(0,1fr) 440px}}
+@media(max-width:1000px){.reg{grid-template-columns:1fr}}
+.reg .stools button.tcb.on{border-color:#0f6b33;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.15),0 6px 12px -6px #15803d;background:linear-gradient(180deg,#86efac 0%,#22c55e 46%,#16a34a 52%,#15803d 100%)}
 @keyframes bbShine{to{left:130%}}
 @media (prefers-reduced-motion:reduce){.reg .charge:not(:disabled):hover::after{animation:none}.reg .pc:hover:not(:disabled){transform:none}}
 </style>
@@ -754,11 +761,11 @@ const dt=t=>new Date(t).toLocaleDateString([],{weekday:'short',month:'short',day
 const tkey=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const tStatus=s=>!s.out?(onBreak(s)?'On break':'Working'):s.sig?(s.ed?'Signed · edited by '+esc(s.ed.by):'Signed ✓'):'Not signed';
 function clockIn(){if(!me)return;if(unsigned(me.n)){toast('Sign your last shift first');render();return}if(openShift(me.n))return;
-  const t=Date.now();TC()[tkey()]={by:me.n,loc:CUR,in:t,d:dkey(t)};save();render();toast('Clocked in at '+tm(t))}
-function brkStart(){const o=me&&openShift(me.n);if(!o||onBreak(o[1]))return;const s=o[1];s.b=s.b||{};s.b[tkey()]={s:Date.now()};save();render();toast('Break started')}
-function brkEnd(){const o=me&&openShift(me.n),b=o&&onBreak(o[1]);if(!b)return;b.e=Date.now();save();render();toast('Back from break')}
+  const t=Date.now();TC()[tkey()]={by:me.n,loc:CUR,in:t,d:dkey(t)};save();render();toast('Clocked in at '+tm(t));if(TCM)closeM()}
+function brkStart(){const o=me&&openShift(me.n);if(!o||onBreak(o[1]))return;const s=o[1];s.b=s.b||{};s.b[tkey()]={s:Date.now()};save();render();toast('Break started');if(TCM)closeM()}
+function brkEnd(){const o=me&&openShift(me.n),b=o&&onBreak(o[1]);if(!b)return;b.e=Date.now();save();render();toast('Back from break');if(TCM)closeM()}
 function clockOut(){const o=me&&openShift(me.n);if(!o)return;if(!confirm('Clock out now? You will sign your shift next.'))return;
-  const s=o[1],t=Date.now();Object.values(s.b||{}).forEach(b=>{if(!b.e)b.e=t});s.out=t;SIG=[];save();view='time';render()}
+  const s=o[1],t=Date.now();Object.values(s.b||{}).forEach(b=>{if(!b.e)b.e=t});s.out=t;SIG=[];save();if(!TCM)view='time';render();tcDraw()}
 // Signature pad. Strokes are kept in SIG so a screen refresh does not lose the signature.
 let SIG=[];
 function sigInit(){const c=$('#sigc');if(!c||c.dataset.on)return;c.dataset.on=1;const x=c.getContext('2d');
@@ -777,7 +784,12 @@ function signShift(k){const s=TC()[k];if(!s||!me||s.by!==me.n||s.sig)return;
   const c=$('#sigc'),n=$('#signote').value.trim();
   // white background so the signature shows on dark screens and in print
   const o=document.createElement('canvas');o.width=c.width;o.height=c.height;const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.drawImage(c,0,0);
-  s.sig=o.toDataURL('image/png');s.sa=Date.now();if(n)s.note=n.slice(0,300);SIG=[];save();render();toast('Shift signed. Thank you!')}
+  s.sig=o.toDataURL('image/png');s.sa=Date.now();if(n)s.note=n.slice(0,300);SIG=[];save();render();toast('Shift signed. Thank you!');if(TCM)closeM()}
+// Time clock from the Register: opens in a pop-up so staff never leave the sale screen.
+let TCM=false;
+function tcOpen(){TCM=true;tcDraw()}
+function tcDraw(){if(!TCM||!me)return;modal(`<div id="tcm" style="display:flex;flex-direction:column;gap:10px"><b style="font-size:18px">Time clock · ${esc(me.n)}</b>${clockCard().replace(/max-width:560px;?/g,'')}<button onclick="closeM()">Close</button></div>`);const d=$('#layer [role=dialog]');if(d){d.style.width='min(600px,94vw)';d.style.maxWidth='none'}sigInit()}
+function tcLabel(){const o=me&&openShift(me.n);return unsigned(me.n)?'Sign shift':!o?'Clock in':onBreak(o[1])?'On break':'Clock out'}
 function clockCard(){
   const o=openShift(me.n),u=unsigned(me.n),s=o&&o[1],br=s&&onBreak(s);
   if(u){const [k,x]=u;return`<div class='panel' style='max-width:560px;display:flex;flex-direction:column;gap:10px'>
@@ -1005,7 +1017,7 @@ function heldModal(){
 function resume(i){idOk=null;if(cart.length)hold();const h=S.held.splice(i,1)[0];cart=h.cart;disc=h.disc;save();closeM();render()}
 
 function modal(h){$('#layer').innerHTML=`<div class="modal" onclick="if(event.target===this)closeM()"><div role="dialog">${h}</div></div>`}
-function closeM(){camStop();tendV='';$('#layer').innerHTML=''}
+function closeM(){camStop();tendV='';TCM=false;$('#layer').innerHTML=''}
 
 const idValid=()=>!!idOk&&Date.now()-idOk.at<6e5;
 let tendV='';
@@ -3059,7 +3071,8 @@ function sellV2(){
       <button onclick="hold()" ${cart.length?'':'disabled'}>${IK.hold}Hold</button>
       <button onclick="if(cart.length&&!confirm('Clear this sale?'))return;cart=[];sel=null;disc={type:'%',val:0};cust='';idOk=null;render()" ${cart.length?'':'disabled'}>${IK.clear}Clear</button>
       ${isAdmin()||empRcv()?`<button onclick="rcvOpen()" title="Receive a delivery of stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive</button>`:''}
-      <button onclick="moreMenu()"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>More</button></div>
+      <button onclick="moreMenu()"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>More</button>
+      <button class="tcb ${me&&openShift(me.n)?'on':''}" onclick="tcOpen()" title="Clock in, breaks and clock out"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${tcLabel()}</button></div>
     ${sxOpen==='cust'?`<div class="sx"><input id="scust" placeholder="Customer phone for rewards" aria-label="Customer phone" inputmode="tel" value="${esc(cust?fmtPh(cust):'')}" onchange="cust=custFind(this.value);disc.r=0;render()" onkeydown="if(event.key==='Enter')this.blur()">${cust?custMini():`<a href="#" style="color:var(--acc);font-size:14px" onclick="custForm('');return false">+ Sign up a new member</a>`}</div>`:''}
     ${sxOpen==='disc'?`<div class="sx"><div class="two"><input id="scpn" placeholder="Coupon code" aria-label="Coupon code" autocomplete="off" onkeydown="if(event.key==='Enter')cpnApply(this.value)"><button onclick="cpnApply($('#scpn').value)">Apply coupon</button></div>${canDisc()?`<div class="two"><select aria-label="Discount type" onchange="disc.type=this.value;render()"><option ${disc.type==='%'?'selected':''}>%</option><option ${disc.type==='$'?'selected':''}>$</option></select><input id="sdisc" type="number" min="0" step="any" placeholder="Discount" aria-label="Discount amount" value="${disc.val||''}" onchange="discSet(this.value)" onkeydown="if(event.key==='Enter')this.blur()"></div>`:`<span class="mute" style="font-size:13px">Manual discounts need an admin. Coupons and reward points still work.</span>`}${disc.val?`<a href="#" style="color:var(--acc);font-size:14px" onclick="disc={type:'%',val:0};render();return false">Remove discount</a>`:''}</div>`:''}
     <div class="slines">${cart.length?cart.map(line).join(''):`<div class="sempty">${IK.cart}<b style="color:var(--ink)">No items yet</b><span>Scan a barcode or tap an item to start a sale.</span></div>`}</div>
