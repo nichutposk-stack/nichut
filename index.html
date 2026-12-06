@@ -426,6 +426,11 @@ button.dng:hover:not(:disabled){background:color-mix(in srgb,var(--warn) 8%,var(
 @media(max-width:1250px){.reg{grid-template-columns:minmax(0,1fr) 440px}}
 @media(max-width:1000px){.reg{grid-template-columns:1fr}}
 .reg .stools button.tcb.on{border-color:#0f6b33;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.15),0 6px 12px -6px #15803d;background:linear-gradient(180deg,#86efac 0%,#22c55e 46%,#16a34a 52%,#15803d 100%)}
+/* the sale lines scroll on their own, so the keypad and totals always stay on screen */
+.reg .slines{flex:1 1 auto;min-height:90px;overflow-y:auto;overscroll-behavior:contain}
+.reg .sale .sx{flex:none}
+.padk.padm{gap:8px}.padk.padm button{font-size:26px;font-weight:700;padding:16px 0;border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,var(--gl)) 0%,rgba(255,255,255,var(--gl2)) 50%,rgba(0,0,0,.03) 51%,rgba(0,0,0,0)),var(--surf);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 2px 4px -2px rgba(0,0,0,.25)}
+@media(max-width:1000px){.reg .slines{overflow:visible}}
 @keyframes bbShine{to{left:130%}}
 @media (prefers-reduced-motion:reduce){.reg .charge:not(:disabled):hover::after{animation:none}.reg .pc:hover:not(:disabled){transform:none}}
 </style>
@@ -1017,7 +1022,7 @@ function heldModal(){
 function resume(i){idOk=null;if(cart.length)hold();const h=S.held.splice(i,1)[0];cart=h.cart;disc=h.disc;save();closeM();render()}
 
 function modal(h){$('#layer').innerHTML=`<div class="modal" onclick="if(event.target===this)closeM()"><div role="dialog">${h}</div></div>`}
-function closeM(){camStop();tendV='';TCM=false;$('#layer').innerHTML=''}
+function closeM(){camStop();tendV='';TCM=false;padM=false;$('#layer').innerHTML=''}
 
 const idValid=()=>!!idOk&&Date.now()-idOk.at<6e5;
 let tendV='';
@@ -3029,7 +3034,17 @@ function insightsV(){
   </div>`}
 let sel=null,buf='';
 function rm(id){cart=cart.filter(x=>x.id!==id);if(sel===id)sel=null;render()}
-function key(d){const l=cart.find(x=>x.id===sel);if(!l){toast('Tap a line on the receipt first');return}const p=S.products.find(x=>x.id===l.id);buf=d==='<'?buf.slice(0,-1):d==='C'?'':(buf+d).slice(0,3);let n=parseInt(buf)||1;if(p&&!p.nt&&n>p.stock){n=p.stock;buf=String(n);toast('Only '+p.stock+' in stock')}l.qty=n;render()}
+// Keypad pop-up: always fully on screen. Pick a line, then type its quantity.
+let padM=false;
+function padOpen(){if(!cart.length){toast('Add an item first, then use the keypad to set its quantity');return}if(!cart.some(l=>l.id===sel))sel=cart[cart.length-1].id;buf='';padM=true;padDraw()}
+function padPick(id){sel=id;buf='';render();padDraw()}
+function padDraw(){if(!padM)return;const l=cart.find(x=>x.id===sel);if(!l){closeM();return}
+  modal(`<div id="padm" style="display:flex;flex-direction:column;gap:10px"><b style="font-size:18px">Keypad</b>
+  ${cart.length>1?`<div style="display:flex;flex-direction:column;gap:4px;max-height:28vh;overflow:auto">${cart.map(x=>`<button style="display:flex;justify-content:space-between;text-align:left;${x.id===sel?'border-color:var(--acc);background:var(--soft);font-weight:700':''}" onclick="padPick(${x.id})"><span>${esc(x.name)}</span><span>×${x.qty}</span></button>`).join('')}</div>`:''}
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 4px;border-bottom:2px solid var(--line)"><span style="font-weight:600">${esc(l.name)}</span><span style="font-size:34px;font-weight:800">${l.qty}</span></div>
+  <div class="padk padm">${['7','8','9','4','5','6','1','2','3','<','0','C'].map(k=>`<button onclick="key('${k}')" aria-label="${k==='<'?'Backspace':k==='C'?'Reset quantity':'Digit '+k}">${k==='<'?'⌫':k}</button>`).join('')}</div>
+  <button class="pri big" onclick="closeM()">Done</button></div>`);const d=$('#layer [role=dialog]');if(d){d.style.width='min(420px,94vw)';d.style.maxWidth='none'}}
+function key(d){const l=cart.find(x=>x.id===sel);if(!l){toast('Tap a line on the receipt first');return}const p=S.products.find(x=>x.id===l.id);buf=d==='<'?buf.slice(0,-1):d==='C'?'':(buf+d).slice(0,3);let n=parseInt(buf)||1;if(p&&!p.nt&&n>p.stock){n=p.stock;buf=String(n);toast('Only '+p.stock+' in stock')}l.qty=n;render();padDraw()}
 let padOn=false,sxOpen='';
 const IK={search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
   user:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
@@ -3067,7 +3082,7 @@ function sellV2(){
     <div class="stools">
       <button class="${sxOpen==='cust'||cust?'on':''}" onclick="sxToggle('cust')">${IK.user}Customer</button>
       <button class="${sxOpen==='disc'||disc.val?'on':''}" onclick="sxToggle('disc')">${IK.tag}Discount</button>
-      <button class="${padOn?'on':''}" onclick="padOn=!padOn;render()">${IK.pad}Keypad</button>
+      <button class="${padM?'on':''}" onclick="padOpen()">${IK.pad}Keypad</button>
       <button onclick="hold()" ${cart.length?'':'disabled'}>${IK.hold}Hold</button>
       <button onclick="if(cart.length&&!confirm('Clear this sale?'))return;cart=[];sel=null;disc={type:'%',val:0};cust='';idOk=null;render()" ${cart.length?'':'disabled'}>${IK.clear}Clear</button>
       ${isAdmin()||empRcv()?`<button onclick="rcvOpen()" title="Receive a delivery of stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive</button>`:''}
