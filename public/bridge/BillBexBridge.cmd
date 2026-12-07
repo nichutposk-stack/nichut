@@ -23,7 +23,7 @@ goto :EOF
 # Needs Windows 10 or 11. Nothing to install: double-click this file. It also starts with Windows.
 # ---------------------------------------------------------------------------------------------
 $ErrorActionPreference = 'Stop'
-$Ver  = '1.1'
+$Ver  = '1.2'
 $Port = 17890
 $Dir  = Join-Path $env:APPDATA 'BillBexBridge'
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
@@ -180,6 +180,17 @@ function RawPrint([string]$printer, [byte[]]$data) {
   if (-not $printer) { throw 'Choose a receipt printer in Bill Bex: Settings > Receipt printer.' }
   $e = [BBRaw]::Send($printer, $data); if ($e) { throw $e }
 }
+# Network receipt printer: raw bytes to its IP address (port 9100 on almost all brands), no Windows driver needed.
+function NetPrint([string]$ip, [int]$port, [byte[]]$data) {
+  if ($ip -notmatch '^\d{1,3}(\.\d{1,3}){3}$') { throw 'Enter the printer IP address in Bill Bex: Settings > Receipt printer.' }
+  if ($port -lt 1 -or $port -gt 65535) { $port = 9100 }
+  $c = New-Object Net.Sockets.TcpClient
+  try {
+    $t = $c.BeginConnect($ip, $port, $null, $null)
+    if (-not $t.AsyncWaitHandle.WaitOne(5000)) { throw ('No answer from the printer at ' + $ip + ':' + $port) }
+    $c.EndConnect($t); $ns = $c.GetStream(); $ns.WriteTimeout = 10000; $ns.Write($data, 0, $data.Length); $ns.Flush(); Start-Sleep -Milliseconds 300
+  } finally { $c.Close() }
+}
 
 # ---------------- tiny web server on 127.0.0.1 ----------------
 function AllowedOrigin([string]$o) {
@@ -203,7 +214,7 @@ function Handle($client) {
   while ($true) { $l = $rd.ReadLine(); if ($l -eq $null -or $l -eq '') { break }; $i = $l.IndexOf(':'); if ($i -gt 0) { $hd[$l.Substring(0, $i).Trim().ToLower()] = $l.Substring($i + 1).Trim() } }
   $body = $null
   if ($hd['content-length']) {
-    $n = [Math]::Min([int]$hd['content-length'], 65536); $cb = New-Object char[] $n; $got = 0
+    $n = [Math]::Min([int]$hd['content-length'], 1048576); $cb = New-Object char[] $n; $got = 0
     while ($got -lt $n) { $k = $rd.Read($cb, $got, $n - $got); if ($k -le 0) { break }; $got += $k }
     if ($got -gt 0) { try { $body = [string]::new($cb, 0, $got) | ConvertFrom-Json } catch { $body = $null } }
   }
@@ -225,11 +236,12 @@ function Handle($client) {
     if ($method -eq 'GET' -and $path -eq '/printers') { Reply $st 200 @{ ok = $true; printers = (Printers) } $o; return }
     if ($method -eq 'POST' -and $path -eq '/print') {
       $b = $null; try { $b = [Convert]::FromBase64String([string]$body.data) } catch {}
-      if (-not $b -or $b.Length -gt 60000) { Reply $st 200 @{ ok = $false; error = 'Nothing to print' } $o; return }
-      RawPrint ([string]$body.printer) $b; Reply $st 200 @{ ok = $true } $o; return
+      if (-not $b -or $b.Length -gt 700000) { Reply $st 200 @{ ok = $false; error = 'Nothing to print' } $o; return }
+      if ($body.ip) { NetPrint ([string]$body.ip) ([int]$body.port) $b } else { RawPrint ([string]$body.printer) $b }; Reply $st 200 @{ ok = $true } $o; return
     }
     if ($method -eq 'POST' -and $path -eq '/drawer') {
-      RawPrint ([string]$body.printer) ([byte[]](0x1B, 0x70, 0x00, 0x19, 0xFA)); Log 'Cash drawer opened'; Reply $st 200 @{ ok = $true } $o; return
+      $pin = $(if ([string]$body.pin -eq '5') { 0x01 } else { 0x00 })
+      RawPrint ([string]$body.printer) ([byte[]](0x1B, 0x70, $pin, 0x19, 0xFA)); Log 'Cash drawer opened'; Reply $st 200 @{ ok = $true } $o; return
     }
     if ($method -eq 'POST' -and $path -eq '/pax/init') { Reply $st 200 (PaxInit) $o; return }
     if ($method -eq 'POST' -and $path -eq '/pax/sale') {
