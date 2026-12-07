@@ -109,6 +109,8 @@ function docFor(who, id, data, g) {
   data = publicDoc(id, data);
   if (data && id.startsWith('pos_K_') && who.role !== 'admin') return { c: {} }; // stock count reports are for admins
   if (data && id === 'pos_mkt' && who.role !== 'admin') return {}; // campaign records are for admins
+  if (data && id === 'pos_prn' && who.role !== 'admin') return {}; // cloud printer keys
+  if (data && (id === 'pos_acct' || id === 'pos_rptlog')) return {}; // accounting tokens stay on the server
   if (data && id.startsWith('pos_T_') && who.role !== 'admin') return { ...data, sh: Object.fromEntries(Object.entries(data.sh || {}).filter(([k, v]) => v && v.by === who.n)) };
   if (!data || !hideCost(who, g)) return data;
   if (id === 'pos_g') return { ...data, products: noCost(data.products), rcv: (data.rcv || []).map(r => isObj(r) ? { ...r, lines: noCost(r.lines) } : r) };
@@ -646,6 +648,36 @@ function readBody(req, limit = 8 * 1024 * 1024) {
   });
 }
 
+// ---------------- Cloud receipt printing (Star CloudPRNT, Epson Server Direct Print) ----------------
+// A device makes a private printer key (pos_prn.keys). The till queues receipts for that key; the printer itself polls
+// /cloudprnt (Star) or /epson-sdp (Epson) with ?k=key and prints them. Jobs live in memory for 10 minutes.
+const PQ = new Map(); // biz|key -> [{id, at, png (base64), xml, kick}]
+const pqKey = k => biz() + '|' + k;
+const pqList = k => { const a = (PQ.get(pqKey(k)) || []).filter(j => Date.now() - j.at < 10 * 6e4); PQ.set(pqKey(k), a); return a; };
+async function prnKeyOk(k) { if (!/^[A-Za-z0-9_-]{20,40}$/.test(String(k || ''))) return false; const d = (await getDoc((s, a) => pool.query(s, a), 'pos_prn')) || {}; return !!(isObj(d.keys) && d.keys[k]); }
+async function cloudPrint(req, res, url) {
+  const k = url.searchParams.get('k') || '';
+  if (!(await prnKeyOk(k))) return send(res, 404, 'Unknown printer');
+  const jobs = pqList(k), first = jobs[0];
+  if (url.pathname === '/cloudprnt') { // Star CloudPRNT
+    if (req.method === 'POST') { try { await new Promise((ok, bad) => { let n = 0; req.on('data', c => { n += c.length; if (n > 65536) req.destroy(); }); req.on('end', ok); req.on('error', bad); }); } catch (e) {}
+      return send(res, 200, { jobReady: !!(first && first.png), mediaTypes: ['image/png'], ...(first ? { jobToken: first.id } : {}) }); }
+    if (req.method === 'GET') { if (!first || !first.png) return send(res, 404, 'No job');
+      res.writeHead(200, { 'Content-Type': 'image/png', 'X-Star-Cut': 'partial; feed=true', ...(first.kick ? { 'X-Star-CashDrawer': 'start' } : {}), 'Cache-Control': 'no-store' });
+      return res.end(Buffer.from(first.png, 'base64')); }
+    if (req.method === 'DELETE') { const t = url.searchParams.get('token'); PQ.set(pqKey(k), jobs.filter((j, i) => t ? j.id !== t : i > 0)); return send(res, 200, 'ok'); }
+    return send(res, 405, 'Method not allowed');
+  }
+  // Epson Server Direct Print: form posts with ConnectionType GetRequest / SetResponse
+  let form = '';
+  if (req.method === 'POST') form = await new Promise(ok => { let n = 0; const ch = []; req.on('data', c => { n += c.length; if (n < 262144) ch.push(c); }); req.on('end', () => ok(Buffer.concat(ch).toString('utf8'))); req.on('error', () => ok('')); });
+  const f = new URLSearchParams(form), ct = f.get('ConnectionType') || '';
+  if (ct === 'SetResponse') { const m = /<printjobid>([^<]+)<\/printjobid>/.exec(f.get('ResponseFile') || ''); PQ.set(pqKey(k), jobs.filter((j, i) => m ? j.id !== m[1] : i > 0)); return send(res, 200, '', { 'Content-Type': 'text/plain' }); }
+  const ej = jobs.find(j => j.xml);
+  if (!ej) return send(res, 200, '', { 'Content-Type': 'text/xml; charset=utf-8' });
+  return send(res, 200, '<?xml version="1.0" encoding="utf-8"?><PrintRequestInfo Version="2.00"><ePOSPrint><Parameter><devid>local_printer</devid><timeout>10000</timeout><printjobid>' + ej.id + '</printjobid></Parameter><PrintData>' + ej.xml + '</PrintData></ePOSPrint></PrintRequestInfo>', { 'Content-Type': 'text/xml; charset=utf-8' });
+}
+
 // ---------------- Loyalty marketing: consent, double opt-in, opt-out, campaigns ----------------
 // Consent is only ever switched ON here on the server, when the customer themselves confirms (replies YES to a text,
 // or clicks the link in an email). Staff can ask for a confirmation to be sent and can switch consent OFF, never ON.
@@ -681,11 +713,11 @@ async function smsSend(to, body) {
     return '';
   } catch (e) { return 'Text failed: ' + e.message; }
 }
-async function emailSend(to, subject, text, html, unsub) {
+async function emailSend(to, subject, text, html, unsub, att) {
   if (!process.env.RESEND_API_KEY || !process.env.RECEIPT_FROM) return 'Email is not set up (RESEND_API_KEY, RECEIPT_FROM)';
   try {
     const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: process.env.RECEIPT_FROM, to: [to], subject, text, html, ...(unsub ? { headers: { 'List-Unsubscribe': '<' + unsub + '>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}) }) });
+      body: JSON.stringify({ from: process.env.RECEIPT_FROM, to: [to], subject, text, html, ...(Array.isArray(att) && att.length ? { attachments: att } : {}), ...(unsub ? { headers: { 'List-Unsubscribe': '<' + unsub + '>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}) }) });
     return r.ok ? '' : 'Email refused (' + r.status + ')';
   } catch (e) { return 'Email failed: ' + e.message; }
 }
@@ -1107,6 +1139,165 @@ async function revJob() {
   } catch (e) { console.error('reviews', e.message); } finally { revBusy.delete(biz()); }
 }
 setInterval(() => forEachBiz(revJob), 5 * 6e4).unref();
+
+// ---------------- Monthly sales and tax reports by email (pos_g.rptm) ----------------
+// On the chosen day of each month (store time zone, after 7am) the server emails last month's sales report and/or tax
+// report to the chosen addresses (default: admins' sign-in emails), with day-by-day CSV files attached.
+const ymOf = (tz, d = new Date()) => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(d).reduce((o, p) => (o[p.type] = p.value, o), {}); } catch (e) { return null; } };
+const prevYm = ym => { let [y, m] = ym.split('-').map(Number); m--; if (!m) { m = 12; y--; } return y + '-' + String(m).padStart(2, '0'); };
+const r2s = n => Math.round(n * 100) / 100;
+async function monthReport(ym) { return rangeReport(ym + '-01', ym + '-31', ym); }
+async function rangeReport(a, b, ym) { // a, b = YYYY-MM-DD, inclusive
+  const q = (s, a) => pool.query(s, a), g = (await getDoc(q, 'pos_g')) || {}, locs = (Array.isArray(g.locs) && g.locs.length ? g.locs : [{ id: 'main', name: 'Main store' }]).filter(isObj);
+  const nextYm = m => { let [y, mm] = m.split('-').map(Number); mm++; if (mm > 12) { mm = 1; y++; } return y + '-' + String(mm).padStart(2, '0'); };
+  const months = []; for (let m = prevYm(prevYm(a.slice(0, 7))); m <= b.slice(0, 7) && months.length < 40; m = nextYm(m)) months.push(m); // 2 months before, for refunds of earlier sales
+  const all = (await q(`SELECT id,data FROM pos_docs WHERE id LIKE ANY($1)`, [months.map(m => 'pos\\_S\\_%\\_' + m + '-__')])).rows;
+  const inR = k => k >= a && k <= b;
+  const dk = (t, tz) => { const p = ymOf(tz, new Date(t)); return p ? p.year + '-' + p.month + '-' + p.day : new Date(t).toISOString().slice(0, 10); }, tz = (await mktCfg(q)).tz;
+  const pay = (s, m) => Array.isArray(s.pays) ? s.pays.filter(p => isObj(p) && p.m === m).reduce((a, p) => a + (+p.a || 0), 0) : s.method === m ? (+s.total || 0) - (+s.ebt || 0) : 0;
+  const out = locs.map(l => ({ id: l.id, name: String(l.name || l.id), rate: l.tax ?? g.taxRate ?? 0, days: {}, items: {} }));
+  const day = (L, k) => L.days[k] = L.days[k] || { orders: 0, gross: 0, disc: 0, tax: 0, taxable: 0, refunds: 0, refNet: 0, refTax: 0, refTaxable: 0, cash: 0, card: 0, ebt: 0, tips: 0, other: 0, refCash: 0, refCard: 0, refEbt: 0, refOther: 0 };
+  for (const r of all) {
+    const m = /^pos_S_(.+)_(\d{4}-\d{2}-\d{2})$/.exec(r.id); if (!m) continue; const L = out.find(x => x.id === m[1]); if (!L) continue;
+    for (const s of Object.values(isObj(r.data && r.data.sales) ? r.data.sales : {})) {
+      if (!isObj(s)) continue;
+      if (inR(m[2])) { const d = day(L, m[2]), net = (+s.sub || 0) - (+s.d || 0);
+        d.orders++; d.gross += +s.sub || 0; d.disc += +s.d || 0; d.tax += +s.tax || 0; d.taxable += s.tb != null ? +s.tb : net; d.ebt += +s.ebt || 0; d.tips += +s.tip || 0;
+        const ca = pay(s, 'cash'), cd = pay(s, 'card'); d.cash += ca; d.card += cd; d.other += Math.max(0, (+s.total || 0) - (+s.ebt || 0) - ca - cd);
+        (Array.isArray(s.lines) ? s.lines : []).forEach(l => { if (!isObj(l)) return; const o = L.items[l.name] = L.items[l.name] || { q: 0, r: 0 }; o.q += +l.qty || 0; o.r += (+l.qty || 0) * (+l.price || 0); }); }
+      if (s.refunded) { const k = dk(s.refAt || s.at, tz); if (inR(k)) { const d = day(L, k); d.refunds += +s.total || 0; d.refNet += (+s.sub || 0) - (+s.d || 0); d.refTax += +s.tax || 0; d.refTaxable += s.tb != null ? +s.tb : (+s.sub || 0) - (+s.d || 0); d.tips -= +s.tip || 0; const rc = pay(s, 'cash'), rd = pay(s, 'card'); d.refCash += rc; d.refCard += rd; d.refEbt += +s.ebt || 0; d.refOther += Math.max(0, (+s.total || 0) - (+s.ebt || 0) - rc - rd); } }
+      (Array.isArray(s.returns) ? s.returns : []).forEach(x => { if (!isObj(x)) return; const k = dk(x.at, tz); if (!inR(k)) return; const d = day(L, k); d.refunds += +x.amt || 0; d.refNet += (+x.amt || 0) - (+x.tax || 0); d.refTax += +x.tax || 0; d.refTaxable += (+x.amt || 0) - (+x.tax || 0); if (x.m === 'cash') d.refCash += +x.amt || 0; else if (x.m === 'card') d.refCard += +x.amt || 0; else d.refOther += +x.amt || 0; });
+    }
+  }
+  return { ym, a, b, locs: out };
+}
+function reportMail(R, cfgName, kinds) {
+  const money = n => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2), sum = (L, f) => Object.values(L.days).reduce((a, d) => a + d[f], 0);
+  const fd = k => new Date(k + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const mn = R.ym ? new Date(R.ym + '-15T12:00:00Z').toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : (R.a === R.b ? fd(R.a) : fd(R.a) + ' to ' + fd(R.b)), tag = R.ym || (R.a === R.b ? R.a : R.a + '_to_' + R.b), multi = R.locs.length > 1;
+  const all = { name: 'All stores', days: {}, items: {} }; R.locs.forEach(L => { for (const [k, d] of Object.entries(L.days)) { const t = all.days[k] = all.days[k] || {}; for (const f in d) t[f] = (t[f] || 0) + d[f]; } for (const [n, o] of Object.entries(L.items)) { const t = all.items[n] = all.items[n] || { q: 0, r: 0 }; t.q += o.q; t.r += o.r; } });
+  const td = 'style="padding:6px 10px;border-bottom:1px solid #eee"', tdr = 'style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right"', tbl = (h, rows) => `<table style="border-collapse:collapse;width:100%;font-size:14px;margin:6px 0 18px"><tr>${h.map((x, i) => `<th style="text-align:${i ? 'right' : 'left'};padding:6px 10px;background:#f3f0ec;font-size:12px">${x}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map((x, i) => `<td ${i ? tdr : td}>${x}</td>`).join('')}</tr>`).join('')}</table>`;
+  const block = L => { const S = f => sum(L, f), net = S('gross') - S('disc') - S('refNet'); let h = `<h3 style="margin:18px 0 4px">${esch(L.name)}${L.rate != null && kinds.tax ? ' <span style="color:#888;font-weight:400;font-size:13px">tax rate ' + L.rate + '%</span>' : ''}</h3>`;
+    if (kinds.sales) { h += tbl(['Sales', ''], [['Orders', S('orders')], ['Gross sales', money(S('gross'))], ['Discounts', money(-S('disc'))], ['Refunds and returns', money(-S('refNet'))], ['<b>Net sales</b>', '<b>' + money(net) + '</b>'], ['Sales tax collected (net)', money(S('tax') - S('refTax'))], ['Cash', money(S('cash'))], ['Card', money(S('card'))], ...(S('ebt') ? [['EBT', money(S('ebt'))]] : []), ...(S('other') > .004 ? [['Gift cards / store credit', money(S('other'))]] : []), ...(Math.abs(S('tips')) > .004 ? [['Card tips (not sales)', money(S('tips'))]] : [])]);
+      const top = Object.entries(L.items).sort((a, b) => b[1].r - a[1].r).slice(0, 10); if (top.length) h += tbl(['Top items', 'Qty', 'Sales'], top.map(([n, o]) => [esch(n), o.q, money(o.r)])); }
+    if (kinds.tax) h += tbl(['Sales tax', ''], [['Taxable sales', money(S('taxable'))], ['Taxable refunds', money(-S('refTaxable'))], ['Net taxable sales', money(S('taxable') - S('refTaxable'))], ['Tax collected', money(S('tax'))], ['Tax refunded', money(-S('refTax'))], ['<b>Net tax due</b>', '<b>' + money(S('tax') - S('refTax')) + '</b>']]);
+    return h; };
+  const title = (kinds.sales && kinds.tax ? 'Sales and tax report' : kinds.tax ? 'Tax report' : 'Sales report') + ' - ' + mn;
+  const html = `<div style="font:15px/1.5 system-ui,sans-serif;max-width:640px;color:#111"><div style="height:6px;background:#FF5A1F;border-radius:3px"></div><h2 style="margin:14px 0 2px">${esch(title)}</h2><div style="color:#666">${esch(cfgName)}${multi ? ' · ' + R.locs.length + ' stores' : ''}</div>${multi ? block(all) : ''}${R.locs.map(block).join('')}<p style="color:#888;font-size:12px">Day-by-day figures are attached as CSV files (open in Excel or Google Sheets). Sent by Bill Bex. Change who gets this in Bill Bex: Reports › Monthly emails.</p></div>`;
+  const csv = rows => Buffer.from('﻿' + rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')).join('\r\n')).toString('base64');
+  const att = [], dayRows = (f) => R.locs.flatMap(L => Object.entries(L.days).sort().map(([k, d]) => f(L, k, d)));
+  if (kinds.sales) att.push({ filename: 'sales-' + tag + '.csv', content: csv([['date', 'store', 'orders', 'gross', 'discounts', 'refunds', 'net_sales', 'tax', 'cash', 'card', 'ebt', 'gift_card_credit', 'tips'], ...dayRows((L, k, d) => [k, L.name, d.orders, r2s(d.gross), r2s(d.disc), r2s(d.refNet), r2s(d.gross - d.disc - d.refNet), r2s(d.tax - d.refTax), r2s(d.cash), r2s(d.card), r2s(d.ebt), r2s(d.other), r2s(d.tips)])]) });
+  if (kinds.tax) att.push({ filename: 'tax-' + tag + '.csv', content: csv([['date', 'store', 'tax_rate', 'taxable_sales', 'taxable_refunds', 'net_taxable', 'tax_collected', 'tax_refunded', 'net_tax_due'], ...dayRows((L, k, d) => [k, L.name, L.rate, r2s(d.taxable), r2s(d.refTaxable), r2s(d.taxable - d.refTaxable), r2s(d.tax), r2s(d.refTax), r2s(d.tax - d.refTax)])]) });
+  const text = title + '\n' + cfgName + '\n\nOpen this email in a mail app that shows HTML, or see the attached CSV files.';
+  return { subject: title + ' - ' + cfgName, html, text, att };
+}
+const rptCfg = g => { const r = isObj(g.rptm) ? g.rptm : {}; const admins = (Array.isArray(g.users) ? g.users : []).filter(u => isObj(u) && u.role === 'admin' && u.em).map(u => String(u.em));
+  const to = (Array.isArray(r.to) && r.to.length ? r.to : admins).map(String).filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)).slice(0, 10);
+  return { on: !!r.on, sales: r.sales !== 0, tax: r.tax !== 0, day: r.day === 'L' ? 'L' : Math.min(31, Math.max(1, parseInt(r.day) || 1)), to }; };
+async function rptSend(ym, force, over, range) {
+  const q = (s, a) => pool.query(s, a), g0 = (await getDoc(q, 'pos_g')) || {}, g = isObj(over) ? { ...g0, rptm: over } : g0, C = rptCfg(g), cfg = await mktCfg(q);
+  if (!C.to.length) return 'No email address to send to';
+  if (!C.sales && !C.tax) return 'Choose the sales report, the tax report or both';
+  const M = reportMail(range ? await rangeReport(range.a, range.b, null) : await monthReport(ym), cfg.name, { sales: C.sales, tax: C.tax }); let err = '';
+  for (const to of C.to) { const e = await emailSend(to, M.subject, M.text, M.html, '', M.att); if (e) err = e; }
+  if (!range && (!force || !err)) await tx(async qq => { const d = (await getDoc(qq, 'pos_rptlog')) || {}; d.sent = { ...(isObj(d.sent) ? d.sent : {}), [ym]: { at: Date.now(), to: C.to.length, err } }; await putDoc(qq, 'pos_rptlog', d); });
+  return err;
+}
+async function rptJob() {
+  try { const q = (s, a) => pool.query(s, a), g = (await getDoc(q, 'pos_g')) || {}, C = rptCfg(g); if (!C.on) return;
+    const p = ymOf((await mktCfg(q)).tz); if (!p) return;
+    const last = new Date(Date.UTC(+p.year, +p.month, 0)).getUTCDate(), due = C.day === 'L' ? last : Math.min(C.day, last); // a 31st in a 30-day month goes on the 30th
+    if (+p.day < due || +p.hour < 7) return;
+    const ym = prevYm(p.year + '-' + p.month), log = (await getDoc(q, 'pos_rptlog')) || {}; if (isObj(log.sent) && log.sent[ym]) return;
+    const err = await rptSend(ym); if (err) console.error('monthly report', err);
+  } catch (e) { console.error('monthly report', e.message); } }
+setInterval(() => forEachBiz(rptJob), 30 * 6e4).unref();
+
+// ---------------- QuickBooks Online / Xero: one journal entry per store per day ----------------
+// The owner connects with OAuth (Settings in Reports › Accounting). Tokens stay on the server (pos_acct, never sent to
+// the till). Each night the server posts yesterday's totals for each store: money in (cash, card incl. tips, EBT, gift
+// card / store credit) against sales, sales tax and tips payable, to the accounts the owner chose (pos_g.acct.map).
+// Needs QBO_CLIENT_ID/QBO_CLIENT_SECRET and/or XERO_CLIENT_ID/XERO_CLIENT_SECRET, redirect URL PUBLIC_URL + /acct/cb.
+const ACCT = {
+  qbo: { id: () => process.env.QBO_CLIENT_ID, sec: () => process.env.QBO_CLIENT_SECRET, auth: 'https://appcenter.intuit.com/connect/oauth2', tok: 'https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer', scope: 'com.intuit.quickbooks.accounting',
+    api: () => process.env.QBO_ENV === 'sandbox' ? 'https://sandbox-quickbooks.api.intuit.com' : 'https://quickbooks.api.intuit.com' },
+  xero: { id: () => process.env.XERO_CLIENT_ID, sec: () => process.env.XERO_CLIENT_SECRET, auth: 'https://login.xero.com/identity/connect/authorize', tok: 'https://identity.xero.com/connect/token', scope: 'openid profile email accounting.transactions accounting.settings offline_access' }
+};
+const acctRedirect = () => base() + '/acct/cb';
+async function acctTokenReq(sys, form) {
+  const A = ACCT[sys], r = await fetch(A.tok, { method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(A.id() + ':' + A.sec()).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: new URLSearchParams(form).toString() });
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.access_token) throw new Error('The ' + (sys === 'qbo' ? 'QuickBooks' : 'Xero') + ' sign-in was refused (' + (j.error || r.status) + ')'); return j;
+}
+async function acctAccess() { // a valid access token for the connected system, refreshing it when needed
+  const q = (s, a) => pool.query(s, a), d = (await getDoc(q, 'pos_acct')) || {}; if (!d.sys || !d.tok) throw new Error('Not connected');
+  if (Date.now() < (d.tok.exp || 0) - 120000) return d;
+  const j = await acctTokenReq(d.sys, { grant_type: 'refresh_token', refresh_token: d.tok.refresh });
+  return tx(async qq => { const x = (await getDoc(qq, 'pos_acct')) || {}; x.tok = { access: j.access_token, refresh: j.refresh_token || d.tok.refresh, exp: Date.now() + (j.expires_in || 1800) * 1000 }; await putDoc(qq, 'pos_acct', x); return x; });
+}
+async function acctApi(method, pathq, body) {
+  const d = await acctAccess(), h = { Authorization: 'Bearer ' + d.tok.access, Accept: 'application/json', 'Content-Type': 'application/json' };
+  const url = d.sys === 'qbo' ? ACCT.qbo.api() + '/v3/company/' + d.realm + pathq + (pathq.includes('?') ? '&' : '?') + 'minorversion=65' : 'https://api.xero.com/api.xro/2.0' + pathq;
+  if (d.sys === 'xero') h['Xero-tenant-id'] = d.tenant;
+  const r = await fetch(url, { method, headers: h, ...(body ? { body: JSON.stringify(body) } : {}) }), j = await r.json().catch(() => ({}));
+  if (!r.ok) { const f = (j.Fault && j.Fault.Error && j.Fault.Error[0]) || (j.Elements && j.Elements[0] && j.Elements[0].ValidationErrors && j.Elements[0].ValidationErrors[0]) || {}; throw new Error((f.Detail || f.Message || j.Message || j.Detail || 'Error ' + r.status).toString().slice(0, 200)); }
+  return { d, j };
+}
+async function acctAccounts() {
+  const { d, j } = await acctApi('GET', ACCT_Q_ACCOUNTS());
+  if (d.sys === 'qbo') return ((j.QueryResponse || {}).Account || []).filter(a => a.Active !== false).map(a => ({ id: String(a.Id), name: a.FullyQualifiedName || a.Name, type: a.AccountType }));
+  return (j.Accounts || []).filter(a => a.Status === 'ACTIVE' && a.Code).map(a => ({ id: String(a.Code), name: a.Code + ' - ' + a.Name, type: a.Type }));
+}
+function ACCT_Q_ACCOUNTS() { return '/query?query=' + encodeURIComponent('select * from Account maxresults 1000'); }
+const ACCT_KEYS = ['sales', 'tax', 'cash', 'card', 'ebt', 'gift', 'tips'];
+function acctLines(day, map) { // [{key, amt}] positive = debit, negative = credit; sales balances the entry
+  const c = v => r2s(v || 0), L = [['cash', c(day.cash - day.refCash)], ['card', c(day.card - day.refCard + day.tips)], ['ebt', c(day.ebt - day.refEbt)], ['gift', c(day.other - day.refOther)], ['tax', -c(day.tax - day.refTax)], ['tips', -c(day.tips)]];
+  const dr = L.reduce((a, x) => a + x[1], 0); L.push(['sales', -r2s(dr)]);
+  return L.filter(x => Math.abs(x[1]) > .004).map(([key, amt]) => { if (!map[key]) throw new Error('Choose an account for ' + key); return { key, amt, acc: map[key] }; });
+}
+async function acctPost(k, L, store, over) {
+  const q = (s, a) => pool.query(s, a), g = (await getDoc(q, 'pos_g')) || {}, map = isObj(over) ? over : isObj(g.acct) && isObj(g.acct.map) ? g.acct.map : {}, lines = acctLines(L.days[k] || {}, map);
+  if (!lines.length) return { id: 'nothing' };
+  const memo = 'Bill Bex daily sales - ' + store + ' - ' + k, name = { sales: 'Sales', tax: 'Sales tax', cash: 'Cash', card: 'Card payments (incl. tips)', ebt: 'EBT', gift: 'Gift cards / store credit used', tips: 'Card tips payable' };
+  const d = (await getDoc(q, 'pos_acct')) || {};
+  if (d.sys === 'qbo') { const { j } = await acctApi('POST', '/journalentry', { TxnDate: k, DocNumber: ('BB' + k.replace(/-/g, '') + String(L.id).slice(0, 6)).slice(0, 21), PrivateNote: memo,
+      Line: lines.map(x => ({ DetailType: 'JournalEntryLineDetail', Amount: Math.abs(x.amt), Description: name[x.key] + ' - ' + store, JournalEntryLineDetail: { PostingType: x.amt > 0 ? 'Debit' : 'Credit', AccountRef: { value: x.acc } } })) });
+    return { id: String((j.JournalEntry || {}).Id || '') }; }
+  const { j } = await acctApi('PUT', '/ManualJournals', { ManualJournals: [{ Narration: memo, Date: k, Status: 'POSTED', LineAmountTypes: 'NoTax', JournalLines: lines.map(x => ({ LineAmount: x.amt, AccountCode: x.acc, Description: name[x.key] + ' - ' + store, TaxType: 'NONE' })) }] });
+  return { id: String(((j.ManualJournals || [])[0] || {}).ManualJournalID || '') };
+}
+async function acctJob(force, over) {
+  const q = (s, a) => pool.query(s, a), g = (await getDoc(q, 'pos_g')) || {}, C = isObj(over) ? over : isObj(g.acct) ? g.acct : {}, d0 = (await getDoc(q, 'pos_acct')) || {};
+  if (!d0.sys || !d0.tok || (!C.on && !force)) return { n: 0 };
+  const tz = (await mktCfg(q)).tz, p = ymOf(tz); if (!p) return { n: 0 };
+  const today = p.year + '-' + p.month + '-' + p.day, from = /^\d{4}-\d{2}-\d{2}$/.test(C.from || '') ? C.from : today, days = [];
+  for (let i = 1; i <= 7; i++) { const t = new Date(Date.parse(today + 'T12:00:00Z') - i * 864e5).toISOString().slice(0, 10); if (t >= from) days.push(t); }
+  const posted = isObj(d0.posted) ? d0.posted : {}, cache = {}, done = {}, errs = []; let n = 0;
+  for (const k of days.reverse()) { const R = cache[k.slice(0, 7)] = cache[k.slice(0, 7)] || await monthReport(k.slice(0, 7));
+    for (const L of R.locs) { const key = k + '|' + L.id; if (posted[key]) continue;
+      try { done[key] = { ...(await acctPost(k, L, L.name, isObj(C.map) ? C.map : null)), at: Date.now() }; n++; } catch (e) { errs.push(k + ' ' + L.name + ': ' + e.message); break; } } }
+  await tx(async qq => { const x = (await getDoc(qq, 'pos_acct')) || {}; x.posted = { ...(isObj(x.posted) ? x.posted : {}), ...done }; x.last = { at: Date.now(), n, errs: errs.slice(0, 5) }; await putDoc(qq, 'pos_acct', x); });
+  return { n, errs };
+}
+setInterval(() => forEachBiz(() => acctJob().catch(e => console.error('accounting', e.message))), 60 * 6e4).unref();
+async function acctCallback(req, res, url) { // OAuth return: state = business.nonce
+  const st = String(url.searchParams.get('state') || ''), dot = st.lastIndexOf('.'), b = st.slice(0, dot), nonce = st.slice(dot + 1);
+  if (dot < 1 || !/^[A-Za-z0-9_-]{1,60}$/.test(b) || !/^[a-f0-9]{32}$/.test(nonce)) return send(res, 400, 'Bad request');
+  if (b !== LEGACY && !(await rawPool.query('SELECT 1 FROM bb_biz WHERE id=$1', [b])).rows[0]) return send(res, 400, 'Bad request');
+  return bctx.run({ b }, async () => {
+    const q = (s, a) => pool.query(s, a), d = (await getDoc(q, 'pos_acct')) || {}, pend = d.pend || {};
+    const back = m => { res.writeHead(302, { Location: '/?acct=' + encodeURIComponent(m) + (b !== LEGACY ? '&b=' + encodeURIComponent(b) : '') }); res.end(); };
+    if (!pend.n || pend.n !== nonce || Date.now() - pend.at > 15 * 6e4) return back('expired');
+    if (url.searchParams.get('error')) return back('cancelled');
+    try {
+      const j = await acctTokenReq(pend.sys, { grant_type: 'authorization_code', code: String(url.searchParams.get('code') || ''), redirect_uri: acctRedirect() });
+      const x = { sys: pend.sys, tok: { access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in || 1800) * 1000 }, at: Date.now(), by: pend.by, posted: d.sys === pend.sys && isObj(d.posted) ? d.posted : {} };
+      if (pend.sys === 'qbo') x.realm = String(url.searchParams.get('realmId') || '');
+      else { const r = await fetch('https://api.xero.com/connections', { headers: { Authorization: 'Bearer ' + j.access_token } }), c = await r.json().catch(() => []); if (!Array.isArray(c) || !c[0]) throw new Error('No Xero organisation'); x.tenant = c[0].tenantId; x.org = c[0].tenantName; }
+      await tx(async qq => putDoc(qq, 'pos_acct', x));
+      return back('ok');
+    } catch (e) { console.error('acct connect', e.message); return back('failed'); }
+  });
+}
 // Low-stock emails were replaced by automatic reorder (per-store reorder points add items to draft purchase orders in the app).
 
 const routes = {
@@ -1351,7 +1542,10 @@ const routes = {
         if (op.id.startsWith('pos_T_') && isObj(p.merge.sh)) await keepSigs(q, cur, p.merge.sh, who);
         if (who.role !== 'admin' && op.id.startsWith('pos_S_') && isObj(p.merge.sales)) {
           const loc = op.id.slice(6, -11), m = sold[loc] = sold[loc] || {};
-          for (const s of Object.values(p.merge.sales)) if (isObj(s) && Array.isArray(s.lines)) s.lines.forEach(l => { const n = Number(l && l.qty); if (isObj(l) && !l.gc && Number.isInteger(l.id) && Number.isFinite(n) && n > 0) m[l.id] = (m[l.id] || 0) + n; });
+          const kits = new Map(((gs && Array.isArray(gs.products)) ? gs.products : []).filter(x => isObj(x) && Array.isArray(x.kit) && x.kit.length).map(x => [x.id, x.kit]));
+          for (const s of Object.values(p.merge.sales)) if (isObj(s) && Array.isArray(s.lines)) s.lines.forEach(l => { const n = Number(l && l.qty); if (isObj(l) && !l.gc && Number.isInteger(l.id) && Number.isFinite(n) && n > 0) {
+            const k = kits.get(l.id); // a starter kit lowers the stock of each of its parts
+            if (k) k.forEach(c => { if (isObj(c) && Number.isInteger(c.id) && Number.isInteger(c.q) && c.q > 0 && c.q < 1000) m[c.id] = (m[c.id] || 0) + n * c.q; }); else m[l.id] = (m[l.id] || 0) + n; } });
         }
         if (who.role !== 'admin' && op.id.startsWith('pos_L_') && isObj(p.inc.stock)) {
           const m = sold[op.id.slice(6)] || {}, st = {};
@@ -1517,6 +1711,45 @@ const routes = {
     if (!who) return [401, { error: 'Sign in' }];
     const r = await sendOptins(String(b.k || ''));
     return r.error ? [400, r] : [200, r];
+  },
+  // Accounting connection (admin): start, status, accounts list, post now, disconnect
+  'POST /api/acct': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin only' }];
+    const q = (s, a) => pool.query(s, a), d = (await getDoc(q, 'pos_acct')) || {}, a = String(b.a || '');
+    if (a === 'start') { const sys = b.sys === 'xero' ? 'xero' : 'qbo', A = ACCT[sys];
+      if (!A.id() || !A.sec()) return [200, { error: (sys === 'qbo' ? 'QuickBooks' : 'Xero') + ' is not set up on the Bill Bex server yet (' + (sys === 'qbo' ? 'QBO' : 'XERO') + '_CLIENT_ID and _CLIENT_SECRET).' }];
+      const n = crypto.randomBytes(16).toString('hex');
+      await tx(async qq => { const x = (await getDoc(qq, 'pos_acct')) || {}; x.pend = { n, sys, at: Date.now(), by: who.n }; await putDoc(qq, 'pos_acct', x); });
+      return [200, { url: A.auth + '?' + new URLSearchParams({ client_id: A.id(), response_type: 'code', scope: A.scope, redirect_uri: acctRedirect(), state: biz() + '.' + n }).toString() }]; }
+    if (a === 'status') return [200, { sys: d.tok ? d.sys : null, org: d.org || d.realm || '', at: d.at || 0, last: d.last || null, n: Object.keys(d.posted || {}).length, ready: { qbo: !!(ACCT.qbo.id() && ACCT.qbo.sec()), xero: !!(ACCT.xero.id() && ACCT.xero.sec()) } }];
+    if (a === 'accounts') { try { return [200, { accounts: await acctAccounts() }]; } catch (e) { return [200, { error: e.message }]; } }
+    if (a === 'post') { try { return [200, await acctJob(true, isObj(b.cfg) ? b.cfg : null)]; } catch (e) { return [200, { error: e.message }]; } }
+    if (a === 'off') { await tx(async qq => { const x = (await getDoc(qq, 'pos_acct')) || {}; delete x.tok; delete x.sys; delete x.realm; delete x.tenant; delete x.org; await putDoc(qq, 'pos_acct', x); }); return [200, { ok: 1 }]; }
+    return [400, { error: 'Unknown action' }];
+  },
+  // Monthly report emails: send a month now (admin), e.g. to check it
+  'POST /api/reports/send': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin only' }];
+    const D = /^\d{4}-\d{2}-\d{2}$/, range = D.test(String(b.a || '')) && D.test(String(b.b || '')) && b.a <= b.b ? { a: b.a, b: b.b } : null;
+    if (range && Date.parse(range.b) - Date.parse(range.a) > 400 * 864e5) return [400, { error: 'Choose a period of up to 13 months' }];
+    const ym = /^\d{4}-\d{2}$/.test(String(b.ym || '')) ? b.ym : null; if (!ym && !range) return [400, { error: 'Choose a month or dates' }];
+    const err = await rptSend(ym, true, isObj(b.cfg) ? b.cfg : null, range); return err ? [200, { error: err }] : [200, { ok: 1 }];
+  },
+  // Cloud printer: make a private key for this device's printer (admin), and queue a receipt for it (anyone signed in)
+  'POST /api/print/new': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin only' }];
+    const pk = crypto.randomBytes(18).toString('base64url');
+    await tx(async q => { const d = (await getDoc(q, 'pos_prn')) || {}; d.keys = { ...(isObj(d.keys) ? d.keys : {}), [pk]: { at: Date.now(), by: who.n } }; await putDoc(q, 'pos_prn', d); });
+    return [200, { pk }];
+  },
+  'POST /api/print/queue': async (req, b, who) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    if (!(await prnKeyOk(b.pk))) return [400, { error: 'This cloud printer is not set up. Create its address again in Settings > Receipt printer.' }];
+    const png = typeof b.png === 'string' && b.png.length < 3e6 && /^[A-Za-z0-9+/=]+$/.test(b.png) ? b.png : '', xml = typeof b.xml === 'string' && b.xml.length < 2e5 && b.xml.startsWith('<epos-print') ? b.xml : '';
+    if (!png && !xml) return [400, { error: 'Nothing to print' }];
+    const a = pqList(b.pk); if (a.length >= 30) a.shift();
+    a.push({ id: Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), at: Date.now(), png, xml, kick: !!b.kick });
+    return [200, { ok: 1, queued: a.length }];
   },
   // After a sale: queue a Google review request (anyone signed in). Consent and age are checked when it is sent.
   'POST /api/review/ask': async (req, b, who) => {
@@ -1762,6 +1995,8 @@ async function handleReq(req, res) {
     { const st = bctx.getStore() || {};
       if (url.pathname.startsWith('/api/') && !['/api/status', '/api/link', '/api/twilio/in'].includes(url.pathname) && (st.bad || (biz() !== LEGACY && !st.dev) || (biz() === LEGACY && !st.dev && process.env.LEGACY_OPEN === '0')))
         return send(res, 401, { error: 'This till is not linked to a business', link: 1 }); }
+    if (url.pathname === '/cloudprnt' || url.pathname === '/epson-sdp') return cloudPrint(req, res, url);
+    if (url.pathname === '/acct/cb' && req.method === 'GET') return acctCallback(req, res, url);
     if (['/join', '/c', '/u', '/r', '/sms-terms'].includes(url.pathname) || url.pathname === '/api/twilio/in') {
       if (tooMany(req)) return send(res, 429, 'Too many requests');
       if (url.pathname === '/api/twilio/in' && req.method === 'POST') return mktTwilio(req, res);
