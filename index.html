@@ -491,6 +491,17 @@ body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc) svg{stroke
 #stgbar button{border-radius:12px;padding:9px 16px;font-weight:700}
 #stgbar button:not(.pri){background:#3a332e;color:#fff;border:1px solid #5a514b;box-shadow:none;text-shadow:none}
 #stgbar button.pri{color:#fff;border:1px solid #d24d00;background:linear-gradient(180deg,#ffb27a 0%,#ff8233 46%,#f26510 52%,#d24d00 100%);text-shadow:0 1px 1px rgba(0,0,0,.3)}
+/* Item page: less scrolling. Wide screens get three columns (details | price and stock | online and kit); online details
+   show only when "Sell this item online" is ticked; Save stays at the bottom of the screen. */
+.chk2{display:grid;grid-template-columns:1fr;gap:2px}
+.chans.off{display:none}
+.igrid .panel{padding:16px 18px;gap:8px}.igrid .panel>h3{padding-bottom:10px;margin-bottom:4px}.igrid{gap:14px}.icol{gap:14px}
+.icol3{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;align-items:start}.icol3>.panel:last-child{flex:none}
+.icol3 .ionl{grid-column:auto}
+@media(max-width:900px){.icol3{grid-template-columns:1fr}}
+@media(min-width:1250px){.ipage .in{max-width:1480px}.igrid{grid-template-columns:repeat(3,minmax(0,1fr))}.icol3{grid-column:auto;display:flex;flex-direction:column;align-items:stretch}.chk2{grid-template-columns:1fr;gap:2px}
+ .icol3 .ionl{display:flex!important;flex-direction:column;gap:9px}}
+.ifoot{position:sticky;bottom:0;z-index:3}
 </style>
 </head>
 <body>
@@ -1449,7 +1460,7 @@ function pStats(p){
   const now=Date.now(),D=864e5,all=S.sales.filter(s=>!s.refunded&&s.lines.some(l=>l.id===p.id));
   const win=d=>{let q=0,r=0;all.filter(s=>s.at>=now-d*D).forEach(s=>s.lines.forEach(l=>{if(l.id===p.id){q+=l.qty;r+=l.qty*l.price*(s.sub?(s.sub-(s.d||0))/s.sub:1)}}));return{q,r}};
   const w7=win(7),w30=win(30),w90=win(90),prof=!seeCost()||p.cost==null?NaN:w30.r-w30.q*p.cost; // hidden cost: show '–', never a made-up profit
-  if(!all.length)return`<div class="panel" style="grid-column:1/-1"><h3>Sales and stock advice</h3><div class="empty">No sales of this item yet. Advice appears once it starts selling.</div>${isAdmin()?roForm(p,S.locs.map(l=>({l,st:(p.L[l.id]||{}).stock||0,ord:0}))):''}</div>`;
+  if(!all.length)return`<div class="panel" style="grid-column:1/-1"><h3>Sales and stock advice</h3><span class="mute" style="font-size:13px">No sales of this item yet. Advice appears once it starts selling.</span>${isAdmin()?roForm(p,S.locs.map(l=>({l,st:(p.L[l.id]||{}).stock||0,ord:0}))):''}</div>`;
   const wk=[...Array(12)].map((_,i)=>{const a=now-(12-i)*7*D,b=a+7*D;let q=0;all.forEach(s=>{if(s.at>=a&&s.at<b)s.lines.forEach(l=>{if(l.id===p.id)q+=l.qty})});return q}),mx=Math.max(1,...wk);
   const by={};all.forEach(s=>{if(s.cust)by[s.cust]=(by[s.cust]||0)+1});const cu=Object.keys(by).length,rep=Object.values(by).filter(n=>n>1).length,rr=cu?rep/cu:0;
   const loyal=rr>=.3&&rep>=2,z=loyal?2.05:1.65,cover=LEAD.d+LEAD.c;
@@ -2877,19 +2888,15 @@ function prodModal(id){window.PKIT=((S.products.find(x=>x.id===id)||{}).kit||[])
     <div id="pkrows" style="display:flex;flex-direction:column;gap:6px">${[...(p.pk||[]),{}].map(k=>pkRow(k.c,k.n)).join('')}</div>
     <button type="button" class="add" onclick="pkAdd()">+ Add pack barcode</button>
   </div>
-  ${A?`<div class="panel"><h3>Starter kit / bundle</h3>
-    <span class="mute" style="font-size:13px">Make this item a kit of other items (e.g. a device + 2 pods + a charger). Selling it takes stock from each part; returning it puts them back. The kit itself has no stock of its own.</span>
-    <div id="kitrows">${kitRows()}</div>
-    <div style="display:flex;gap:6px"><input id="kitq" placeholder="Scan or type an item to add" list="kitdl" oninput="kitSuggest(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();kitPick(this.value)}"><datalist id="kitdl"></datalist><button type="button" onclick="kitPick($('#kitq').value)">Add</button></div>
-  </div>`:''}</div>
+</div>
   <div class="icol">  <div class="panel"><h3>Price and stock</h3>
-    <label class="chk"><input id="par" type="checkbox" ${p.na?'':'checked'}> Age restricted (ID check at checkout)</label>
+    <div class="chk2"><label class="chk"><input id="par" type="checkbox" ${p.na?'':'checked'}> Age restricted (ID check at checkout)</label>
     <label class="chk"><input id="pdc" type="checkbox" ${p.nd?'':'checked'}> Can be discounted</label>
     <label class="chk"><input id="ptx" type="checkbox" ${p.tx?'checked':''}> Tax exempt (no sales tax)</label>
     <label class="chk"><input id="pebt" type="checkbox" ${p.ebt?'checked':''}> EBT eligible (can be paid with EBT / SNAP)</label>
     <label class="chk"><input id="ptr" type="checkbox" ${p.nt?'':'checked'}> Track stock for this item</label>
     <label class="chk"><input id="psn" type="checkbox" ${p.sn?'checked':''}> Ask for the serial number when it's sold</label>
-    ${A?`<label class="chk"><input id="pqk" type="checkbox" ${id&&QK().includes(id)?'checked':''}> ★ Quick key on the Register</label>`:''}
+    ${A?`<label class="chk"><input id="pqk" type="checkbox" ${id&&QK().includes(id)?'checked':''}> ★ Quick key on the Register</label>`:''}</div>
     <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th>Price</th><th>Stock</th></tr></thead><tbody>${S.locs.map(row).join('')}</tbody></table></div>
     <b style="margin-top:6px">Reorder by store</b>
     <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th>Reorder point</th><th>Order up to</th></tr></thead><tbody>${S.locs.map(rrow).join('')}</tbody></table></div>
@@ -2899,10 +2906,10 @@ function prodModal(id){window.PKIT=((S.products.find(x=>x.id===id)||{}).kit||[])
     ${S.locs.length<2?`<span class="mute" style="font-size:13px">To set a different price for another store, add the store under <b>Manage → Locations</b>.</span>`:''}
     <div class="acts"><button type="button" onclick="priceCheck()">Price check online</button>${id?`<button type="button" onclick="histModal(${id})">Stock history</button>`:''}</div><div id="pcx"></div>
   </div></div>
-  <div class="panel ionl"><h3>Selling online</h3><div class="ionl-a">
+  <div class="icol icol3"><div class="panel ionl"><h3>Selling online</h3><div class="ionl-a">
     ${A?'':'<span class="mute" style="font-size:13px">Only an admin can change the picture.</span>'}
     <div style="display:${A?'flex':'none'};flex-direction:column;gap:6px"><label class="f">Picture (shown on your online shop)</label>
-    <div style="display:flex;gap:12px;align-items:center"><div id="pimgv" style="width:150px;height:150px;flex:none;border:1px dashed var(--line);border-radius:12px;display:grid;place-items:center;overflow:hidden;background:var(--bg)">${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}${BIZ!=='main'?'&b='+BIZ:''}" alt="" style="width:100%;height:100%;object-fit:contain;background:#fff">`:'<span class="mute" style="font-size:12px">No picture</span>'}</div>
+    <div style="display:flex;gap:12px;align-items:center"><div id="pimgv" style="width:112px;height:112px;flex:none;border:1px dashed var(--line);border-radius:12px;display:grid;place-items:center;overflow:hidden;background:var(--bg)">${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}${BIZ!=='main'?'&b='+BIZ:''}" alt="" style="width:100%;height:100%;object-fit:contain;background:#fff">`:'<span class="mute" style="font-size:12px">No picture</span>'}</div>
     <div style="display:flex;flex-direction:column;gap:6px"><label class="btn" style="display:inline-block"><input id="pimgf" type="file" accept="image/*" style="display:none" onchange="imgPick(this)"><span class="fbtn">${p.img?'Change picture':'Add picture'}</span></label>
     <label class="btn" style="display:inline-block"><input type="file" accept="image/*" capture="environment" style="display:none" onchange="imgPick(this)"><span class="fbtn">Take photo</span></label>
     <button type="button" onclick="imgClear()">Remove picture</button></div></div>
@@ -2920,7 +2927,12 @@ function prodModal(id){window.PKIT=((S.products.find(x=>x.id===id)||{}).kit||[])
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="pmetan" class="mute" style="font-size:12px">${(p.meta||'').length} / 160</span><button type="button" onclick="const d=$('#pdesc').value.replace(/\\s+/g,' ').trim();if(!d){toast('Write the description first');return}let m=d.length>155?d.slice(0,155).replace(/\\s+\\S*$/,'')+'…':d;$('#pmeta').value=m;$('#pmeta').oninput()">Fill from description</button></div>
     </div>
   </div></div>
-  </div>
+  ${A?`<div class="panel"><h3>Starter kit / bundle</h3>
+    <span class="mute" style="font-size:13px">Make this item a kit of other items (e.g. a device + 2 pods + a charger). Selling it takes stock from each part; returning it puts them back. The kit itself has no stock of its own.</span>
+    <div id="kitrows">${kitRows()}</div>
+    <div style="display:flex;gap:6px"><input id="kitq" placeholder="Scan or type an item to add" list="kitdl" oninput="kitSuggest(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();kitPick(this.value)}"><datalist id="kitdl"></datalist><button type="button" onclick="kitPick($('#kitq').value)">Add</button></div>
+  </div>`:''}
+  </div></div>
   <div class="ifoot"><button class="pri big" onclick="saveProd(${id||0})">Save item</button><button onclick="closeM()">Cancel</button>${id&&A?`<button class="dng" onclick="delProd(${id})">Delete item</button>`:''}</div>
   </div></div>`;
   if(!id)$('#pn').focus();
