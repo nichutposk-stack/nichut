@@ -538,7 +538,7 @@ const cp=o=>JSON.parse(JSON.stringify(o));
 const enc=k=>encodeURIComponent(k).replace(/\./g,'%2E'),dec=k=>decodeURIComponent(k);
 const sj=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:1)):v);
 const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
-const save=()=>{if(typeof STG!=='undefined'&&STG){STG=0;stgBar()}S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave();if(typeof arqSoon==='function')arqSoon()};
+const save=()=>{if(typeof STG!=='undefined'&&STG){STG=0;stgBar()}window.PODIRTY={};S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave();if(typeof arqSoon==='function')arqSoon()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
   P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},cats:X.cats||[],promos:X.promos||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
@@ -996,7 +996,7 @@ async function srvLoad(full){
     const X=fromDocs(wrapDocs());if(!X)return true;
     if(full||sj(parts(X))!==sj(parts(S))){cart=full?[]:cart;applyRemote(X);arqSoon();if(full||!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))render();if(!full)cset('☁ Updated from another Bill Bex device')}
     return true}catch(e){cset('Offline, will retry');return false}}
-function startPoll(){clearInterval(spollT);spollT=setInterval(()=>{if(srvOn()&&stok&&me&&!sdirty&&!ctimer&&!pushing&&!STG&&!window.PDRAFT&&document.visibilityState!=='hidden')srvLoad(false)},5000)}
+function startPoll(){clearInterval(spollT);spollT=setInterval(()=>{if(srvOn()&&stok&&me&&!sdirty&&!ctimer&&!pushing&&!STG&&!window.PDRAFT&&!Object.keys(window.PODIRTY||{}).length&&document.visibilityState!=='hidden')srvLoad(false)},5000)}
 function srvSave(){sdirty=true;clearTimeout(ctimer);cset('Saving…');ctimer=setTimeout(()=>{ctimer=0;srvPush()},800)}
 async function srvPush(){
   if(pushing){again=true;return false}pushing=true;let ok=true;
@@ -1114,7 +1114,7 @@ function stgBar(){let b=document.getElementById('stgbar');if(!STG){if(b)b.remove
   b.innerHTML='<span>⚠ You have unsaved changes</span><button onclick="stgDiscard()">Discard</button><button class="pri" onclick="stgSave()">Save changes</button>'}
 function stgSave(){save();toast('Saved')}
 function stgDiscard(){if(!confirm('Discard your unsaved changes?'))return;STG=0;location.reload()}
-window.addEventListener('beforeunload',e=>{if(STG||window.PDRAFT){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(STG||window.PDRAFT||Object.keys(window.PODIRTY||{}).length){e.preventDefault();e.returnValue=''}});
 function closeM(){if(window.PDRAFT)vDraftDrop();camStop();tendV='';TCM=false;$('#layer').innerHTML=''}
 
 const idValid=()=>!!idOk&&Date.now()-idOk.at<6e5;
@@ -3482,9 +3482,14 @@ function makePOs(){const g={};(window.REO||[]).forEach(r=>{const s=r.p.sup||'Una
   save();toast(ks.length+' draft order(s) ready');setView('orders')}
 function newPO(){modal(`<b>New purchase order</b><input id='ns' list='sl' placeholder='Supplier name'><datalist id='sl'>${[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])].map(s=>`<option value='${esc(s)}'>`).join('')}</datalist><button class='pri big' onclick='mkPO()'>Create order</button><button onclick='closeM()'>Cancel</button>`)}
 function mkPO(){const s=$('#ns').value.trim();if(!s){toast('Enter a supplier name');return}if(!S.sup[s])S.sup[s]={};S.pos.push({no:poNo(),sup:s,lines:[],status:'draft',at:Date.now(),loc:CUR});save();closeM();render()}
-function poQty(no,id,v){poGet(no).lines.find(l=>l.id===id).qty=Math.max(0,parseInt(v)||0);stage();render()}
-function setEmail(no,v){const s=poGet(no).sup;S.sup[s]=S.sup[s]||{};S.sup[s].email=v.trim();stage()}
-function poAdd(no){const id=+$('#ai'+no).value,p=S.products.find(x=>x.id===id),o=poGet(no),l=o.lines.find(x=>x.id===id);if(l)l.qty++;else o.lines.push({id,name:p.name,qty:1,cost:p.cost});stage();render()}
+/* Purchase order edits stay on the order until you press Save order (or Send / Receive); Cancel changes puts it back. */
+var PODIRTY={};
+function poEdit(no){const o=poGet(no);if(o&&!(no in PODIRTY))PODIRTY[no]=JSON.stringify({o,sup:S.sup[o.sup]?{...S.sup[o.sup]}:null})}
+function poUndo(no){const b=PODIRTY[no];if(b==null)return;const{o,sup}=JSON.parse(b),i=S.pos.findIndex(x=>x.no===no);if(i>=0)S.pos[i]=o;if(sup)S.sup[o.sup]=sup;delete PODIRTY[no];render();toast('Changes cancelled')}
+function poSave(no){save();toast('Order PO-'+no+' saved')}
+function poQty(no,id,v){poEdit(no);poGet(no).lines.find(l=>l.id===id).qty=Math.max(0,parseInt(v)||0);render()}
+function setEmail(no,v){poEdit(no);const s=poGet(no).sup;S.sup[s]=S.sup[s]||{};S.sup[s].email=v.trim();render()}
+function poAdd(no){poEdit(no);const id=+$('#ai'+no).value,p=S.products.find(x=>x.id===id),o=poGet(no),l=o.lines.find(x=>x.id===id);if(l)l.qty++;else o.lines.push({id,name:p.name,qty:1,cost:p.cost});render()}
 function delPO(no){if(!confirm('Delete this draft order?'))return;S.pos=S.pos.filter(p=>p.no!==no);save();render()}
 function poText(o){return 'Purchase order PO-'+o.no+'\nDate: '+new Date().toLocaleDateString()+'\nSupplier: '+o.sup+'\n\n'+o.lines.filter(l=>l.qty>0).map(l=>l.qty+' x '+l.name+' @ '+money(l.cost)).join('\n')+'\n\nTotal: '+money(poTotal(o))+((o.tx||[]).filter(t=>t.trim()).length?'\n\nNotes:\n'+o.tx.filter(t=>t.trim()).join('\n'):'')+'\n\nPlease confirm availability and delivery date. Thank you.'}
 function sendPO(no,via){const o=poGet(no),em=(S.sup[o.sup]||{}).email||'';o.lines=o.lines.filter(l=>l.qty>0);if(!o.lines.length){toast('Add at least one item');return}
@@ -3506,11 +3511,12 @@ function poCard(o){
   ${dr?`<div class='two'><select id='ai${o.no}'>${S.products.map(p=>`<option value='${p.id}'>${esc(p.name)}</option>`).join('')}</select><button onclick='poAdd(${o.no})'>Add item</button></div>`:''}
   <div class='two'>${o.status==='received'?`<span class='mute'>Received ${new Date(o.recAt).toLocaleDateString()}</span>`:`<button class='pri' onclick='${dr?'sendModal':'recvModal'}(${o.no})'>${dr?'Send to supplier':'Receive delivery'}</button>`}
   ${o.status==='sent'?`<button onclick='sendModal(${o.no})'>Email again</button>`:o.status==='draft'?`<button onclick='delPO(${o.no})'>Delete</button>`:''}</div>
+  ${o.no in PODIRTY?`<div class='row' style='align-items:center;gap:8px;padding:8px 10px;border:1px dashed var(--acc);border-radius:12px'><span style='font-weight:600'>Unsaved changes on this order</span><span style='display:flex;gap:6px'><button onclick='poUndo(${o.no})'>Cancel changes</button><button class='pri' onclick='poSave(${o.no})'>Save order</button></span></div>`:''}
   <div class='two'><button onclick='poPdf(${o.no})'>⬇ Save as PDF</button>${o.status!=='received'?`<button onclick='copyPO(${o.no})'>Copy order text</button>`:''}</div></div>`}
-function poRm(no,id){const o=poGet(no);if(!o)return;o.lines=o.lines.filter(l=>l.id!==id);stage();render()}
-function poTxAdd(no){const o=poGet(no);if(!o)return;(o.tx=o.tx||[]).push('');stage();render();const f=[...document.querySelectorAll(`[aria-label^='Text line']`)].pop();if(f)f.focus()}
-function poTx(no,i,v){const o=poGet(no);if(!o||!o.tx)return;o.tx[i]=String(v).slice(0,200);stage()}
-function poTxRm(no,i){const o=poGet(no);if(!o||!o.tx)return;o.tx.splice(i,1);if(!o.tx.length)delete o.tx;stage();render()}
+function poRm(no,id){const o=poGet(no);if(!o)return;poEdit(no);o.lines=o.lines.filter(l=>l.id!==id);render()}
+function poTxAdd(no){const o=poGet(no);if(!o)return;poEdit(no);(o.tx=o.tx||[]).push('');render();const f=[...document.querySelectorAll(`[aria-label^='Text line']`)].pop();if(f)f.focus()}
+function poTx(no,i,v){const o=poGet(no);if(!o||!o.tx)return;poEdit(no);o.tx[i]=String(v).slice(0,200);render()}
+function poTxRm(no,i){const o=poGet(no);if(!o||!o.tx)return;poEdit(no);o.tx.splice(i,1);if(!o.tx.length)delete o.tx;render()}
 // purchase order as a PDF: store and supplier details, items, notes, total
 function poPdf(no){const o=poGet(no);if(!o)return;let blob;try{
   const p=PDFDoc(),L=p.M,R=p.W-p.M,acc='#FF5A1F',rc=RCD(),st=rcStore(o.loc||L0id()),sup=S.sup[o.sup]||{},m=money,lab={draft:'Draft',sent:'Sent',received:'Received'}[o.status]||'';
