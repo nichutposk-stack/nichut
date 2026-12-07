@@ -1119,6 +1119,8 @@ const spPaid=()=>r2(splits.reduce((a,p)=>a+p.a,0));
 // Money a sale took by one method (cash or card), not counting EBT. Works for old sales and split sales.
 /* Tips on card payments (S.tip): chosen on the payment screen, or asked by the card terminal. The tip is kept apart from the sale total (sale.tip) so sales and tax are not changed; the card is charged total + tip. */
 const TIP=()=>({on:0,pcts:[15,18,20],...(S.tip||{})});let tipA=0;
+// tips can be limited to chosen staff (S.tip.who = names); no list = everyone
+const tipOk=n=>{const T=TIP();return!!T.on&&(!Array.isArray(T.who)||T.who.includes(n||cashier||(me&&me.n)))};
 const payAmt=(s,m)=>s.pays?s.pays.filter(p=>p.m===m).reduce((a,p)=>a+p.a,0):s.method===m?s.total-(s.ebt||0):0;
 function payModal(){
   camStop();if(snNeed().length){snModal();return}
@@ -1126,7 +1128,7 @@ function payModal(){
   const c0=calc(0);if(method==='ebt'&&!c0.elig)method='cash';
   const c=calc(curEbt()),E=method==='ebt',rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004,cashDue=SP?0:E?(rest>.004&&ebtRest==='cash'?rest:0):method==='cash'?c.total:0,t=cashDue;
   const cardNow=!SP&&(method==='card'||(E&&rest>.004&&ebtRest==='card'))?rest:0,PX=paxOn()&&cardNow>.004;
-  if(!(TIP().on&&method==='card'&&!SP))tipA=0;
+  if(!(tipOk()&&method==='card'&&!SP))tipA=0;
   const PI={cash:'<svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/></svg>',
     card:'<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>',
     split:'<svg viewBox="0 0 24 24"><path d="M12 3v7M12 10l-6 6v5M12 10l6 6v5"/></svg>',
@@ -1150,7 +1152,7 @@ function payModal(){
   ${SP?splitBox(rest):cashDue?`<label class="payLbl" for="tend">Cash received</label><input id="tend" class="payIn" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(tendV)}" oninput="chgDue(${t})">
     <div class="payQ"><button onclick="tend(${t})">Exact ${money(t)}</button>${[5,10,20,50,100].filter(n=>n>=t).slice(0,3).map(n=>`<button onclick="tend(${n})">$${n}</button>`).join('')}</div>
     <div class="payChg"><span>Change due</span><b id="due">${money(0)}</b></div>`:E?'<div class="payMsg">Run the EBT card'+(rest>.004?(PX?' on your EBT reader, then tap the button below to send the rest to the card terminal.':' and then the card'):'')+(PX?'':' on your reader, then confirm.')+'</div>':method==='split'?'':PX?`<div class="payMsg">${PI.card}<b>${money(cardNow)}</b>Tap the button below to send the amount to the card terminal.</div>`:`<div class="payMsg">${PI.card}<b>${money(dueNow)}</b>Run the card on your reader, then confirm.</div>`}
-  ${TIP().on&&method==='card'&&!SP&&cardNow>.004?tipBox(cardNow):''}
+  ${tipOk()&&method==='card'&&!SP&&cardNow>.004?tipBox(cardNow):''}
   ${needId()?(idValid()||(idOk=null),idBox()):''}
   </div></div>
   <div class="payF"><button onclick="closeM()">Cancel</button><button id="fin" class="pri big" onclick="finish()" disabled>${PX?'Charge '+money(cardNow+tipA)+' on card terminal':'Complete sale'}</button></div>`);
@@ -1272,11 +1274,15 @@ function acctSave(){const map={};['sales','tax','cash','card','ebt','gift','tips
   S.acct={on:on?1:0,map,from:$('#acfrom').value||dkey(Date.now())};save();closeM();toast(on?'Bill Bex will send daily totals every night':'Saved')}
 async function acctPostNow(){acctSave();toast('Sending…');try{const r=await api('POST','/api/acct',{a:'post',cfg:S.acct});toast(r.error?r.error:(r.errs&&r.errs.length?'Problem: '+r.errs[0]:r.n?r.n+' day'+(r.n===1?'':'s')+' sent':'Nothing new to send'))}catch(e){toast(e.message)}}
 async function acctOff(){if(!confirm('Disconnect from your accounting? Nothing already sent is removed.'))return;await api('POST','/api/acct',{a:'off'});ACA=null;acctModal()}
-function tipSet(){if(!isAdmin()){toast('Admin access needed');return}const T=TIP();modal(`<b>Tips</b><span class="mute">Show tip buttons on the payment screen for card payments. The card is charged the sale plus the tip. Tips are not part of sales or sales tax; they show on the end of day statement and the tips report, by cashier.</span>
+function tipSet(){if(!isAdmin()){toast('Admin access needed');return}const T=TIP();modal(`<b>Tips</b><span class="mute">Show tip buttons on the payment screen for card payments. The card is charged the sale plus the tip. Tips are not part of sales or sales tax; they show on the end of day statement and the monthly sales report, by cashier on the statement.</span>
   <label class="chk"><input id="tpon" type="checkbox" ${T.on?'checked':''}> Ask for a tip on card payments</label>
   <label class="f" for="tpp">Tip buttons (%)</label><input id="tpp" value="${T.pcts.join(', ')}" placeholder="15, 18, 20">
+  <label class="f">Who can receive tips</label>
+  <label class="chk"><input id="tpall" type="checkbox" ${Array.isArray(T.who)?'':'checked'} onchange="document.querySelectorAll('.tpw').forEach(e=>{e.disabled=this.checked;if(this.checked)e.checked=true})"> Everyone</label>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">${users().map(u=>`<label class="chk"><input class="tpw" type="checkbox" value="${esc(u.n)}" ${!Array.isArray(T.who)||T.who.includes(u.n)?'checked':''} ${Array.isArray(T.who)?'':'disabled'}> ${esc(u.n)}${u.role==='admin'?' <span class="mute">(admin)</span>':''}</label>`).join('')}</div>
+  <span class="mute" style="font-size:13px">The tip buttons only show when someone on this list is signed in at the Register.</span>
   <span class="mute" style="font-size:13px">If your PAX terminal is set to ask for a tip itself, leave this off: Bill Bex still records the tip the terminal adds.</span>
-  <button class="pri big" onclick="const ps=$('#tpp').value.split(/[ ,;]+/).map(Number).filter(n=>n>0&&n<=100).slice(0,4);S.tip={on:$('#tpon').checked?1:0,pcts:ps.length?ps:[15,18,20]};save();closeM();toast('Saved')">Save</button><button onclick="closeM()">Cancel</button>`)}
+  <button class="pri big" onclick="const ps=$('#tpp').value.split(/[ ,;]+/).map(Number).filter(n=>n>0&&n<=100).slice(0,4);const who=$('#tpall').checked?null:[...document.querySelectorAll('.tpw:checked')].map(e=>e.value);if($('#tpon').checked&&who&&!who.length){toast('Tick at least one person, or Everyone');return}S.tip={on:$('#tpon').checked?1:0,pcts:ps.length?ps:[15,18,20],...(who?{who}:{})};save();closeM();toast('Saved')">Save</button><button onclick="closeM()">Cancel</button>`)}
 function finish(){
   if(needId()&&!idValid()){idOk=null;toast("Scan the customer's ID first");return}
   const c=calc(curEbt()),{elig,...cs}=c,rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004;
