@@ -1146,30 +1146,35 @@ setInterval(() => forEachBiz(revJob), 5 * 6e4).unref();
 const ymOf = (tz, d = new Date()) => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(d).reduce((o, p) => (o[p.type] = p.value, o), {}); } catch (e) { return null; } };
 const prevYm = ym => { let [y, m] = ym.split('-').map(Number); m--; if (!m) { m = 12; y--; } return y + '-' + String(m).padStart(2, '0'); };
 const r2s = n => Math.round(n * 100) / 100;
-async function monthReport(ym) {
+async function monthReport(ym) { return rangeReport(ym + '-01', ym + '-31', ym); }
+async function rangeReport(a, b, ym) { // a, b = YYYY-MM-DD, inclusive
   const q = (s, a) => pool.query(s, a), g = (await getDoc(q, 'pos_g')) || {}, locs = (Array.isArray(g.locs) && g.locs.length ? g.locs : [{ id: 'main', name: 'Main store' }]).filter(isObj);
-  const pm = prevYm(ym), pm2 = prevYm(pm), rows = (await q(`SELECT id,data FROM pos_docs WHERE id LIKE 'pos_S_%' AND (id LIKE $1 OR id LIKE $2 OR id LIKE $3)`, ['%_' + ym + '-__', '%_' + pm + '-__', '%_' + pm2 + '-__'])).rows;
+  const nextYm = m => { let [y, mm] = m.split('-').map(Number); mm++; if (mm > 12) { mm = 1; y++; } return y + '-' + String(mm).padStart(2, '0'); };
+  const months = []; for (let m = prevYm(prevYm(a.slice(0, 7))); m <= b.slice(0, 7) && months.length < 40; m = nextYm(m)) months.push(m); // 2 months before, for refunds of earlier sales
+  const all = (await q(`SELECT id,data FROM pos_docs WHERE id LIKE ANY($1)`, [months.map(m => 'pos\\_S\\_%\\_' + m + '-__')])).rows;
+  const inR = k => k >= a && k <= b;
   const dk = (t, tz) => { const p = ymOf(tz, new Date(t)); return p ? p.year + '-' + p.month + '-' + p.day : new Date(t).toISOString().slice(0, 10); }, tz = (await mktCfg(q)).tz;
   const pay = (s, m) => Array.isArray(s.pays) ? s.pays.filter(p => isObj(p) && p.m === m).reduce((a, p) => a + (+p.a || 0), 0) : s.method === m ? (+s.total || 0) - (+s.ebt || 0) : 0;
   const out = locs.map(l => ({ id: l.id, name: String(l.name || l.id), rate: l.tax ?? g.taxRate ?? 0, days: {}, items: {} }));
   const day = (L, k) => L.days[k] = L.days[k] || { orders: 0, gross: 0, disc: 0, tax: 0, taxable: 0, refunds: 0, refNet: 0, refTax: 0, refTaxable: 0, cash: 0, card: 0, ebt: 0, tips: 0, other: 0, refCash: 0, refCard: 0, refEbt: 0, refOther: 0 };
-  for (const r of rows) {
+  for (const r of all) {
     const m = /^pos_S_(.+)_(\d{4}-\d{2}-\d{2})$/.exec(r.id); if (!m) continue; const L = out.find(x => x.id === m[1]); if (!L) continue;
     for (const s of Object.values(isObj(r.data && r.data.sales) ? r.data.sales : {})) {
       if (!isObj(s)) continue;
-      if (m[2].startsWith(ym)) { const d = day(L, m[2]), net = (+s.sub || 0) - (+s.d || 0);
+      if (inR(m[2])) { const d = day(L, m[2]), net = (+s.sub || 0) - (+s.d || 0);
         d.orders++; d.gross += +s.sub || 0; d.disc += +s.d || 0; d.tax += +s.tax || 0; d.taxable += s.tb != null ? +s.tb : net; d.ebt += +s.ebt || 0; d.tips += +s.tip || 0;
         const ca = pay(s, 'cash'), cd = pay(s, 'card'); d.cash += ca; d.card += cd; d.other += Math.max(0, (+s.total || 0) - (+s.ebt || 0) - ca - cd);
         (Array.isArray(s.lines) ? s.lines : []).forEach(l => { if (!isObj(l)) return; const o = L.items[l.name] = L.items[l.name] || { q: 0, r: 0 }; o.q += +l.qty || 0; o.r += (+l.qty || 0) * (+l.price || 0); }); }
-      if (s.refunded) { const k = dk(s.refAt || s.at, tz); if (k.startsWith(ym)) { const d = day(L, k); d.refunds += +s.total || 0; d.refNet += (+s.sub || 0) - (+s.d || 0); d.refTax += +s.tax || 0; d.refTaxable += s.tb != null ? +s.tb : (+s.sub || 0) - (+s.d || 0); d.tips -= +s.tip || 0; const rc = pay(s, 'cash'), rd = pay(s, 'card'); d.refCash += rc; d.refCard += rd; d.refEbt += +s.ebt || 0; d.refOther += Math.max(0, (+s.total || 0) - (+s.ebt || 0) - rc - rd); } }
-      (Array.isArray(s.returns) ? s.returns : []).forEach(x => { if (!isObj(x)) return; const k = dk(x.at, tz); if (!k.startsWith(ym)) return; const d = day(L, k); d.refunds += +x.amt || 0; d.refNet += (+x.amt || 0) - (+x.tax || 0); d.refTax += +x.tax || 0; d.refTaxable += (+x.amt || 0) - (+x.tax || 0); if (x.m === 'cash') d.refCash += +x.amt || 0; else if (x.m === 'card') d.refCard += +x.amt || 0; else d.refOther += +x.amt || 0; });
+      if (s.refunded) { const k = dk(s.refAt || s.at, tz); if (inR(k)) { const d = day(L, k); d.refunds += +s.total || 0; d.refNet += (+s.sub || 0) - (+s.d || 0); d.refTax += +s.tax || 0; d.refTaxable += s.tb != null ? +s.tb : (+s.sub || 0) - (+s.d || 0); d.tips -= +s.tip || 0; const rc = pay(s, 'cash'), rd = pay(s, 'card'); d.refCash += rc; d.refCard += rd; d.refEbt += +s.ebt || 0; d.refOther += Math.max(0, (+s.total || 0) - (+s.ebt || 0) - rc - rd); } }
+      (Array.isArray(s.returns) ? s.returns : []).forEach(x => { if (!isObj(x)) return; const k = dk(x.at, tz); if (!inR(k)) return; const d = day(L, k); d.refunds += +x.amt || 0; d.refNet += (+x.amt || 0) - (+x.tax || 0); d.refTax += +x.tax || 0; d.refTaxable += (+x.amt || 0) - (+x.tax || 0); if (x.m === 'cash') d.refCash += +x.amt || 0; else if (x.m === 'card') d.refCard += +x.amt || 0; else d.refOther += +x.amt || 0; });
     }
   }
-  return { ym, locs: out };
+  return { ym, a, b, locs: out };
 }
 function reportMail(R, cfgName, kinds) {
   const money = n => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2), sum = (L, f) => Object.values(L.days).reduce((a, d) => a + d[f], 0);
-  const mn = new Date(R.ym + '-15T12:00:00Z').toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }), multi = R.locs.length > 1;
+  const fd = k => new Date(k + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const mn = R.ym ? new Date(R.ym + '-15T12:00:00Z').toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : (R.a === R.b ? fd(R.a) : fd(R.a) + ' to ' + fd(R.b)), tag = R.ym || (R.a === R.b ? R.a : R.a + '_to_' + R.b), multi = R.locs.length > 1;
   const all = { name: 'All stores', days: {}, items: {} }; R.locs.forEach(L => { for (const [k, d] of Object.entries(L.days)) { const t = all.days[k] = all.days[k] || {}; for (const f in d) t[f] = (t[f] || 0) + d[f]; } for (const [n, o] of Object.entries(L.items)) { const t = all.items[n] = all.items[n] || { q: 0, r: 0 }; t.q += o.q; t.r += o.r; } });
   const td = 'style="padding:6px 10px;border-bottom:1px solid #eee"', tdr = 'style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right"', tbl = (h, rows) => `<table style="border-collapse:collapse;width:100%;font-size:14px;margin:6px 0 18px"><tr>${h.map((x, i) => `<th style="text-align:${i ? 'right' : 'left'};padding:6px 10px;background:#f3f0ec;font-size:12px">${x}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map((x, i) => `<td ${i ? tdr : td}>${x}</td>`).join('')}</tr>`).join('')}</table>`;
   const block = L => { const S = f => sum(L, f), net = S('gross') - S('disc') - S('refNet'); let h = `<h3 style="margin:18px 0 4px">${esch(L.name)}${L.rate != null && kinds.tax ? ' <span style="color:#888;font-weight:400;font-size:13px">tax rate ' + L.rate + '%</span>' : ''}</h3>`;
@@ -1181,26 +1186,28 @@ function reportMail(R, cfgName, kinds) {
   const html = `<div style="font:15px/1.5 system-ui,sans-serif;max-width:640px;color:#111"><div style="height:6px;background:#FF5A1F;border-radius:3px"></div><h2 style="margin:14px 0 2px">${esch(title)}</h2><div style="color:#666">${esch(cfgName)}${multi ? ' · ' + R.locs.length + ' stores' : ''}</div>${multi ? block(all) : ''}${R.locs.map(block).join('')}<p style="color:#888;font-size:12px">Day-by-day figures are attached as CSV files (open in Excel or Google Sheets). Sent by Bill Bex. Change who gets this in Bill Bex: Reports › Monthly emails.</p></div>`;
   const csv = rows => Buffer.from('﻿' + rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')).join('\r\n')).toString('base64');
   const att = [], dayRows = (f) => R.locs.flatMap(L => Object.entries(L.days).sort().map(([k, d]) => f(L, k, d)));
-  if (kinds.sales) att.push({ filename: 'sales-' + R.ym + '.csv', content: csv([['date', 'store', 'orders', 'gross', 'discounts', 'refunds', 'net_sales', 'tax', 'cash', 'card', 'ebt', 'gift_card_credit', 'tips'], ...dayRows((L, k, d) => [k, L.name, d.orders, r2s(d.gross), r2s(d.disc), r2s(d.refNet), r2s(d.gross - d.disc - d.refNet), r2s(d.tax - d.refTax), r2s(d.cash), r2s(d.card), r2s(d.ebt), r2s(d.other), r2s(d.tips)])]) });
-  if (kinds.tax) att.push({ filename: 'tax-' + R.ym + '.csv', content: csv([['date', 'store', 'tax_rate', 'taxable_sales', 'taxable_refunds', 'net_taxable', 'tax_collected', 'tax_refunded', 'net_tax_due'], ...dayRows((L, k, d) => [k, L.name, L.rate, r2s(d.taxable), r2s(d.refTaxable), r2s(d.taxable - d.refTaxable), r2s(d.tax), r2s(d.refTax), r2s(d.tax - d.refTax)])]) });
+  if (kinds.sales) att.push({ filename: 'sales-' + tag + '.csv', content: csv([['date', 'store', 'orders', 'gross', 'discounts', 'refunds', 'net_sales', 'tax', 'cash', 'card', 'ebt', 'gift_card_credit', 'tips'], ...dayRows((L, k, d) => [k, L.name, d.orders, r2s(d.gross), r2s(d.disc), r2s(d.refNet), r2s(d.gross - d.disc - d.refNet), r2s(d.tax - d.refTax), r2s(d.cash), r2s(d.card), r2s(d.ebt), r2s(d.other), r2s(d.tips)])]) });
+  if (kinds.tax) att.push({ filename: 'tax-' + tag + '.csv', content: csv([['date', 'store', 'tax_rate', 'taxable_sales', 'taxable_refunds', 'net_taxable', 'tax_collected', 'tax_refunded', 'net_tax_due'], ...dayRows((L, k, d) => [k, L.name, L.rate, r2s(d.taxable), r2s(d.refTaxable), r2s(d.taxable - d.refTaxable), r2s(d.tax), r2s(d.refTax), r2s(d.tax - d.refTax)])]) });
   const text = title + '\n' + cfgName + '\n\nOpen this email in a mail app that shows HTML, or see the attached CSV files.';
   return { subject: title + ' - ' + cfgName, html, text, att };
 }
 const rptCfg = g => { const r = isObj(g.rptm) ? g.rptm : {}; const admins = (Array.isArray(g.users) ? g.users : []).filter(u => isObj(u) && u.role === 'admin' && u.em).map(u => String(u.em));
   const to = (Array.isArray(r.to) && r.to.length ? r.to : admins).map(String).filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)).slice(0, 10);
-  return { on: !!r.on, sales: r.sales !== 0, tax: r.tax !== 0, day: Math.min(28, Math.max(1, parseInt(r.day) || 1)), to }; };
-async function rptSend(ym, force, over) {
+  return { on: !!r.on, sales: r.sales !== 0, tax: r.tax !== 0, day: r.day === 'L' ? 'L' : Math.min(31, Math.max(1, parseInt(r.day) || 1)), to }; };
+async function rptSend(ym, force, over, range) {
   const q = (s, a) => pool.query(s, a), g0 = (await getDoc(q, 'pos_g')) || {}, g = isObj(over) ? { ...g0, rptm: over } : g0, C = rptCfg(g), cfg = await mktCfg(q);
   if (!C.to.length) return 'No email address to send to';
   if (!C.sales && !C.tax) return 'Choose the sales report, the tax report or both';
-  const M = reportMail(await monthReport(ym), cfg.name, { sales: C.sales, tax: C.tax }); let err = '';
+  const M = reportMail(range ? await rangeReport(range.a, range.b, null) : await monthReport(ym), cfg.name, { sales: C.sales, tax: C.tax }); let err = '';
   for (const to of C.to) { const e = await emailSend(to, M.subject, M.text, M.html, '', M.att); if (e) err = e; }
-  if (!force || !err) await tx(async qq => { const d = (await getDoc(qq, 'pos_rptlog')) || {}; d.sent = { ...(isObj(d.sent) ? d.sent : {}), [ym]: { at: Date.now(), to: C.to.length, err } }; await putDoc(qq, 'pos_rptlog', d); });
+  if (!range && (!force || !err)) await tx(async qq => { const d = (await getDoc(qq, 'pos_rptlog')) || {}; d.sent = { ...(isObj(d.sent) ? d.sent : {}), [ym]: { at: Date.now(), to: C.to.length, err } }; await putDoc(qq, 'pos_rptlog', d); });
   return err;
 }
 async function rptJob() {
   try { const q = (s, a) => pool.query(s, a), g = (await getDoc(q, 'pos_g')) || {}, C = rptCfg(g); if (!C.on) return;
-    const p = ymOf((await mktCfg(q)).tz); if (!p || +p.day < C.day || +p.hour < 7) return;
+    const p = ymOf((await mktCfg(q)).tz); if (!p) return;
+    const last = new Date(Date.UTC(+p.year, +p.month, 0)).getUTCDate(), due = C.day === 'L' ? last : Math.min(C.day, last); // a 31st in a 30-day month goes on the 30th
+    if (+p.day < due || +p.hour < 7) return;
     const ym = prevYm(p.year + '-' + p.month), log = (await getDoc(q, 'pos_rptlog')) || {}; if (isObj(log.sent) && log.sent[ym]) return;
     const err = await rptSend(ym); if (err) console.error('monthly report', err);
   } catch (e) { console.error('monthly report', e.message); } }
@@ -1723,8 +1730,10 @@ const routes = {
   // Monthly report emails: send a month now (admin), e.g. to check it
   'POST /api/reports/send': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin only' }];
-    const ym = /^\d{4}-\d{2}$/.test(String(b.ym || '')) ? b.ym : null; if (!ym) return [400, { error: 'Choose a month' }];
-    const err = await rptSend(ym, true, isObj(b.cfg) ? b.cfg : null); return err ? [200, { error: err }] : [200, { ok: 1 }];
+    const D = /^\d{4}-\d{2}-\d{2}$/, range = D.test(String(b.a || '')) && D.test(String(b.b || '')) && b.a <= b.b ? { a: b.a, b: b.b } : null;
+    if (range && Date.parse(range.b) - Date.parse(range.a) > 400 * 864e5) return [400, { error: 'Choose a period of up to 13 months' }];
+    const ym = /^\d{4}-\d{2}$/.test(String(b.ym || '')) ? b.ym : null; if (!ym && !range) return [400, { error: 'Choose a month or dates' }];
+    const err = await rptSend(ym, true, isObj(b.cfg) ? b.cfg : null, range); return err ? [200, { error: err }] : [200, { ok: 1 }];
   },
   // Cloud printer: make a private key for this device's printer (admin), and queue a receipt for it (anyone signed in)
   'POST /api/print/new': async (req, b, who) => {

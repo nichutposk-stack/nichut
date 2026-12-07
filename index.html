@@ -1231,17 +1231,22 @@ function rptModal(){const R={on:0,sales:1,tax:1,day:1,to:[],...(S.rptm||{})},adm
   <label class="chk"><input id="rmon" type="checkbox" ${R.on?'checked':''}> Send reports every month</label>
   <label class="chk"><input id="rms" type="checkbox" ${R.sales!==0?'checked':''}> Sales report (sales, discounts, refunds, payments, tips, top items)</label>
   <label class="chk"><input id="rmt" type="checkbox" ${R.tax!==0?'checked':''}> Tax report (taxable sales, tax collected, tax refunded, net tax due)</label>
-  <label class="f" for="rmd">Send on day</label><select id="rmd">${Array.from({length:28},(_,i)=>`<option ${+R.day===i+1?'selected':''}>${i+1}</option>`).join('')}</select>
+  <label class="f" for="rmd">Send on this day of every month (last month's report)</label><select id="rmd">${Array.from({length:31},(_,i)=>`<option value="${i+1}" ${String(R.day)===String(i+1)?'selected':''}>${i+1}${[,'st','nd','rd'][(i+1)%10>3||[11,12,13].includes(i+1)?0:(i+1)%10]||'th'}</option>`).join('')}<option value="L" ${R.day==='L'?'selected':''}>Last day of the month</option></select>
+  <span class="mute" style="font-size:13px">Sent in the morning, store time. If a month is shorter (e.g. the 31st in April), it goes on that month's last day.</span>
   <label class="f" for="rmto">Send to (emails, separated by commas)</label><input id="rmto" value="${esc((R.to&&R.to.length?R.to:[]).join(', '))}" placeholder="${esc(adm.join(', ')||'you@example.com')}">
   <span class="mute" style="font-size:13px">${adm.length?'Leave empty to send to the admins: '+esc(adm.join(', ')):'Add at least one email address.'}</span>
   <button class="pri big" onclick="rptSave()">Save</button>
-  <div class="two"><select id="rmm">${Array.from({length:12},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1-i);const v=d.toISOString().slice(0,7);return`<option value="${v}">${d.toLocaleDateString([],{month:'long',year:'numeric'})}</option>`}).join('')}</select><button onclick="rptNow()">Send this month now</button></div>
+  <div class="panel" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px"><b>Send a report now</b>
+   <select id="rmp" onchange="$('#rmrg').style.display=this.value==='range'?'grid':'none'">${(()=>{const o=[],d=new Date();o.push(`<option value="${dkey(d).slice(0,7)}">This month so far</option>`);for(let i=1;i<=12;i++){const x=new Date(d.getFullYear(),d.getMonth()-i,1);o.push(`<option value="${dkey(x).slice(0,7)}" ${i===1?'selected':''}>${x.toLocaleDateString([],{month:'long',year:'numeric'})}</option>`)}return o.join('')})()}<option value="range">Choose dates…</option></select>
+   <div id="rmrg" class="two" style="display:none"><label class="mute">From<input id="rma" type="date" value="${dkey(new Date(Date.now()-6*864e5))}"></label><label class="mute">To<input id="rmb" type="date" value="${dkey(Date.now())}"></label></div>
+   <button onclick="rptNow()">Send now</button><span class="mute" style="font-size:12px">Uses the reports ticked above and goes to the addresses above.</span></div>
   <button onclick="closeM()">Close</button>`)}
 function rptRead(){const to=$('#rmto').value.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean);const bad=to.find(e=>!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));if(bad){toast(bad+' is not an email address');return null}
-  return{on:$('#rmon').checked?1:0,sales:$('#rms').checked?1:0,tax:$('#rmt').checked?1:0,day:+$('#rmd').value||1,to}}
+  return{on:$('#rmon').checked?1:0,sales:$('#rms').checked?1:0,tax:$('#rmt').checked?1:0,day:$('#rmd').value==='L'?'L':(+$('#rmd').value||1),to}}
 function rptSave(){const R=rptRead();if(!R)return;if(R.on&&!R.sales&&!R.tax){toast('Tick the sales report, the tax report or both');return}S.rptm=R;save();closeM();toast(R.on?'Monthly reports are on':'Saved')}
-async function rptNow(){const R=rptRead();if(!R)return;S.rptm=R;save();const ym=$('#rmm').value;toast('Sending…');
-  try{const r=await api('POST','/api/reports/send',{ym,cfg:R});toast(r.error?'Not sent: '+r.error:'Report sent')}catch(e){toast('Not sent: '+e.message)}}
+async function rptNow(){const R=rptRead();if(!R)return;if(!R.sales&&!R.tax){toast('Tick the sales report, the tax report or both');return}S.rptm=R;save();
+  const v=$('#rmp').value,body=v==='range'?{a:$('#rma').value,b:$('#rmb').value}:{ym:v};if(v==='range'&&!(body.a&&body.b&&body.a<=body.b)){toast('Choose a From date before the To date');return}toast('Sending…');
+  try{const r=await api('POST','/api/reports/send',{...body,cfg:R});toast(r.error?'Not sent: '+r.error:'Report sent')}catch(e){toast('Not sent: '+e.message)}}
 /* QuickBooks Online / Xero (S.acct = {on, map, from}); the connection itself lives on the server */
 let ACS=null,ACA=null;
 async function acctModal(){modal(`<b>QuickBooks / Xero</b><div class="mute">Checking…</div>`);try{ACS=await api('POST','/api/acct',{a:'status'})}catch(e){ACS={error:e.message}}
