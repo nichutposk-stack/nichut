@@ -541,7 +541,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{if(typeof STG!=='undefined'&&STG){STG=0;stgBar()}window.PODIRTY={};S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave();if(typeof arqSoon==='function')arqSoon()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},cats:X.cats||[],promos:X.promos||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
   P.pos_gc={cards:X.gc||{}};
   P.pos_cpn={c:X.cpn||{}};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
@@ -553,7 +553,7 @@ function parts(X){
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),xfq:nn(g.xfq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),rev:nn(g.rev),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),ars:nn(g.ars),tip:nn(g.tip),rptm:nn(g.rptm),acct:nn(g.acct),adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),xfq:nn(g.xfq),orq:nn(g.orq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),rev:nn(g.rev),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),ars:nn(g.ars),tip:nn(g.tip),rptm:nn(g.rptm),acct:nn(g.acct),adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price),wh=nn(d.wh),ro=nn(d.ro);
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id];const r=ro[p.id];if(r&&r.rp>=0){p.L[l.id].rp=r.rp;if(r.up>r.rp)p.L[l.id].up=r.up}});
@@ -631,9 +631,10 @@ const okAdminPin=p=>/^\d{6,8}$/.test(p); // admins can do everything, so their P
 // Receiving by employees, chosen person by person: S.rset.rc = names who can receive stock,
 // S.rset.cs = names who can see unit costs. What employees enter waits in S.rcvq until an admin approves it.
 const RS=()=>S.rset||{};
-const RQ=()=>S.rcvq=S.rcvq||{};const XQ=()=>S.xfq=S.xfq||{};
+const RQ=()=>S.rcvq=S.rcvq||{};const XQ=()=>S.xfq=S.xfq||{};const OQ=()=>S.orq=S.orq||{};
 const rsHas=(k,n)=>Array.isArray(RS()[k])&&RS()[k].includes(n);
 const empRcv=()=>!!me&&!isAdmin()&&rsHas('rc',me.n);
+const canOrd=()=>isAdmin()||(!!me&&rsHas('or',me.n)); // Order stock from the Register (employees: sent to an admin to approve)
 const seeCost=()=>isAdmin()||(!!me&&rsHas('cs',me.n));
 const admins=()=>users().filter(u=>u.role==='admin'&&u.h);
 async function hashPin(pin,salt){const t=salt+':'+pin;
@@ -1059,11 +1060,11 @@ function render(){
   if(!me||srvState==='checking'){$('#nav').innerHTML='';$('#app').innerHTML='';return}
   if(!canSee(view))view='sell';
   document.body.classList.toggle('bo',view!=='sell');
-  $('#nav').innerHTML=Object.keys(IC).filter(canSee).map(v=>`<button class="${view===v?'on':''}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}${v==='inventory'&&isAdmin()&&Object.keys(RQ()).length+Object.keys(CQ()).length+Object.keys(XQ()).length?' ('+(Object.keys(RQ()).length+Object.keys(CQ()).length+Object.keys(XQ()).length)+')':''}</button>`).join('')
+  $('#nav').innerHTML=Object.keys(IC).filter(canSee).map(v=>`<button class="${view===v?'on':''}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}${v==='orders'&&isAdmin()&&Object.keys(OQ()).length?' ('+Object.keys(OQ()).length+')':''}${v==='inventory'&&isAdmin()&&Object.keys(RQ()).length+Object.keys(CQ()).length+Object.keys(XQ()).length?' ('+(Object.keys(RQ()).length+Object.keys(CQ()).length+Object.keys(XQ()).length)+')':''}</button>`).join('')
     +(empRcv()?`<button onclick="rcvOpen()" title="Receive a delivery of stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive</button>`:'')
     +(empCnt()?`<button onclick="cntOpen()" title="Count the stock on the shelves"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM6 6h2M16 6h2M6 6v14h12V6"/><path d="M9 12l2 2 4-4"/></svg>Count</button>`:'')
     +`<button onclick="lockNow()" title="Signed in as ${esc(me.n)} (${ROLES[me.role]}). Tap to lock."><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Lock</button>`;
-  $('#app').innerHTML=bizBanner()+(!isAdmin()&&!EMP_VIEWS.includes(view)?`<div class="panel mute" style="margin-bottom:10px;padding:8px 14px">View only. Ask an admin to make changes.</div>`:'')+(view==='dashboard'||view==='sell'||view==='customers'||view==='reports'?'':locBar())+(view==='customers'?custV():view==='dashboard'?eapBanner()+dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():view==='drawer'?drawerV():view==='time'?timeV():view==='settings'?settingsV():repV());
+  $('#app').innerHTML=bizBanner()+(!isAdmin()&&!EMP_VIEWS.includes(view)?`<div class="panel mute" style="margin-bottom:10px;padding:8px 14px">View only. Ask an admin to make changes.</div>`:'')+(view==='dashboard'||view==='sell'||view==='customers'||view==='reports'?'':locBar())+(view==='customers'?custV():view==='dashboard'?eapBanner()+oqBanner()+dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():view==='drawer'?drawerV():view==='time'?timeV():view==='settings'?settingsV():repV());
   if(view==='time')sigInit();
   if(view==='sell')dispSend();
   if(view==='sell'&&selScroll){selScroll=0;const e=document.querySelector('.slines .sl.sel');if(e)e.scrollIntoView({block:'nearest'})}
@@ -1740,7 +1741,7 @@ function cntHistory(){const L=Object.entries(CH()).sort((a,b)=>b[1].at-a[1].at).
 // Employee page access is stored as lists of names in S.rset: v_<page> (view the page, read only).
 // Actions: rc = receive stock, ct = count stock. Register: dw = open the cash drawer with no sale, dc = type a manual discount. cs = see unit costs (and cost-based figures like profit).
 const BO_PAGES=[['inventory','Inventory'],['customers','Customers'],['orders','Orders'],['reports','Reports'],['daily','Daily'],['insights','Insights'],['dashboard','Dashboard']];
-const ACC_COLS=[...BO_PAGES.map(([v,t])=>['v_'+v,v==='daily'?'End of day statement & Daily':t,'Pages']),['st','Item stats','Pages'],['ed','Add and edit items','Actions'],['rc','Receive stock','Actions'],['ce','Edit customers','Actions'],['ct','Count stock','Actions'],['lc','Change store','Register'],['dw','Open cash drawer','Register'],['dc','Manual discounts','Register'],['cs','See costs','Costs']];
+const ACC_COLS=[...BO_PAGES.map(([v,t])=>['v_'+v,v==='daily'?'End of day statement & Daily':t,'Pages']),['st','Item stats','Pages'],['ed','Add and edit items','Actions'],['rc','Receive stock','Actions'],['or','Order stock','Actions'],['ce','Edit customers','Actions'],['ct','Count stock','Actions'],['lc','Change store','Register'],['dw','Open cash drawer','Register'],['dc','Manual discounts','Register'],['cs','See costs','Costs']];
 const canCustEd=()=>isAdmin()||(!!me&&rsHas('ce',me.n));// employees may add customers and fill in empty details; changing saved details needs this
 // End of day statement and the Daily page: admins always; employees only when an admin ticks it in Staff and access.
 const canEod=()=>isAdmin()||(!!me&&rsHas('v_daily',me.n));
@@ -1915,6 +1916,7 @@ function moreMenu(){modal(`<b>More</b>
    ${canDrawer()?`<button onclick="drawerOpen(1)"><i>🗄</i><span>Open cash drawer</span></button>`:''}
    ${canEd()?`<button onclick="regNewItem()"><i>➕</i><span>Add a new item</span></button>`:''}
    ${isAdmin()||empRcv()?`<button onclick="closeM();rcvOpen()"><i>📦</i><span>Receive stock</span></button>`:''}
+   ${canOrd()?`<button onclick="ordOpen()"><i>🛒</i><span>Order stock</span></button>`:''}
    <button onclick="dispOpen()"><i>🖥</i><span>Customer screen</span></button>
    ${isAdmin()?'':`<button onclick="closeM();setView('drawer')"><i>🧮</i><span>End of day: count my cash</span></button>`}${canEod()?`<button onclick="closeM();eod(dkey(Date.now()))"><i>📊</i><span>End of day statement</span></button>`:''}</div>
   <button onclick="closeM()">Close</button>`)}
@@ -3499,7 +3501,17 @@ function sendPO(no,via){const o=poGet(no),em=(S.sup[o.sup]||{}).email||'';o.line
   const su=encodeURIComponent('Purchase order PO-'+no),bd=encodeURIComponent(poText(o)),e=encodeURIComponent(em),a=document.createElement('a');
   a.href=via==='g'?'https://mail.google.com/mail/?view=cm&fs=1&to='+e+'&su='+su+'&body='+bd:via==='o'?'https://outlook.live.com/mail/0/deeplink/compose?to='+e+'&subject='+su+'&body='+bd:'mailto:'+em+'?subject='+su+'&body='+bd;
   if(via!=='m'){a.target='_blank';a.rel='noopener'}a.click();closeM()}
-function sendModal(no){const o=poGet(no),em=(S.sup[o.sup]||{}).email||'';modal(`<b>Email PO-${no} to ${esc(o.sup)}</b><span class='mute'>To: ${em?esc(em):'no email saved for this supplier, add it in the order first'}</span><span class='mute'>Your email opens with the order already written. Press Send there.</span><button class='pri big' onclick='sendPO(${no},"g")'>Open in Gmail</button><button class='big' onclick='sendPO(${no},"o")'>Open in Outlook.com</button><button class='big' onclick='sendPO(${no},"m")'>Open my email app</button><button onclick='closeM()'>Cancel</button>`)}
+function sendModal(no){const o=poGet(no),em=(S.sup[o.sup]||{}).email||'';modal(`<b>Email PO-${no} to ${esc(o.sup)}</b><span class='mute'>To: ${em?esc(em):'no email saved for this supplier, add it in the order first'}</span>
+  ${srvOn()&&isAdmin()?`<span class='mute'>Bill Bex emails the order with the PDF attached. The supplier's reply comes to your admin email.</span><button class='pri big' ${em?'':'disabled'} onclick='this.disabled=true;sendPOMail(${no})'>Send from Bill Bex</button><span class='mute' style='margin-top:6px'>Or open your own email with the order already written:</span>`:`<span class='mute'>Your email opens with the order already written. Press Send there.</span>`}<button class='${srvOn()&&isAdmin()?'big':'pri big'}' onclick='sendPO(${no},"g")'>Open in Gmail</button><button class='big' onclick='sendPO(${no},"o")'>Open in Outlook.com</button><button class='big' onclick='sendPO(${no},"m")'>Open my email app</button><button onclick='closeM()'>Cancel</button>`)}
+// Send the order from Bill Bex (server email with the PDF attached), then mark it sent.
+async function sendPOMail(no){const o=poGet(no);if(!o)return;const em=(S.sup[o.sup]||{}).email||'';if(!em){toast('Add the supplier email first');closeM();return}
+  if(no in PODIRTY){toast('Save the order first');closeM();return}
+  const ln=o.lines.filter(l=>l.qty>0);if(!ln.length){toast('Add at least one item');closeM();return}
+  const view={...o,lines:ln},blob=poPdfBlob(view);let pdf='';
+  if(blob){pdf=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>ok('');r.readAsDataURL(blob)})}
+  await srvFlush();const r=await api('POST','/api/po-email',{no,to:em,text:poText(view),pdf,shop:RCD().name||''}).catch(()=>null);
+  if(!r){toast('Cannot reach the server');closeM();return}if(!r.ok){toast(r.j.error||'Could not send');closeM();return}
+  o.lines=ln;if(o.status==='draft'){o.status='sent';o.sentAt=Date.now()}o.mailed=Date.now();save();closeM();render();toast('PO-'+no+' emailed to '+o.sup+(r.j.reply?'. Replies go to '+r.j.reply:''))}
 function copyPO(no){const t=poText(poGet(no));try{navigator.clipboard.writeText(t).then(()=>toast('Order copied'),()=>toast('Copy blocked by the browser'))}catch(e){toast('Copy blocked by the browser')}}
 function recvModal(no){const o=poGet(no);modal(`<b>Receive PO-${no}</b><span class='mute'>Enter the quantity that arrived and the unit price on the invoice.</span>${o.lines.map((l,i)=>`<div class='row'><span>${esc(l.name)}</span><span><input id='rq${i}' type='number' min='0' value='${l.qty}' style='width:70px' aria-label='Quantity'> <input id='rc${i}' type='number' step='0.01' min='0' value='${l.cost}' style='width:80px' aria-label='Unit cost'></span></div>`).join('')}<button class='pri big' onclick='recv(${no})'>Add to stock</button><button onclick='closeM()'>Cancel</button>`)}
 function recv(no){const o=poGet(no);o.lines.forEach((l,i)=>{const n=Math.max(0,parseInt($('#rq'+i).value)||0),c=parseFloat($('#rc'+i).value),p=S.products.find(x=>x.id===l.id);l.got=n;if(!isNaN(c))l.cost=c;if(p&&n){p.stock+=n;if(!isNaN(c))p.cost=c}});o.status='received';o.recAt=Date.now();save();closeM();render();toast('Stock updated')}
@@ -3520,7 +3532,9 @@ function poTxAdd(no){const o=poGet(no);if(!o)return;poEdit(no);(o.tx=o.tx||[]).p
 function poTx(no,i,v){const o=poGet(no);if(!o||!o.tx)return;poEdit(no);o.tx[i]=String(v).slice(0,200);render()}
 function poTxRm(no,i){const o=poGet(no);if(!o||!o.tx)return;poEdit(no);o.tx.splice(i,1);if(!o.tx.length)delete o.tx;render()}
 // purchase order as a PDF: store and supplier details, items, notes, total
-function poPdf(no){const o=poGet(no);if(!o)return;let blob;try{
+function poPdf(no){const o=poGet(no);if(!o)return;const blob=poPdfBlob(o);if(!blob)return;
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='PO-'+o.no+'-'+String(o.sup).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('PDF downloaded')}
+function poPdfBlob(o){let blob;try{
   const p=PDFDoc(),L=p.M,R=p.W-p.M,acc='#FF5A1F',rc=RCD(),st=rcStore(o.loc||L0id()),sup=S.sup[o.sup]||{},m=money,lab={draft:'Draft',sent:'Sent',received:'Received'}[o.status]||'';
   const when=new Date(o.sentAt||o.at||Date.now()).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'});
   p.onPage=()=>{p.rect(0,0,p.W,6,acc);p.text(L,40,(rc.name||'Bill Bex').toUpperCase(),{bold:1,size:11,color:acc});p.text(R,40,'Purchase order PO-'+o.no,{size:8,align:'right',color:'#555555'});p.line(L,48,R,48,'#dddddd');p.y=68};
@@ -3536,10 +3550,50 @@ function poPdf(no){const o=poGet(no);if(!o)return;let blob;try{
   const tx=(o.tx||[]).filter(t=>t.trim());if(tx.length){p.need(30);p.text(L,p.y,'NOTES',{bold:1,size:9,color:acc});p.y+=14;tx.forEach(t=>{const words=String(t).split(/\s+/);let line='';const flush=()=>{if(line){p.need(14);p.text(L,p.y,line,{size:10});p.y+=13;line=''}};words.forEach(w=>{const tryL=line?line+' '+w:w;if(pdfW(pdfTxt(tryL),10)>R-L){flush();line=w}else line=tryL});flush();p.y+=3})}
   p.need(30);p.y+=10;p.text(L,p.y,'Please confirm availability and delivery date. Thank you.',{size:10,color:'#444444'});
   blob=p.build((i,nP)=>{p.line(L,p.H-40,R,p.H-40,'#dddddd');p.text(L,p.H-28,(rc.name||'Bill Bex')+' - PO-'+o.no,{size:8,color:'#777777'});p.text(R,p.H-28,'Page '+i+' of '+nP,{size:8,color:'#777777',align:'right'})})
-  }catch(e){console.error(e);toast('Could not make the PDF');return}
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='PO-'+o.no+'-'+String(o.sup).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('PDF downloaded')}
+  }catch(e){console.error(e);toast('Could not make the PDF');return null}
+  return blob}
+/* ---- Order stock from the Register: employees ask, an admin approves into draft purchase orders (S.orq) ---- */
+// What employees see: item, stock at this store, quantity. Never costs. Admins skip the request and go straight to drafts.
+let ORD={lines:[],note:''};
+function ordOpen(){if(!canOrd())return;ORD={lines:[],note:''};ordDraw();setTimeout(()=>{const f=$('#oqq');if(f)f.focus()},50)}
+function ordDraw(){const mine=isAdmin()?0:Object.values(OQ()).filter(x=>x.by===(me&&me.n)).length;
+  modal(`<b>Order stock for ${esc(locName(CUR))}</b>
+  <span class="mute" style="font-size:13px">${isAdmin()?'Items go onto this store\'s draft purchase orders, one per supplier.':'Scan or search the items you need and how many. An admin checks it and sends the order to the supplier.'}</span>
+  <input id="oqq" list="oqdl" placeholder="Scan or type an item name" aria-label="Scan or type an item name, then press Enter" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();ordFind(this.value);this.value=''}"><datalist id="oqdl">${S.products.filter(p=>!kitOf(p)).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>
+  ${ORD.pick?`<div style="display:flex;flex-direction:column;gap:4px"><span class="mute">Which one?</span>${ORD.pick.map(p=>`<button onclick="ordAdd(${p.id})" style="text-align:left">${esc(p.name)}</button>`).join('')}</div>`:''}
+  ${ORD.lines.length?`<table><thead><tr><th>Item</th><th class="num">In stock here</th><th class="num">Order</th><th></th></tr></thead><tbody>${ORD.lines.map((l,i)=>{const p=pById(l.id)||{name:'?'};return`<tr><td>${esc(p.name)}</td><td class="num">${p.nt?'-':p.stock}</td><td class="num"><input type="number" min="1" step="1" value="${l.qty}" style="width:80px" aria-label="How many ${esc(p.name)}" onchange="ORD.lines[${i}].qty=Math.max(0,parseInt(this.value)||0)"></td><td><button class="x" aria-label="Remove ${esc(p.name)}" onclick="ORD.lines.splice(${i},1);ordDraw()">✕</button></td></tr>`}).join('')}</tbody></table>`:'<div class="empty">No items yet.</div>'}
+  ${isAdmin()?'':`<input id="oqn" maxlength="300" placeholder="Note for the admin (optional)" value="${esc(ORD.note)}" oninput="ORD.note=this.value">`}
+  ${mine?`<span class="mute" style="font-size:13px">You have ${mine} order request${mine>1?'s':''} waiting for approval.</span>`:''}
+  <button class="pri big" onclick="ordSend()">${isAdmin()?'Add to draft orders':'Send to admin for approval'}</button><button onclick="closeM()">Cancel</button>`)}
+function ordFind(v){v=String(v||'').trim();if(!v)return;ORD.pick=null;const b=byBC(v);if(b&&b.p){ordAdd(b.p.id,b.n||1);return}
+  const lo=v.toLowerCase(),ex=S.products.find(p=>p.name.toLowerCase()===lo),m=ex?[ex]:S.products.filter(p=>!kitOf(p)&&p.name.toLowerCase().includes(lo));
+  if(m.length===1)ordAdd(m[0].id);else if(!m.length){toast('No item matches '+v);ordDraw()}else{ORD.pick=m.slice(0,8);ordDraw()}}
+function ordAdd(id,n){n=n||1;ORD.pick=null;const l=ORD.lines.find(x=>x.id===id);if(l)l.qty+=n;else ORD.lines.push({id,qty:n});ordDraw();const f=$('#oqq');if(f)f.focus()}
+function ordSend(){const lines=ORD.lines.filter(l=>l.qty>0).map(l=>({id:l.id,qty:l.qty}));if(!lines.length){toast('Add at least one item');return}
+  if(isAdmin()){const n=oqApply(CUR,lines);save();closeM();toast(n+' draft purchase order'+(n===1?'':'s')+' updated');setView('orders');return}
+  const at=Date.now(),k=at.toString(36)+Math.random().toString(36).slice(2,6);OQ()[k]={at,by:me?me.n:(cashier||''),loc:CUR,lines,...(ORD.note.trim()?{note:ORD.note.trim().slice(0,300)}:{})};
+  save();closeM();toast('Sent to an admin to approve')}
+// Put lines onto the draft purchase order for each item's supplier at that store (adds to a draft that is already there).
+function oqApply(loc,lines){const g={};lines.forEach(l=>{const p=pById(l.id);if(!p||!(l.qty>0))return;const s=p.sup||'Unassigned';(g[s]=g[s]||[]).push({id:p.id,name:p.name,qty:l.qty,cost:p.cost||0})});
+  Object.keys(g).forEach(s=>{if(s!=='Unassigned'&&!S.sup[s])S.sup[s]={};const o=S.pos.find(x=>x.sup===s&&x.status==='draft'&&(x.loc||L0id())===loc);
+    if(o)g[s].forEach(l=>{const x=o.lines.find(y=>y.id===l.id);if(x)x.qty+=l.qty;else o.lines.push(l)});else S.pos.push({no:poNo(),sup:s,lines:g[s],status:'draft',at:Date.now(),loc})});
+  return Object.keys(g).length}
+const oqList=()=>Object.entries(OQ()).sort((a,b)=>a[1].at-b[1].at);
+function oqBanner(){if(!isAdmin())return'';const q=oqList();if(!q.length)return'';
+  return`<div class="panel" style="margin-bottom:14px;border:2px solid var(--warn);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>🛒 ${q.length} stock order request${q.length>1?'s':''} from staff waiting for approval</b><button class="pri" onclick="setView('orders')">Review in Orders</button></div>`}
+function oqPanel(){if(!isAdmin())return'';const q=oqList();if(!q.length)return'';
+  return`<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px"><b>${q.length} stock order request${q.length>1?'s':''} from staff waiting for approval</b>${q.map(([k,d])=>`<div class="row" style="align-items:center;gap:8px"><span><b>${esc(d.by)}</b> · ${esc(locName(d.loc))} · ${d.lines.reduce((a,l)=>a+l.qty,0)} units, ${d.lines.length} item${d.lines.length>1?'s':''} <span class="mute">· ${new Date(d.at).toLocaleString()}</span>${d.note?`<div class="mute" style="font-size:13px">“${esc(d.note)}”</div>`:''}</span><span><button class="pri" onclick="oqReview('${k}')">Review</button> <button onclick="oqNo('${k}')">Reject</button></span></div>`).join('')}</div>`}
+function oqReview(k){const d=OQ()[k];if(!d){toast('Already handled');render();return}
+  modal(`<b>Stock order from ${esc(d.by)} · ${esc(locName(d.loc))}</b>${d.note?`<span class="mute">“${esc(d.note)}”</span>`:''}<span class="mute" style="font-size:13px">Change any quantity (0 leaves it out). Approving adds the items to ${esc(locName(d.loc))}'s draft purchase orders, one per supplier. You send them from there.</span>
+  <table><thead><tr><th>Item</th><th>Supplier</th><th class="num">Stock</th><th class="num">Cost</th><th class="num">Order</th></tr></thead><tbody>${d.lines.map((l,i)=>{const p=pById(l.id);return`<tr><td>${p?esc(p.name):'<span class="mute">deleted item</span>'}</td><td class="mute">${esc(p&&p.sup||'Unassigned')}</td><td class="num">${p&&!p.nt?(((p.L||{})[d.loc]||{}).stock||0):'-'}</td><td class="num">${p?money(p.cost||0):''}</td><td class="num"><input id="oqr${i}" type="number" min="0" step="1" value="${l.qty}" style="width:80px" aria-label="Quantity" ${p?'':'disabled'}></td></tr>`}).join('')}</tbody></table>
+  <button class="pri big" onclick="oqOk('${k}')">Approve and add to draft orders</button><button onclick="oqNo('${k}')">Reject</button><button onclick="closeM()">Close</button>`)}
+function oqOk(k){const d=OQ()[k];if(!d){toast('Already handled');closeM();render();return}if(!S.locs.some(l=>l.id===d.loc)){delete OQ()[k];save();closeM();render();toast('That store no longer exists');return}
+  const lines=d.lines.map((l,i)=>{const e=$('#oqr'+i);return{id:l.id,qty:e?Math.max(0,parseInt(e.value)||0):l.qty}}).filter(l=>l.qty>0&&pById(l.id));
+  const n=lines.length?oqApply(d.loc,lines):0;delete OQ()[k];if(d.loc!==CUR)setLoc(d.loc);save();closeM();render();
+  toast(n?'Added to '+n+' draft purchase order'+(n===1?'':'s')+' for '+locName(d.loc):'Nothing to order, request closed')}
+function oqNo(k){const d=OQ()[k];if(!d)return;if(!confirm('Reject the stock order '+d.by+' asked for? Nothing will be ordered.'))return;delete OQ()[k];save();closeM();render();toast('Stock order request rejected')}
 function ordersV(){
-  return`<div class='top'><h2>Purchase orders</h2><span><button onclick='supModal()'>Suppliers</button> <button class='pri' onclick='newPO()'>New order</button></span></div>`+(POL().length?`<div class='ins'>${POL().reverse().map(poCard).join('')}</div>`:`<div class='panel empty'>No orders yet. Open Insights and tap Create purchase orders, or start one here.</div>`)}
+  return`<div class='top'><h2>Purchase orders</h2><span><button onclick='supModal()'>Suppliers</button> <button class='pri' onclick='newPO()'>New order</button></span></div>`+oqPanel()+(POL().length?`<div class='ins'>${POL().reverse().map(poCard).join('')}</div>`:`<div class='panel empty'>No orders yet. Open Insights and tap Create purchase orders, or start one here.</div>`)}
 function supModal(){const ks=Object.keys(S.sup);modal(`<b>Suppliers</b>${ks.map((k,i)=>`<div class='panel' style='padding:10px;display:flex;flex-direction:column;gap:6px'><div class='row'><b>${esc(k)}</b><button onclick='delSup(${i})' aria-label='Delete supplier ${esc(k)}'>Delete</button></div><div class='two'><input placeholder='Email' aria-label='Email' value='${esc(S.sup[k].email||'')}' onchange='supSet(${i},0,this.value)'><input placeholder='Phone' aria-label='Phone' value='${esc(S.sup[k].phone||'')}' onchange='supSet(${i},1,this.value)'></div></div>`).join('')||'<div class=empty>No suppliers yet. Add your first one below.</div>'}<input id='sn' placeholder='Supplier name'><div class='two'><input id='se' placeholder='Email'><input id='sp' placeholder='Phone'></div><button class='pri big' onclick='addSup()'>Add supplier</button><button onclick='closeM()'>Close</button>`)}
 function addSup(){const n=$('#sn').value.trim();if(!n){toast('Enter a supplier name');return}if(S.sup[n]){toast('That supplier already exists');return}S.sup[n]={email:$('#se').value.trim(),phone:$('#sp').value.trim()};save();supModal();render()}
 function delSup(i){delete S.sup[Object.keys(S.sup)[i]];save();supModal();render()}
