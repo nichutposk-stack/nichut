@@ -625,7 +625,8 @@ function users(){if(!Array.isArray(S.users))S.users=(S.staff||[]).map(n=>({n,rol
 function syncStaff(){S.staff=users().map(u=>u.n)}
 const isAdmin=()=>!!me&&me.role==='admin';
 const canSee=v=>v==='drawer'?!!me&&!isAdmin():v==='settings'?isAdmin():isAdmin()||EMP_VIEWS.includes(v)||(!!me&&rsHas('v_'+v,me.n));
-const okPin=p=>/^\d{4,8}$/.test(p);
+const okPin=p=>/^\d{4,8}$/.test(p); // sign-in still accepts older 4-digit PINs
+const okNewPin=p=>/^\d{5,8}$/.test(p); // new and changed employee PINs: 5 to 8 digits, each one different
 const okAdminPin=p=>/^\d{6,8}$/.test(p); // admins can do everything, so their PIN is 6 to 8 digits
 // Receiving by employees, chosen person by person: S.rset.rc = names who can receive stock,
 // S.rset.cs = names who can see unit costs. What employees enter waits in S.rcvq until an admin approves it.
@@ -649,7 +650,6 @@ async function lockNow(){
   if(srvOn()&&await srvStatus())drawLock()}
 function poke(){clearTimeout(idleT);const m=idleMin();if(me&&m>0)idleT=setTimeout(()=>{if(me){lockNow();toast('Locked after '+(IDLE_OPT.find(o=>o[0]===m)||[0,m+' minutes'])[1]+' without use')}},m*60e3)}
 function locIdle(i,v){const l=S.locs[i];if(!l)return;l.idle=+v;stage();poke();render()}
-const signList=()=>srvOn()?(SRV.staff||[]):users().filter(u=>u.h);
 let LINKMODE=location.hash==='#link';
 function linkMode(on){LINKMODE=on;try{history.replaceState(null,'',on?'#link':location.pathname+location.search)}catch(e){}drawLock()}
 function lockV(){const h=lockV0();if(LINKMODE||(SRV&&SRV.link)||DEV||!srvOn())return h;
@@ -657,7 +657,6 @@ function lockV(){const h=lockV0();if(LINKMODE||(SRV&&SRV.link)||DEV||!srvOn())re
 function lockV0(){
   if((SRV&&SRV.link)||(LINKMODE&&!DEV))return linkV();
   if(srvState==='checking')return`<div class="card"><div class="logo"><svg viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg></div><h2 style="margin:0">Connecting…</h2><span class="mute">Opening your POS. If it was asleep this can take up to a minute.</span></div>`;
-  const ready=signList();
   if(srvOn()?!SRV.setup:!admins().length)return`<div class="card"><div class="logo"><svg viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg></div><h2 style="margin:0">Set up the owner account</h2>
     <span class="mute">This is an admin account. Admins can use every page, change prices and stock, refund sales and manage staff. Employees you add later can only use the Register and count their own cash drawer.</span>
     <input id="sn0" value="${esc((()=>{try{return localStorage.getItem('bb-owner')||''}catch(e){return''}})())}" placeholder="Your name" autocomplete="off" aria-label="Your name">
@@ -666,29 +665,30 @@ function lockV0(){
     <button class="pri big" onclick="setupAdmin()">Create admin account</button></div>`;
   if(RST)return resetV();
   if(lk.m)return emailV();
-  if(!lk.u)return`<div class="card"><div class="logo"><svg viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg></div><h2 style="margin:0">Who is working?</h2><span class="mute">Tap your name to sign in.</span>
-    <div class="who">${ready.map((u,i)=>`<button onclick="lkPick(${i})"><b>${esc(u.n)}</b><span class="mute">${ROLES[u.role]||u.role}</span></button>`).join('')}</div></div>`;
-  return`<div class="card"><button style="align-self:flex-start" onclick="lk={u:null,pin:'',msg:''};drawLock()">‹ Back</button>
-    <h2 style="margin:0">Hi ${esc(lk.u.n)}</h2><span class="mute">Enter your PIN, then press Unlock.</span>
+  // Everyone types their PIN; Bill Bex finds whose it is, so no names are shown here.
+  return`<div class="card"><div class="logo"><svg viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Bill Bex"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M16 11H34A10.5 10.5 0 0 1 34 32H16Z" fill="#FFFFFF"/><path d="M16 29H38A11.5 11.5 0 0 1 38 52H16Z" fill="#FFFFFF"/><path d="M24 18H33.5A3.5 3.5 0 0 1 33.5 25H24Z" fill="#FF5A1F"/><path d="M24 36H37A4.5 4.5 0 0 1 37 45H24Z" fill="#FF5A1F"/></svg></div><h2 style="margin:0">Enter your PIN</h2><span class="mute">Type your PIN, then press Unlock.</span>
     <div class="dots" aria-live="polite" aria-label="${lk.pin.length} digits entered">${'•'.repeat(lk.pin.length)||'&nbsp;'}</div>
     ${lk.msg?`<div class="low" role="alert">${esc(lk.msg)}</div>`:''}
     <div class="padk">${['1','2','3','4','5','6','7','8','9','C','0','<'].map(k=>`<button onclick="lkKey('${k}')" aria-label="${k==='<'?'Backspace':k==='C'?'Clear':k}">${k==='<'?'⌫':k}</button>`).join('')}</div>
-    <button class="pri big" onclick="lkGo()">Unlock</button></div>`}
+    <button class="pri big" onclick="lkGo()">Unlock</button>
+    ${srvOn()?`<button type="button" class="lnk" onclick="lk={u:null,m:'email',pin:'',msg:''};drawLock()">Admin sign in with email</button>`:''}</div>`}
 function drawLock(){const L=$('#lock');if(me&&srvState!=='checking'&&!needAcct()){L.hidden=true;L.innerHTML='';L._h='';return}
   const h=me&&srvState!=='checking'?acctV():lockV();L.hidden=false;if(L._h!==h){const keep={};L.querySelectorAll('input[id]').forEach(i=>keep[i.id]=i.value);L.innerHTML=h;L._h=h;
     L.querySelectorAll('input[id]').forEach(i=>{if(keep[i.id])i.value=keep[i.id]});const f=L.querySelector('[autofocus]');if(f&&!L.contains(document.activeElement))f.focus()}}
-function lkPick(i){const u=signList()[i];lk=u&&u.em?{u:null,m:'email',pin:'',msg:''}:{u,pin:'',msg:''};drawLock()}
 function lkKey(k){if(k==='<')lk.pin=lk.pin.slice(0,-1);else if(k==='C')lk.pin='';else if(lk.pin.length<8)lk.pin+=k;lk.msg='';drawLock()}
-async function lkGo(){const u=lk.u;if(!u)return;
+async function lkGo(){if(lk.m||!$('#lock .padk'))return;
   if(Date.now()<waitTil){lk.pin='';lk.msg='Too many wrong tries. Wait '+Math.ceil((waitTil-Date.now())/1000)+' seconds.';drawLock();return}
   if(lk.pin.length<4){lk.msg='Enter your full PIN';drawLock();return}
-  if(srvOn()){const r=await api('POST','/api/login',{name:u.n,pin:lk.pin}).catch(()=>null);
+  if(srvOn()){const r=await api('POST','/api/login',{pin:lk.pin}).catch(()=>null);
     if(!r){lk.msg='Cannot reach the server. Check the internet connection.';drawLock();return}
     if(!r.ok&&r.j.email){lk={u:null,m:'email',pin:'',msg:''};drawLock();return}
     if(!r.ok){lk.pin='';lk.msg=r.j.error||'Sign in failed';drawLock();return}
     await srvSignIn(r.j);return}
-  if(await hashPin(lk.pin,u.s)!==u.h){if(++fails>=5){fails=0;waitTil=Date.now()+30000}lk.pin='';lk.msg='Wrong PIN';drawLock();return}
-  signIn(u)}
+  const hit=await pinOwnersLocal(lk.pin);
+  if(!hit.length){if(++fails>=5){fails=0;waitTil=Date.now()+30000}lk.pin='';lk.msg='Wrong PIN';drawLock();return}
+  if(hit.length>1){lk.pin='';lk.msg='This PIN is used by more than one person. Ask an admin to give you a new PIN.';drawLock();return}
+  signIn(hit[0])}
+async function pinOwnersLocal(p,skip){const out=[];for(const u of users())if(u!==skip&&u.h&&u.s&&await hashPin(p,u.s)===u.h)out.push(u);return out}
 async function setupAdmin(){if(srvOn()?SRV.setup:admins().length)return;
   const n=$('#sn0').value.trim(),p=$('#sp0').value.trim(),p2=$('#sp1').value.trim();
   if(!n){toast('Enter your name');return}if(!okAdminPin(p)){toast('Your admin PIN must be 6 to 8 digits');return}if(p!==p2){toast('The PINs do not match');return}
@@ -788,17 +788,18 @@ async function bkNew(){const r=await api('POST','/api/account/backup',{code:$('#
   modal(`<b>Your new backup codes</b><span class="mute">Each works once. Keep them somewhere safe.</span><div class="bkc">${r.j.codes.map(c=>`<code>${esc(c)}</code>`).join('')}</div>
   <button onclick='bkDownload(${JSON.stringify(r.j.codes)})'>Download codes</button><button class="pri big" onclick="closeM();render()">Done</button>`)}
 function staffModal(){const U=users();modal(`<b>Staff and access</b>
-  <span class='mute'><b>Admin</b>: every page, refunds, prices, stock, reports, settings and staff. <b>Employee</b>: Register (sell, hold, take payment) and counting their own cash drawer. Employees sign in with their own PIN. Admins sign in with email, password and a code from an authenticator app.</span>
-  ${U.map((u,i)=>{const self=me&&u.n===me.n;return`<div class='urow'><span><b>${esc(u.n)}</b>${self?' <span class=mute>(you)</span>':''}<br><span class='${u.h?'mute':'low'}' style='font-size:12px'>${u.ac?'Email sign-in with app code':u.h?'PIN set':'No PIN yet, cannot sign in'}</span></span>
+  <span class='mute'><b>Admin</b>: every page, refunds, prices, stock, reports, settings and staff. <b>Employee</b>: Register (sell, hold, take payment) and counting their own cash drawer. Employees sign in by typing their own PIN, so every PIN must be different. Admins sign in with email, password and a code from an authenticator app.</span>
+  ${U.map((u,i)=>{const self=me&&u.n===me.n;return`<div class='urow'><span><b>${esc(u.n)}</b>${self?' <span class=mute>(you)</span>':''}<br><span class='${u.h&&!u.dup?'mute':'low'}' style='font-size:12px'>${u.ac?'Email sign-in with app code':u.dup?'Shares a PIN with someone else. Give them a new PIN':u.h?(u.sh?'PIN set (4 digits, change it to 5 or more)':'PIN set'):'No PIN yet, cannot sign in'}</span></span>
     <select aria-label='Role for ${esc(u.n)}' style='width:auto' onchange='uRole(${i},this.value)' ${self?'disabled':''}>${Object.entries(ROLES).map(([k,v])=>`<option value='${k}' ${u.role===k?'selected':''}>${v}</option>`).join('')}</select>
     ${u.ac?(self?'':`<button onclick='uSignin(${i})'>Turn off email sign-in</button>`):`<button onclick='uPin(${i})'>${u.h?'Change PIN':'Set PIN'}</button>`}${self?'':`<button onclick='uDel(${i})' aria-label='Remove ${esc(u.n)}'>Remove</button>`}</div>`}).join('')}
   <b style='margin-top:6px'>Add a person</b><input id='un' placeholder='Name' aria-label='Name'>
-  <div class='two'><select id='ur' aria-label='Role'><option value='employee'>Employee</option><option value='admin'>Admin</option></select><input id='up' type='password' inputmode='numeric' autocomplete='new-password' placeholder='PIN, 4 to 8 digits' aria-label='PIN'></div>
+  <div class='two'><select id='ur' aria-label='Role'><option value='employee'>Employee</option><option value='admin'>Admin</option></select><input id='up' type='password' inputmode='numeric' autocomplete='new-password' placeholder='PIN, 5 to 8 digits' aria-label='PIN'></div>
   <button class='pri big' onclick='uAdd()'>Add person</button>${srvOn()?`<button onclick='srvExport()'>Download backup of all data</button>`:''}<button onclick='closeM()'>Close</button>`)}
 async function uAdd(){const n=$('#un').value.trim(),r=$('#ur').value,p=$('#up').value.trim();
   if(!n){toast('Enter a name');return}if(users().some(u=>u.n.toLowerCase()===n.toLowerCase())){toast('That name is already used');return}
-  if(r==='admin'?!okAdminPin(p):!okPin(p)){toast(r==='admin'?'Admin PINs must be 6 to 8 digits':'PIN must be 4 to 8 digits');return}
+  if(r==='admin'?!okAdminPin(p):!okNewPin(p)){toast(r==='admin'?'Admin PINs must be 6 to 8 digits':'PIN must be 5 to 8 digits');return}
   if(srvOn()){if(await srvUsers({op:'add',n,role:r,pin:p})){staffModal();toast(n+' added as '+ROLES[r])}return}
+  if((await pinOwnersLocal(p)).length){toast('Someone else already has that PIN. Choose a different one.');return}
   const u={n,role:r};await setPin(u,p);users().push(u);syncStaff();save();staffModal();render();toast(n+' added as '+ROLES[r])}
 async function uRole(i,r){const u=users()[i];if(!u)return;
   if(srvOn()){await srvUsers({op:'role',n:u.n,role:r});staffModal();return}
@@ -811,12 +812,13 @@ async function uDel(i){const u=users()[i];if(!u||(me&&u.n===me.n))return;
   if(!confirm('Remove '+u.n+'? They will no longer be able to sign in. Their past sales stay in reports.'))return;
   if(srvOn()){if(await srvUsers({op:'del',n:u.n}))staffModal();return}
   users().splice(i,1);syncStaff();save();staffModal();render()}
-function uPin(i){const u=users()[i];if(!u)return;modal(`<b>${u.h?'Change':'Set'} PIN for ${esc(u.n)}</b><span class='mute'>${u.role==='admin'?'6 to 8 digits for admins':'4 to 8 digits'}. Share it only with ${esc(u.n)}.</span>
+function uPin(i){const u=users()[i];if(!u)return;modal(`<b>${u.h?'Change':'Set'} PIN for ${esc(u.n)}</b><span class='mute'>${u.role==='admin'?'6 to 8 digits for admins':'5 to 8 digits'}, different from everyone else's. Share it only with ${esc(u.n)}.</span>
   <input id='np0' type='password' inputmode='numeric' autocomplete='new-password' placeholder='New PIN' aria-label='New PIN'><input id='np1' type='password' inputmode='numeric' autocomplete='new-password' placeholder='Repeat PIN' aria-label='Repeat PIN'>
   <button class='pri big' onclick='uPin2(${i})'>Save PIN</button><button onclick='staffModal()'>Back</button>`);$('#np0').focus()}
 async function uPin2(i){const u=users()[i],p=$('#np0').value.trim();if(!u)return;
-  if(u.role==='admin'?!okAdminPin(p):!okPin(p)){toast(u.role==='admin'?'Admin PINs must be 6 to 8 digits':'PIN must be 4 to 8 digits');return}if(p!==$('#np1').value.trim()){toast('The PINs do not match');return}
+  if(u.role==='admin'?!okAdminPin(p):!okNewPin(p)){toast(u.role==='admin'?'Admin PINs must be 6 to 8 digits':'PIN must be 5 to 8 digits');return}if(p!==$('#np1').value.trim()){toast('The PINs do not match');return}
   if(srvOn()){if(await srvUsers({op:'pin',n:u.n,pin:p})){staffModal();toast('PIN saved for '+u.n)}return}
+  if((await pinOwnersLocal(p,u)).length){toast('Someone else already has that PIN. Choose a different one.');return}
   await setPin(u,p);save();staffModal();toast('PIN saved for '+u.n)}
 /* ---- Time clock: clock in, breaks, clock out, then the employee signs the shift ---- */
 // Shifts live in S.tc keyed by id: {by, loc, in, out, b:{id:{s,e}}, note, sig, sa, bm, ed, d}. d = day doc (pos_T_<d>).
@@ -3911,7 +3913,7 @@ function xfer(){const p=S.products.find(x=>x.id==$('#xp').value),f=$('#xf').valu
   F.stock-=q;T.stock=(T.stock||0)+q;(S.xf=S.xf||[]).push({at:Date.now(),id:p.id,item:p.name,from:f,to:t,q,by:me?me.n:''});if(S.xf.length>2000)S.xf=S.xf.slice(-2000);save();closeM();render();toast('Moved '+q+' × '+p.name+' to '+locName(t))}
 $('#theme').onclick=()=>{const r=document.documentElement,d=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=d?'light':'dark'};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#layer .ipage'))closeM()});
-document.addEventListener('keydown',e=>{if(me||!lk.u||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;
+document.addEventListener('keydown',e=>{if(me||lk.m||!$('#lock .padk')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;
   if(/^\d$/.test(e.key))lkKey(e.key);else if(e.key==='Backspace')lkKey('<');else if(e.key==='Enter')lkGo()});
 ['pointerdown','keydown'].forEach(t=>document.addEventListener(t,poke,true));
 // Barcode scanners type fast and finish with Enter. Catch scans when no text box is focused.
