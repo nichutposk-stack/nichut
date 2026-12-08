@@ -46,7 +46,15 @@ const oldHash = (pin, salt) => crypto.createHash('sha256').update(salt + ':' + p
 const hashPin = (pin, salt) => 's2$' + crypto.scryptSync(String(pin), 'billbex:' + salt, 32, { N: 16384, r: 8, p: 1 }).toString('hex');
 const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const pinMatches = (u, pin) => !!(u && u.h && u.s) && (u.h.startsWith('s2$') ? same(hashPin(pin, u.s), u.h) : same(oldHash(pin, u.s), u.h));
-const okPin = p => typeof p === 'string' && /^\d{4,8}$/.test(p);
+const okPin = p => typeof p === 'string' && /^\d{4,8}$/.test(p); // sign-in still accepts older 4-digit PINs
+const okNewPin = p => typeof p === 'string' && /^\d{5,8}$/.test(p); // new and changed employee PINs: 5 to 8 digits
+// Sign-in is by PIN alone (no name), so every PIN must belong to one person. Same check as pinMatches, but off the main thread.
+const scryptA = (pin, salt) => new Promise((ok, no) => crypto.scrypt(String(pin), 'billbex:' + salt, 32, { N: 16384, r: 8, p: 1 }, (e, k) => e ? no(e) : ok('s2$' + k.toString('hex'))));
+async function pinOwners(us, pin, skip) {
+  const list = us.filter(u => u && u !== skip && u.h && u.s);
+  const hits = await Promise.all(list.map(async u => u.h.startsWith('s2$') ? same(await scryptA(pin, u.s), u.h) : same(oldHash(pin, u.s), u.h)));
+  return list.filter((u, i) => hits[i]);
+}
 const okAdminPin = p => typeof p === 'string' && /^\d{6,8}$/.test(p); // admins can do everything, so they need 6 to 8 digits
 const setPin = (u, pin) => { u.s = newSalt(); u.h = hashPin(pin, u.s); u.pl = pin.length; };
 const newSalt = () => crypto.randomBytes(16).toString('hex');
@@ -96,7 +104,7 @@ const hasAdmin = us => us.some(u => u.role === 'admin' && u.h && u.s);
 function publicDoc(id, data) {
   if (id !== 'pos_g' || !data) return data;
   const d = { ...data };
-  d.users = (data.users || []).map(u => ({ n: u.n, role: u.role, h: !!u.h, ...(u.role === 'admin' && u.ac ? { ac: 1 } : u.role === 'admin' && u.h && !(u.pl >= 6) ? { wk: 1 } : {}) }));
+  d.users = (data.users || []).map(u => ({ n: u.n, role: u.role, h: !!u.h, ...(u.role === 'admin' && u.ac ? { ac: 1 } : u.role === 'admin' && u.h && !(u.pl >= 6) ? { wk: 1 } : {}), ...(u.dup ? { dup: 1 } : {}), ...(u.h && u.role !== 'admin' && u.pl && u.pl < 5 ? { sh: 1 } : {}) }));
   return d;
 }
 // Admin settings, person by person: pos_g.rset.rc = employees who may receive stock,
@@ -580,6 +588,29 @@ async function gateFail(key, ip, kind, name) {
   if (f.n >= 15) { f.n = 0; f.until = now + 30 * 6e4; await audit('block', name, ip, 'device blocked 30 min'); }
   ipFails.set(ip, f);
   await audit(kind, name, ip);
+}
+// Sign-in with a PIN alone: Bill Bex finds whose PIN it is. Wrong PINs count per device (5, then a growing lock),
+// plus the 15-per-15-minutes device block. A PIN two people share signs in neither and is flagged for an admin.
+// u no longer shares a PIN: clear its flag, and the other person's too if only one is left in that group.
+function undup(g, u) { if (!u.dup) return; const grp = u.dup, rest = g.users.filter(x => x !== u && x.dup === grp); delete u.dup; if (rest.length < 2) for (const x of rest) delete x.dup; }
+const PIN_TAKEN = 'Someone else already has that PIN. Choose a different one.';
+async function pinLogin(req, b) {
+  const ip = ipOf(req), key = 'pin:' + ip, pin = String(b.pin || '');
+  const wait = gateCheck(key, ip); if (wait) return [429, { error: wait }];
+  const us = await users(), hit = okPin(pin) ? await pinOwners(us, pin) : [];
+  if (!hit.length) { await gateFail(key, ip, 'fail', '(PIN only)'); return [401, { error: 'Wrong PIN' }]; }
+  if (hit.length > 1) {
+    const grp = crypto.randomBytes(4).toString('hex'), names = hit.map(u => u.n);
+    await tx(async q => { const g = await getDoc(q, 'pos_g'); if (!g) return; for (const x of g.users || []) if (names.includes(x.n)) x.dup = grp; await putDoc(q, 'pos_g', g); });
+    await audit('pin-shared', names.join(', '), ip);
+    return [409, { error: 'This PIN is used by more than one person, so Bill Bex cannot tell who you are. Ask an admin to give you a new PIN.' }];
+  }
+  const u = hit[0];
+  if (u.role === 'admin' && u.ac) return [403, { error: 'Admins sign in with email and password', email: 1 }];
+  tries.delete(key);
+  if (!u.h.startsWith('s2$')) await tx(async q => { const g = await getDoc(q, 'pos_g'), x = g && (g.users || []).find(y => y.n === u.n); if (x && pinMatches(x, pin)) { x.h = hashPin(pin, x.s); x.pl = pin.length; await putDoc(q, 'pos_g', g); } });
+  await audit('login', u.n, ip, 'PIN');
+  return { token: await newSession(u.n), me: { n: u.n, role: u.role } };
 }
 // Change one admin's entry inside a transaction. fn(u, g) returns an error text or a result object.
 async function withAdmin(name, fn) {
@@ -1345,6 +1376,7 @@ const routes = {
   },
 
   'POST /api/login': async (req, b) => {
+    if (b.name == null) return pinLogin(req, b);
     const name = String(b.name || '').slice(0, 60), ip = ipOf(req), now = Date.now();
     const f = ipFails.get(ip) || { n: 0, at: now, until: 0 };
     if (now < f.until) return [429, { error: 'Too many wrong PINs from this device. Try again in ' + Math.ceil((f.until - now) / 6e4) + ' minutes.' }];
@@ -1575,7 +1607,7 @@ const routes = {
     return { ok: true, seq };
   },
 
-  // Admin: staff and PINs. body: {op:'add'|'role'|'pin'|'del', n, role, pin}
+  // Admin: staff and PINs. body: {op:'add'|'role'|'pin'|'del', n, role, pin}. Every PIN must be different (sign-in is by PIN alone).
   'POST /api/users': async (req, b, who) => {
     if (!who) return [401, { error: 'Sign in' }];
     if (who.role !== 'admin') return [403, { error: 'Admin access needed' }];
@@ -1586,7 +1618,8 @@ const routes = {
       if (b.op === 'add') {
         if (!n) return 'Enter a name';
         if (g.users.some(x => x.n.toLowerCase() === n.toLowerCase())) return 'That name is already used';
-        if (role === 'admin' ? !okAdminPin(b.pin) : !okPin(b.pin)) return role === 'admin' ? 'Admin PINs must be 6 to 8 digits' : 'PIN must be 4 to 8 digits';
+        if (role === 'admin' ? !okAdminPin(b.pin) : !okNewPin(b.pin)) return role === 'admin' ? 'Admin PINs must be 6 to 8 digits' : 'PIN must be 5 to 8 digits';
+        if ((await pinOwners(g.users, b.pin)).length) return PIN_TAKEN;
         const nu = { n, role }; setPin(nu, b.pin); g.users.push(nu);
       } else if (!u) return 'Person not found';
       else if (b.op === 'role') {
@@ -1596,7 +1629,9 @@ const routes = {
         u.role = role;
         if (role !== 'admin') for (const k of ['ac', 'em', 'ps', 'ph', 'tk', 'tl', 'bk', 'pend']) delete u[k];
       } else if (b.op === 'pin') {
-        if (u.role === 'admin' ? !okAdminPin(b.pin) : !okPin(b.pin)) return u.role === 'admin' ? 'Admin PINs must be 6 to 8 digits' : 'PIN must be 4 to 8 digits';
+        if (u.role === 'admin' ? !okAdminPin(b.pin) : !okNewPin(b.pin)) return u.role === 'admin' ? 'Admin PINs must be 6 to 8 digits' : 'PIN must be 5 to 8 digits';
+        if ((await pinOwners(g.users, b.pin, u)).length) return PIN_TAKEN;
+        undup(g, u);
         setPin(u, b.pin);
         await q('DELETE FROM pos_sessions WHERE name=$1 AND name<>$2', [u.n, who.n]);
       } else if (b.op === 'signin') { // turn off another admin's email sign-in, so they use their PIN and set it up again
@@ -1607,7 +1642,7 @@ const routes = {
       } else if (b.op === 'del') {
         if (u.n === who.n) return 'You cannot remove yourself';
         if (u.role === 'admin' && u.h && admins() < 2) return 'Keep at least one admin with a PIN';
-        g.users = g.users.filter(x => x !== u);
+        undup(g, u); g.users = g.users.filter(x => x !== u);
         await q('DELETE FROM pos_sessions WHERE name=$1', [u.n]);
       } else return 'Unknown action';
       g.staff = g.users.map(x => x.n);
