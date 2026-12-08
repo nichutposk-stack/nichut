@@ -142,6 +142,20 @@ function empRcv(who, cur, q) {
   }
   return Object.keys(add).length ? add : null;
 }
+// Employees ticked "Order stock" (pos_g.rset.or) ask for stock from the Register (pos_g.orq): items and quantities only,
+// no costs. An admin approves it (it goes onto that store's draft purchase orders) or rejects it.
+function empOrq(who, cur, q) {
+  if (!rsHas(cur, 'or', who.n) || !isObj(q)) return null;
+  const old = isObj(cur.orq) ? cur.orq : {}, add = {};
+  if (Object.keys(old).length >= 200) return null;
+  for (const k of Object.keys(q).slice(0, 10)) {
+    const r = q[k];
+    if (!/^[a-z0-9]{4,24}$/.test(k) || k in old || !isObj(r)) continue;
+    const lines = (Array.isArray(r.lines) ? r.lines : []).slice(0, 300).filter(l => isObj(l) && Number.isInteger(l.id) && Number.isInteger(l.qty) && l.qty > 0 && l.qty < 1e5).map(l => ({ id: l.id, qty: l.qty }));
+    if (lines.length) add[k] = { at: Date.now(), loc: String(r.loc || '').slice(0, 60), by: who.n, lines, ...(r.note ? { note: String(r.note).slice(0, 300) } : {}) };
+  }
+  return Object.keys(add).length ? add : null;
+}
 // Employees ask to move stock between stores (pos_g.xfq); an admin approves it before any stock moves.
 function empXfer(who, cur, q) {
   if (!isObj(q)) return null;
@@ -297,6 +311,8 @@ function allowed(who, id, cur, op, g) { // g: pos_g, for employees' settings
     if (c) m.cntq = c;
     const x = empXfer(who, cur, merge.xfq);
     if (x) m.xfq = x;
+    const o = empOrq(who, cur, merge.orq);
+    if (o) m.orq = o;
     return { merge: m, inc: {} };
   }
   if (id === 'pos_cust') return { merge: { cust: empCust(cur && cur.cust, merge.cust, rsHas(g, 'ce', who.n)) }, inc: {} };
@@ -1718,6 +1734,27 @@ const routes = {
   },
 
   // Email or text a receipt. Email uses Resend (RESEND_API_KEY, RECEIPT_FROM); text uses Twilio (TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM).
+  // Admin: email a purchase order to the supplier from Bill Bex, with the PDF attached. Replies go to the admin's email.
+  'POST /api/po-email': async (req, b, who) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    if (who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const to = String(b.to || '').trim(), no = String(b.no || '').replace(/[^0-9]/g, '').slice(0, 9), text = String(b.text || '').slice(0, 20000);
+    const shop = String(b.shop || '').replace(/[\r\n<>]/g, ' ').trim().slice(0, 80), pdf = String(b.pdf || '');
+    if (!/^[^\s@<>,;]{1,64}@[^\s@<>,;]{1,190}\.[a-z]{2,}$/i.test(to)) return [400, { error: 'Check the supplier email address' }];
+    if (!no || !text) return [400, { error: 'Nothing to send' }];
+    if (pdf && (pdf.length > 4e6 || !/^[A-Za-z0-9+/=]+$/.test(pdf))) return [400, { error: 'The PDF could not be attached' }];
+    const key = process.env.RESEND_API_KEY, from = process.env.RECEIPT_FROM || MAIL.from;
+    if (!key) return [400, { error: 'Email sending is not set up yet. In Render add RESEND_API_KEY.' }];
+    const now = Date.now(); rcptHits = rcptHits.filter(t => now - t < 36e5); if (rcptHits.length >= 300) return [429, { error: 'Too many emails sent this hour' }]; rcptHits.push(now);
+    const me = (await users()).find(u => u.n === who.n), reply = me && okEmail(me.em || '') ? me.em : '';
+    const html = '<pre style="font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap">' + text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</pre>';
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from, to: [to], subject: 'Purchase order PO-' + no + (shop ? ' from ' + shop : ''), text, html, ...(reply ? { reply_to: reply } : {}), ...(pdf ? { attachments: [{ filename: 'PO-' + no + '.pdf', content: pdf }] } : {}) }) });
+    if (!r.ok) { await audit('mail-error', who.n, ipOf(req), 'PO-' + no + ' ' + r.status); return [502, { error: 'The email service refused it (' + r.status + '). Check the supplier email, and that the sending address is verified in Resend.' }]; }
+    await audit('po-email', who.n, ipOf(req), 'PO-' + no + ' to ' + to);
+    return { ok: true, reply: reply || '' };
+  },
+
   'POST /api/receipt': async (req, b, who) => {
     if (!who) return [401, { error: 'Sign in' }];
     const via = b.via === 'sms' ? 'sms' : 'email', to = String(b.to || '').trim(), text = String(b.text || '').slice(0, 6000);
