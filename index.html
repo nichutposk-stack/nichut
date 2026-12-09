@@ -3978,6 +3978,8 @@ let scB='',scT=0;
    are blocked so Chrome doesn't act on them (Ctrl+J opens Downloads, F5 reloads). */
 let kb={s:'',t:0,el:null,v:null},idM=null,idMT=0;
 document.addEventListener('keydown',e=>{
+  // Autofill and some extensions send keydown events with no key; ignore them instead of throwing.
+  if(typeof e.key!=='string'||!e.key)return;
   if(/^(Shift|Control|Alt|Meta|CapsLock|AltGraph|NumLock|Dead)$/.test(e.key))return;
   const t=e.timeStamp||Date.now(),fast=t-kb.t<100;kb.t=t;
   const fk=/^F\d+$/.test(e.key),cp=(e.ctrlKey||e.metaKey)&&/^[acvxyz]$/i.test(e.key);
@@ -3993,7 +3995,7 @@ document.addEventListener('keydown',e=>{
 },true);
 function idEnd(){const r=idM;idM=null;kb.s='';if(!me)return;idRead(r,!$('#fin'))}
 document.addEventListener('keydown',e=>{
-  if(!me||$('#layer').innerHTML)return;
+  if(!me||$('#layer').innerHTML||typeof e.key!=='string')return;
   if(/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;
   const t=Date.now();
   if(e.ctrlKey||e.metaKey||e.altKey)return;
