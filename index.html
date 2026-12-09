@@ -480,13 +480,27 @@ button.dng:hover:not(:disabled){background:color-mix(in srgb,var(--warn) 8%,var(
 .mgrid button i{font-style:normal;font-size:30px;line-height:1}
 @media(max-width:560px){.mgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Back office: action buttons use the same glossy orange as the Register (not tabs, filters, links or close ✕) */
-body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs) button){color:#fff;border:1px solid #d24d00;font-weight:700;text-shadow:0 1px 1px rgba(0,0,0,.3);
+body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs,.setnav) button){color:#fff;border:1px solid #d24d00;font-weight:700;text-shadow:0 1px 1px rgba(0,0,0,.3);
   background:linear-gradient(180deg,#ffb27a 0%,#ff8233 46%,#f26510 52%,#d24d00 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.15),0 5px 10px -6px #e2520a;border-radius:12px}
-body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs) button):hover:not(:disabled){filter:brightness(1.07);border-color:#d24d00}
-body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs) button):active:not(:disabled){transform:scale(.97);box-shadow:inset 0 2px 5px rgba(0,0,0,.3)}
-body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs) button):disabled{opacity:.5;filter:saturate(.6)}
-body.bo :is(#app,#layer) button.pri:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs) button){background:linear-gradient(180deg,#ff9a55 0%,#f26510 48%,#d9560a 52%,#b84300 100%);border-color:#a83800}
+body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs,.setnav) button):hover:not(:disabled){filter:brightness(1.07);border-color:#d24d00}
+body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs,.setnav) button):active:not(:disabled){transform:scale(.97);box-shadow:inset 0 2px 5px rgba(0,0,0,.3)}
+body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs,.setnav) button):disabled{opacity:.5;filter:saturate(.6)}
+body.bo :is(#app,#layer) button.pri:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs,.setnav) button){background:linear-gradient(180deg,#ff9a55 0%,#f26510 48%,#d9560a 52%,#b84300 100%);border-color:#a83800}
 body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc) svg{stroke:currentColor}
+.setwrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}
+.setnav{position:sticky;top:76px;display:flex;flex-direction:column;gap:2px;background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:8px}
+.setnav button.sn{all:unset;text-shadow:none;box-sizing:border-box;cursor:pointer;padding:10px 12px;border-radius:10px;font-weight:600;font-size:14.5px;color:var(--mute)}
+.setnav button.sn:hover{background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--ink)}
+.setnav button.sn.on{background:var(--soft);color:var(--acc)}
+.setnav button.sn:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.setbody{display:flex;flex-direction:column;gap:14px;min-width:0}.setbody>.panel{margin-top:0!important}
+.settitle{margin:0;font-size:20px}
+.setcard{display:flex;justify-content:space-between;align-items:center;gap:14px;background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:14px 16px;flex-wrap:wrap}
+.sethelp summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:14px;margin-top:10px}
+.setsave{position:sticky;bottom:12px;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px 10px 16px;border-radius:14px;border:1px solid var(--line);background:var(--surf);font-weight:600;color:var(--mute);box-shadow:0 8px 24px -12px rgba(0,0,0,.35)}
+.setsave.dirty{background:#1f1a17;color:#fff;border-color:#1f1a17}
+.setsave.dirty button:not(.pri){background:#3a332e;color:#fff;border:1px solid #5a514b;box-shadow:none;text-shadow:none}
+@media(max-width:820px){.setwrap{grid-template-columns:1fr}.setnav{position:static;flex-direction:row;overflow-x:auto;scrollbar-width:thin}.setnav button.sn{white-space:nowrap}.setsave{bottom:84px}}
 #stgbar{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:2000;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 18px;background:#1f1a17;color:#fff;border-radius:16px;box-shadow:0 12px 30px -8px rgba(0,0,0,.45);font-weight:600;max-width:calc(100vw - 24px);flex-wrap:wrap}
 #stgbar button{border-radius:12px;padding:9px 16px;font-weight:700}
 #stgbar button:not(.pri){background:#3a332e;color:#fff;border:1px solid #5a514b;box-shadow:none;text-shadow:none}
@@ -1112,7 +1126,7 @@ function modal(h){$('#layer').innerHTML=`<div class="modal" onclick="if(event.ta
    a bar offers Save changes / Discard. Any real save() saves them too. Discard reloads the last saved data. ---- */
 let STG=0;
 function stage(){STG=1;stgBar()}
-function stgBar(){let b=document.getElementById('stgbar');if(!STG){if(b)b.remove();return}
+function stgBar(){let b=document.getElementById('stgbar');const f=document.getElementById('setsave');if(f)f.outerHTML=setSaveH();if(!STG||(typeof view!=='undefined'&&view==='settings')){if(b)b.remove();return}
   if(!b){b=document.createElement('div');b.id='stgbar';b.setAttribute('role','status');document.body.appendChild(b)}
   b.innerHTML='<span>⚠ You have unsaved changes</span><button onclick="stgDiscard()">Discard</button><button class="pri" onclick="stgSave()">Save changes</button>'}
 function stgSave(){save();toast('Saved')}
@@ -1296,7 +1310,7 @@ function tipSet(){if(!isAdmin()){toast('Admin access needed');return}const T=TIP
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">${users().map(u=>`<label class="chk"><input class="tpw" type="checkbox" value="${esc(u.n)}" ${!Array.isArray(T.who)||T.who.includes(u.n)?'checked':''} ${Array.isArray(T.who)?'':'disabled'}> ${esc(u.n)}${u.role==='admin'?' <span class="mute">(admin)</span>':''}</label>`).join('')}</div>
   <span class="mute" style="font-size:13px">The tip buttons only show when someone on this list is signed in at the Register.</span>
   <span class="mute" style="font-size:13px">If your PAX terminal is set to ask for a tip itself, leave this off: Bill Bex still records the tip the terminal adds.</span>
-  <button class="pri big" onclick="const ps=$('#tpp').value.split(/[ ,;]+/).map(Number).filter(n=>n>0&&n<=100).slice(0,4);const who=$('#tpall').checked?null:[...document.querySelectorAll('.tpw:checked')].map(e=>e.value);if($('#tpon').checked&&who&&!who.length){toast('Tick at least one person, or Everyone');return}S.tip={on:$('#tpon').checked?1:0,pcts:ps.length?ps:[15,18,20],...(who?{who}:{})};save();closeM();toast('Saved')">Save</button><button onclick="closeM()">Cancel</button>`)}
+  <button class="pri big" onclick="const ps=$('#tpp').value.split(/[ ,;]+/).map(Number).filter(n=>n>0&&n<=100).slice(0,4);const who=$('#tpall').checked?null:[...document.querySelectorAll('.tpw:checked')].map(e=>e.value);if($('#tpon').checked&&who&&!who.length){toast('Tick at least one person, or Everyone');return}S.tip={on:$('#tpon').checked?1:0,pcts:ps.length?ps:[15,18,20],...(who?{who}:{})};closeM();stage();render()">Done</button><button onclick="closeM()">Cancel</button>`)}
 function finish(){
   if(needId()&&!idValid()){idOk=null;toast("Scan the customer's ID first");return}
   const c=calc(curEbt()),{elig,...cs}=c,rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004;
@@ -1792,10 +1806,20 @@ async function eslSend(loc){if(!confirm('Send every item and price for this stor
 async function eslCsv(loc){const r=await fetch('/api/esl/csv?loc='+encodeURIComponent(loc),{headers:{Authorization:'Bearer '+stok}}).catch(()=>null);if(!r||!r.ok){toast('Could not make the price file');return}
   const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='shelf-labels-'+locName(loc).replace(/\W+/g,'-')+'-'+dkey(Date.now())+'.csv';a.click()}
 /* ---- end shelf labels ---- */
+/* Settings: one section at a time (menu on the left), and one Save button for the whole page.
+   Changes are held (stage()) until Save is pressed; the save bar at the bottom of Settings replaces the pop-up bar here. */
+const SET_SECS=[['staff','Staff and access'],['stores','Stores and tills'],['items','Items'],['sales','Payments and receipts'],['labels','Shelf labels and online'],['account','Account and security'],['data','Backup and data']];
+let SETTAB='staff';try{SETTAB=localStorage.getItem('bb-settab')||'staff'}catch(e){}
+function setTab(t){SETTAB=t;try{localStorage.setItem('bb-settab',t)}catch(e){}render();window.scrollTo(0,0)}
+function setSaveH(){return`<div id="setsave" class="setsave${STG?' dirty':''}" role="status"><span>${STG?'⚠ You have unsaved changes':'✓ All changes saved'}</span><span style="display:flex;gap:8px"><button onclick="stgDiscard()" ${STG?'':'disabled'}>Discard</button><button class="pri" onclick="stgSave()" ${STG?'':'disabled'}>Save</button></span></div>`}
+function taxDef(v){const x=parseFloat(v);S.taxRate=isNaN(x)||x<0?0:x;stage();render()}
+const setCard=(t,d,b)=>`<div class="setcard"><div><b>${t}</b><div class="mute" style="font-size:13px">${d}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${b}</div></div>`;
 function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().filter(u=>u.role==='admin');
   const grp=[...new Set(ACC_COLS.map(c=>c[2]))];
-  return`<div class="top"><div><div class="mute">Back office</div><h2>Settings</h2></div></div>
-  <div class="panel scroll"><div class="row" style="align-items:center"><h3 style="margin:0">Employee access</h3><button onclick="staffModal()">Add staff, PINs and roles</button></div>
+  const secs=SET_SECS.filter(([k])=>k!=='account'||srvOn());if(!secs.some(x=>x[0]===SETTAB))SETTAB='staff';
+  const title=(secs.find(x=>x[0]===SETTAB)||secs[0])[1];
+  let body='';
+  if(SETTAB==='staff')body=`<div class="panel scroll"><div class="row" style="align-items:center"><h3 style="margin:0">Employee access</h3><button onclick="staffModal()">Add staff, PINs and roles</button></div>
    <span class="mute" style="font-size:13px">Every employee can always use Sell, Time clock and My drawer. Tick what else each person may see or do. Admins (${adm.map(u=>esc(u.n)).join(', ')||'none'}) can see and do everything.</span>
    ${emp.length?`<div style="overflow-x:auto;margin-top:10px"><table><thead>
    <tr><th></th>${grp.map(g=>`<th colspan="${ACC_COLS.filter(c=>c[2]===g).length}" style="text-align:center;border-bottom:2px solid var(--line)">${g==='Pages'?'Back office pages (view only)':g}</th>`).join('')}</tr>
@@ -1803,7 +1827,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
    ${emp.map(u=>{const j=esc(JSON.stringify(u.n));return`<tr><td><b>${esc(u.n)}</b>${u.h?'':'<div class="low" style="font-size:12px">No PIN yet, cannot sign in</div>'}</td>${ACC_COLS.map(([k,t])=>`<td style="text-align:center"><input type="checkbox" style="width:auto" aria-label="${esc(u.n)}: ${t}" ${rsHas(k,u.n)?'checked':''} onchange="rsSet('${k}',${j},this.checked)"></td>`).join('')}</tr>`}).join('')}
    <tr><td class="mute">Everyone</td>${ACC_COLS.map(([k,t])=>{const all=emp.every(u=>rsHas(k,u.n));return`<td style="text-align:center"><button style="font-size:12px;padding:4px 8px" onclick="rsAll('${k}',${!all})">${all?'None':'All'}</button></td>`}).join('')}</tr>
    </tbody></table></div>`:'<div class="empty">No employees yet. Tap "Add staff, PINs and roles".</div>'}
-   <div style="display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:13px" class="mute">
+   <details class="sethelp"><summary>What do these boxes mean?</summary><div style="display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:13px" class="mute">
     <span><b>Item stats</b> shows an item's sales, profit and stock advice. Employees open it with the Stats button on the Inventory page, so tick Inventory too. Only admins can re-order from it.</span>
     <span><b>Back office pages</b> are view only for employees. Buttons that change things (edit items, prices, orders, closing the day, refunds) still need an admin.</span>
     <span><b>Add and edit items</b> lets them add new items and change names, prices, barcodes and other details (tick Inventory too). They cannot change stock quantities or delete items. Starting stock they enter for a new item waits for an admin to approve it under Inventory.</span>
@@ -1811,18 +1835,36 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
     <span><b>Receive stock</b> and <b>Count stock</b> add a button to their menu. What they enter waits for an admin to approve it under Inventory before stock changes.</span>
     <span><b>Change store</b> lets them switch the Register to another store. Without it they stay on the store it is set to. <b>Open cash drawer</b> lets them open the drawer from Register > More without a sale. The drawer still opens by itself for cash sales, cash in / out and cash returns. <b>Manual discounts</b> lets them type a % or $ discount on a sale. Without it they can still use coupon codes and reward points.</span>
     <span><b>See costs</b>: without it, unit costs are never sent to their device, and cost, profit and margin show as "–" on any page they can open.</span>
-    <span>Changes apply right away. An employee who is signed in sees them within a few seconds.</span></div></div>
-  <div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">End of day approval</h3>
+    <span>After you tap Save, an employee who is signed in sees the change within a few seconds.</span></div></details></div>
+  `;
+  else if(SETTAB==='stores')body=`<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">Your stores</h3>
+   <div style="overflow-x:auto"><table><thead><tr><th>Store name</th><th>Sales tax %</th><th>Auto sign-out</th></tr></thead><tbody>
+   ${S.locs.map((l,i)=>`<tr><td><input value="${esc(l.name)}" aria-label="Store name" onchange="locRename(${i},this.value)"></td><td><input type="number" step="0.001" min="0" style="width:110px" placeholder="${S.taxRate}" value="${l.tax??''}" aria-label="Sales tax % at ${esc(l.name)}" onchange="locTax(${i},this.value)"></td><td><select style="width:auto" aria-label="Auto sign-out at ${esc(l.name)}" onchange="locIdle(${i},this.value)">${IDLE_OPT.map(([v,t])=>`<option value="${v}" ${(l.idle!=null?l.idle:IDLE_MIN)===v?'selected':''}>${t}</option>`).join('')}</select></td></tr>`).join('')}
+   </tbody></table></div>
+   <div class="row" style="align-items:center;justify-content:flex-start;gap:10px"><label for="taxdef">Default sales tax % (used where a store's box is empty)</label><input id="taxdef" type="number" step="0.001" min="0" style="width:110px" value="${S.taxRate}" onchange="taxDef(this.value)"></div>
+   <span class="mute" style="font-size:13px">Auto sign-out: how long a register can sit without a tap or key press before Bill Bex signs the person out. Shorter is safer on a shared counter.</span></div>
+   ${setCard('Add, delete or copy prices between stores','Add a new store, remove one, or make one store\'s prices match another.','<button onclick="locModal()">Manage stores</button>')}
+   ${srvOn()?setCard('Tills (devices)','Link each computer to its store so employees always sell from the right store.','<button onclick="devModal()">Devices (tills)</button>'):''}`;
+  else if(SETTAB==='items')body=setCard('Categories','The tabs on the Register and the order they show in. '+catList().length+' categories.','<button onclick="catModal()">Categories</button>')
+   +setCard('Tags','Group items across categories for filters, bulk edits and promotions.','<button onclick="tagModal()">Tags</button>')
+   +setCard('Suppliers','Who you buy from, with email and phone for purchase orders. '+Object.keys(S.sup||{}).length+' suppliers.','<button onclick="supModal()">Suppliers</button>');
+  else if(SETTAB==='sales')body=`<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">End of day approval</h3>
    <label class="chk" style="font-size:16px"><input type="checkbox" style="width:auto" ${EAP().on?'checked':''} onchange="eapSet(this.checked)"> Z reports need admin approval when a drawer count is off</label>
    <div class="row" style="align-items:center;justify-content:flex-start;gap:10px"><label for="eaplim">Needs approval when over or short by more than</label><input id="eaplim" type="number" step="0.01" min="0" inputmode="decimal" style="width:110px" value="${EAP().lim.toFixed(2)}" ${EAP().on?'':'disabled'} onchange="eapLim(this.value)"></div>
    <span class="mute" style="font-size:13px">When it is on, any day where an employee's counted cash is off by more than this amount shows on the Dashboard until an admin opens its Z report and approves it. The day can't be closed before that. If the employee submits a new count, it needs approving again.</span></div>
-  ${srvOn()?eslPanel():''}
-  ${acctPanel()}${srvOn()?secPanel():''}
-  <div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:8px"><h3 style="margin:0">Auto sign-out</h3><span class="mute" style="font-size:13px">How long a register can sit without a tap or key press before Bill Bex signs the person out. Shorter is safer on a shared counter.</span>
-   ${S.locs.map((l,i)=>`<div class="row" style="align-items:center"><span>${esc(l.name)}</span><select style="width:auto" aria-label="Auto sign-out at ${esc(l.name)}" onchange="locIdle(${i},this.value)">${IDLE_OPT.map(([v,t])=>`<option value="${v}" ${(l.idle!=null?l.idle:IDLE_MIN)===v?'selected':''}>${t}</option>`).join('')}</select></div>`).join('')}</div>
-  <div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:8px"><h3 style="margin:0">Store settings</h3>
-   <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="locModal()">Locations and tax by store</button><button onclick="taxModal()">Default tax rate</button><button onclick="supModal()">Suppliers</button><button onclick="catModal()">Categories</button><button onclick="tagModal()">Tags</button><button onclick="rcModal()">Receipt design</button><button onclick="paxModal()">Card terminal</button><button onclick="tipSet()">Tips${TIP().on?' · on':''}</button><button onclick="prnModal()">Receipt printer</button><button onclick="promoModal()">Promotions</button><button onclick="onlineModal()">Online selling</button>${srvOn()?'<button onclick="srvExport()">Download a backup</button>':''}</div></div>
-  <div class="panel" style="margin-top:14px;display:flex;flex-direction:column;gap:8px;border-color:color-mix(in srgb,var(--bad) 40%,var(--line))"><h3 style="margin:0;color:var(--bad)">Delete data</h3><span class="mute" style="font-size:13px">Permanent. Download a backup first.</span><div><button style="color:var(--bad);border-color:var(--bad)" onclick="rpClear()">Delete sales history…</button></div></div>`}
+  `
+   +setCard('Tips','Tip buttons on the payment screen for card payments.'+(TIP().on?' <b>On</b>.':' Off.'),'<button onclick="tipSet()">Tips</button>')
+   +setCard('Promotions','Buy-X-get-Y, mix and match and percent-off deals that apply by themselves.','<button onclick="promoModal()">Promotions</button>')
+   +setCard('Receipt design','Logo, business name, addresses and the message at the bottom.','<button onclick="rcModal()">Receipt design</button>')
+   +setCard('Receipt printer','The printer and cash drawer on this computer.','<button onclick="prnModal()">Receipt printer</button>')
+   +setCard('Card terminal (PAX)','Send card amounts to the PAX terminal. Set on each computer.','<button onclick="paxModal()">Card terminal</button>');
+  else if(SETTAB==='labels')body=(srvOn()?eslPanel():'')+setCard('Online selling','WooCommerce, Uber Eats and DoorDash.','<button onclick="onlineModal()">Online selling</button>');
+  else if(SETTAB==='account')body=acctPanel()+secPanel();
+  else if(SETTAB==='data')body=(srvOn()?setCard('Download a backup','A copy of all your Bill Bex data. Keep one before big changes.','<button onclick="srvExport()">Download a backup</button>'):'')
+   +`<div class="panel" style="display:flex;flex-direction:column;gap:8px;border-color:color-mix(in srgb,var(--bad) 40%,var(--line))"><h3 style="margin:0;color:var(--bad)">Delete data</h3><span class="mute" style="font-size:13px">Permanent. Download a backup first.</span><div><button style="color:var(--bad);border-color:var(--bad)" onclick="rpClear()">Delete sales history…</button></div></div>`;
+  return`<div class="top"><div><div class="mute">Back office</div><h2>Settings</h2></div></div>
+  <div class="setwrap"><div class="setnav" role="tablist" aria-label="Settings sections">${secs.map(([k,t])=>`<button class="sn${k===SETTAB?' on':''}" role="tab" aria-selected="${k===SETTAB}" onclick="setTab('${k}')">${t}</button>`).join('')}</div>
+  <div class="setbody"><h3 class="settitle">${title}</h3>${body}${setSaveH()}</div></div>`}
 /* ---- end settings ---- */
 /* ---- PAX card terminal, through the Bill Bex Bridge on this computer ----
    The till can't talk to the terminal directly (a secure web page may not call plain addresses on the store network),
