@@ -1,13 +1,8 @@
 <# : batch portion
 @echo off
-setlocal
-title Bill Bex Bridge
 set "BB_SELF=%~f0"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "iex (${%~f0} | Out-String)"
-echo.
-echo Bill Bex Bridge stopped. Press any key to close this window.
-pause >nul
-goto :EOF
+start "" powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "iex (${%~f0} | Out-String)"
+exit /b
 #>
 # ---------------------------------------------------------------------------------------------
 # Bill Bex Bridge
@@ -21,9 +16,11 @@ goto :EOF
 #   and approved / declined, the last 4 digits, card type and approval code come back.
 # - Settings and a log are kept in %APPDATA%\BillBexBridge.
 # Needs Windows 10 or 11. Nothing to install: double-click this file. It also starts with Windows.
+# Runs in the background with no window: an orange "B" icon by the clock shows it is running.
+# If it is stopped, Bill Bex starts it again by itself (billbex-bridge: link registered below).
 # ---------------------------------------------------------------------------------------------
 $ErrorActionPreference = 'Stop'
-$Ver  = '1.2'
+$Ver  = '1.3'
 $Port = 17890
 $Dir  = Join-Path $env:APPDATA 'BillBexBridge'
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
@@ -55,6 +52,14 @@ try {
   if ((Test-Path $home2) -and -not (Test-Path $auto)) {
     Set-Content -Path $auto -Encoding ASCII -Value ('@start "" /min "' + $home2 + '"')
     Log 'The Bridge will now start by itself when Windows starts.'
+  }
+  # billbex-bridge: link, so Bill Bex can start the Bridge again if it was stopped (this user only, no admin needed)
+  if (Test-Path $home2) {
+    $pk = 'HKCU:\Software\Classes\billbex-bridge'
+    New-Item -Path ($pk + '\shell\open\command') -Force | Out-Null
+    Set-ItemProperty -Path $pk -Name '(default)' -Value 'URL:Bill Bex Bridge'
+    New-ItemProperty -Path $pk -Name 'URL Protocol' -Value '' -PropertyType String -Force | Out-Null
+    Set-ItemProperty -Path ($pk + '\shell\open\command') -Name '(default)' -Value ('"' + $env:ComSpec + '" /c "' + $home2 + '"')
   }
 } catch { Log ('Could not set up automatic start: ' + $_.Exception.Message) }
 
@@ -219,6 +224,8 @@ function Handle($client) {
     if ($got -gt 0) { try { $body = [string]::new($cb, 0, $got) | ConvertFrom-Json } catch { $body = $null } }
   }
   $o = [string]$hd['origin']
+  # A newer copy of the Bridge on this computer asks this one to stop (programs send no Origin; web pages always do on POST)
+  if ($method -eq 'POST' -and $path -eq '/quit' -and -not $o) { Log 'Stopping: a newer copy of the Bridge is starting.'; Reply $st 200 @{ ok = $true } ''; $global:BBQuit = $true; return }
   if ($o -and -not (AllowedOrigin $o)) { Log ('Refused a request from ' + $o); Reply $st 403 @{ ok = $false; error = 'Not allowed' } ''; return }
   if ($method -eq 'OPTIONS') { Reply $st 204 $null $o; return }
   try {
@@ -259,11 +266,57 @@ function Handle($client) {
   }
 }
 
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+function Note([string]$m) { [void][System.Windows.Forms.MessageBox]::Show($m, 'Bill Bex Bridge') }
+
+$global:BBQuit = $false
 $L = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $Port)
-try { $L.Start() } catch { Log ('The Bill Bex Bridge is already running on this computer (port ' + $Port + ' is in use).'); Start-Sleep -Seconds 6; return }
-Log ('Bill Bex Bridge ' + $Ver + ' is running. Keep this window open (you can minimise it).')
+try { $L.Start() } catch {
+  # Already running: ask that copy to stop so this (possibly newer) copy takes over
+  $old = 0
+  try { $wc = New-Object Net.WebClient; [void]$wc.UploadString(('http://127.0.0.1:' + $Port + '/quit'), '') } catch { $old = 1 }
+  Start-Sleep -Milliseconds 1500
+  try { $L = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $Port); $L.Start() } catch {
+    Log ('Port ' + $Port + ' is in use; could not start.')
+    if ($old) { Note 'An older Bill Bex Bridge is still open on this computer. Close its black window, then open the Bridge again.' }
+    else { Note 'The Bill Bex Bridge is already running on this computer.' }
+    return
+  }
+}
+
+# Icon by the clock: shows the Bridge is running; right-click for the log or to stop it
+$Tray = New-Object System.Windows.Forms.NotifyIcon
+try {
+  $bmp = New-Object System.Drawing.Bitmap 32, 32
+  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'
+  $g.FillEllipse((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(191, 78, 0))), 0, 0, 31, 31)
+  $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
+  $g.DrawString('B', (New-Object System.Drawing.Font('Segoe UI', 19, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)), [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(0, 1, 32, 32)), $sf)
+  $g.Dispose(); $Tray.Icon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
+} catch { $Tray.Icon = [System.Drawing.SystemIcons]::Application }
+$Tray.Text = 'Bill Bex Bridge ' + $Ver + ' is running'
+$Menu = New-Object System.Windows.Forms.ContextMenuStrip
+($Menu.Items.Add('Bill Bex Bridge ' + $Ver + ' is running')).Enabled = $false
+[void]$Menu.Items.Add('Open the log', $null, { Start-Process notepad.exe $LogFile })
+[void]$Menu.Items.Add('Stop the Bridge', $null, {
+  $a = [System.Windows.Forms.MessageBox]::Show('Stop the Bill Bex Bridge? Card payments, receipts and the cash drawer will not work until it starts again. Bill Bex starts it again by itself when it is needed.', 'Bill Bex Bridge', 'YesNo', 'Warning')
+  if ($a -eq 'Yes') { $global:BBQuit = $true }
+})
+$Tray.ContextMenuStrip = $Menu
+$Tray.Visible = $true
+
+Log ('Bill Bex Bridge ' + $Ver + ' is running in the background (orange B icon by the clock).')
 if ($Cfg.ip) { Log ('Card terminal: ' + $Cfg.ip + ':' + $Cfg.port + ' (' + $Cfg.mode + ')') } else { Log 'Card terminal not set yet. In Bill Bex go to Settings > Card terminal.' }
-while ($true) {
-  $cl = $L.AcceptTcpClient()
-  try { Handle $cl } catch { Log ('Problem: ' + $_.Exception.Message) } finally { $cl.Close() }
+try {
+  while (-not $global:BBQuit) {
+    [System.Windows.Forms.Application]::DoEvents()
+    if ($L.Pending()) {
+      $cl = $L.AcceptTcpClient()
+      try { Handle $cl } catch { Log ('Problem: ' + $_.Exception.Message) } finally { $cl.Close() }
+    } else { Start-Sleep -Milliseconds 50 }
+  }
+} finally {
+  Log 'Bill Bex Bridge stopped.'
+  try { $L.Stop() } catch {}
+  $Tray.Visible = $false; $Tray.Dispose()
 }

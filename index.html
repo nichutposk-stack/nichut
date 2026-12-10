@@ -1874,10 +1874,16 @@ const BRIDGE='http://127.0.0.1:17890';
 let PAX={on:0,ip:'',port:10009,mode:'http'};try{Object.assign(PAX,JSON.parse(localStorage.getItem('till-pax'))||{})}catch(e){}
 const paxOn=()=>!!(PAX.on&&PAX.ip);
 let tCard=null,tRetry=null,tManual=null,tBack=null; // tCard: approved terminal payment waiting to be recorded with the sale
+let brStart=0; // last time Bill Bex tried to start a stopped Bridge
+const brFetch=(path,body)=>fetch(BRIDGE+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,targetAddressSpace:'local'});
 async function br(path,body){
-  let r;try{r=await fetch(BRIDGE+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,targetAddressSpace:'local'})}
-  catch(e){throw new Error("Can't reach the Bill Bex Bridge on this computer. Make sure it is running (it starts with Windows), and if Chrome asks, allow Bill Bex to connect to apps on this device.")}
-  if(r.status===404)throw new Error('Your Bill Bex Bridge is an older version. Download it again (Settings > Card terminal), close the old Bridge window and run the new one.');
+  let r;try{r=await brFetch(path,body)}
+  catch(e){ // Bridge not running (closed or stopped): start it with its billbex-bridge: link (Bridge 1.3+), then try again
+    if(Date.now()-brStart>30000){brStart=Date.now();toast('Starting the Bill Bex Bridge…');
+      try{const a=document.createElement('a');a.href='billbex-bridge:start';a.style.display='none';document.body.appendChild(a);a.click();a.remove()}catch(_){}
+      for(let i=0;i<10&&!r;i++){await new Promise(z=>setTimeout(z,1000));try{r=await brFetch(path,body)}catch(_){}}}
+    if(!r)throw new Error("Can't reach the Bill Bex Bridge on this computer. If Chrome asked to open Bill Bex Bridge, choose Open (tick Always allow), then try again. If it still doesn't work, download the Bridge again from Settings > Card terminal and open it.")}
+  if(r.status===404)throw new Error('Your Bill Bex Bridge is an older version. Close the old black Bridge window, then download the Bridge again (Settings > Card terminal) and open it.');
   const j=await r.json().catch(()=>null);if(!j)throw new Error('The Bill Bex Bridge gave an answer Bill Bex could not read.');
   if(j.ok===false)throw new Error(j.error||j.message||'The card terminal reported a problem.');return j}
 const cardInfo=r=>({l4:r.last4||'',type:r.cardType||'',auth:r.auth||'',ref:r.hostRef||'',txn:r.txn||'',entry:r.entry||''});
@@ -1922,7 +1928,7 @@ function paxModal(){modal(`<b>Card terminal (PAX)</b>
   <button class="pri big" onclick="paxSave()">Save and test</button>
   <a href="/bridge/BillBexBridge.cmd" download style="color:var(--acc);font-weight:600">Download the Bill Bex Bridge for Windows</a>
   <ol class="mute" style="font-size:13px;margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
-   <li>On the computer that runs Bill Bex, download the Bridge and double-click it. If Windows warns, choose <b>More info</b> then <b>Run anyway</b>. A small window opens; you can minimise it. It starts by itself with Windows from then on.</li>
+   <li>On the computer that runs Bill Bex, download the Bridge and double-click it. If Windows warns, choose <b>More info</b> then <b>Run anyway</b>. It runs in the background with no window: an orange <b>B</b> icon by the clock shows it is running. It starts with Windows, and if it is ever stopped Bill Bex starts it again (if Chrome asks to open Bill Bex Bridge, tick <b>Always allow</b> and choose <b>Open</b>).</li>
    <li>On the PAX, note its IP address and make sure its ECR / POS connection is <b>HTTP GET</b> (or TCP/IP), port 10009. Your payment company may need to set it to semi-integrated ("External POS") mode, the same as for KORONA.</li>
    <li>Give the PAX a fixed IP in your router if you can, so it doesn't change.</li>
    <li>Enter the IP here and tap <b>Save and test</b>. If Chrome asks to let Bill Bex connect to apps on this device, choose <b>Allow</b>.</li></ol>
