@@ -20,7 +20,7 @@ exit /b
 # If it is stopped, Bill Bex starts it again by itself (billbex-bridge: link registered below).
 # ---------------------------------------------------------------------------------------------
 $ErrorActionPreference = 'Stop'
-$Ver  = '1.3.2'
+$Ver  = '1.4'
 $Port = 17890
 $Dir  = Join-Path $env:APPDATA 'BillBexBridge'
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
@@ -90,16 +90,40 @@ function Unpack([byte[]]$r) {
   if ($e -lt 0) { $e = $s.Length }
   return ,($s.Substring($i + 1, $e - $i - 1).Split($FS))
 }
+# Connection types, the same names as on the PAX (ECR / POS communication setting)
+$Modes = @{ tcp = 'TCP/IP'; ssl = 'SSL'; http = 'HTTP GET'; httppost = 'HTTP POST'; https = 'HTTPS GET'; httpspost = 'HTTPS POST' }
+# PAX terminals use their own (self-signed) certificate for SSL / HTTPS, so it can't be checked against a public authority.
+# The connection is still encrypted, and only goes to the IP address set in Bill Bex on the store network.
+Add-Type -TypeDefinition @'
+using System; using System.IO; using System.Net; using System.Net.Security; using System.Security.Authentication; using System.Security.Cryptography.X509Certificates;
+public static class BBTls {
+  static bool Ok(object s, X509Certificate c, X509Chain ch, SslPolicyErrors e) { return true; }
+  public static RemoteCertificateValidationCallback Cb = new RemoteCertificateValidationCallback(Ok);
+  public static Stream Wrap(Stream st, string host) {
+    SslStream s = new SslStream(st, false, Cb);
+    s.AuthenticateAsClient(host, null, SslProtocols.Tls12 | SslProtocols.Tls11 | SslProtocols.Tls, false);
+    return s;
+  }
+}
+'@
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls11 -bor [Net.SecurityProtocolType]::Tls } catch {}
+
 function SendPax([byte[]]$pkt, [int]$ms) {
   if (-not $Cfg.ip) { throw 'The card terminal IP address is not set. Set it in Bill Bex: Settings > Card terminal.' }
-  if ($Cfg.mode -eq 'tcp') {
+  $m = [string]$Cfg.mode; if (-not $Modes.ContainsKey($m)) { $m = 'http' }
+  $name = $Modes[$m]
+  if ($m -eq 'tcp' -or $m -eq 'ssl') {
     $c = New-Object Net.Sockets.TcpClient
     try {
       $ar = $c.BeginConnect($Cfg.ip, [int]$Cfg.port, $null, $null)
       if (-not $ar.AsyncWaitHandle.WaitOne(5000)) { throw ("Can't reach the card terminal at " + $Cfg.ip + ':' + $Cfg.port + '. Check its IP address and that it is on.') }
       $c.EndConnect($ar)
-      $st = $c.GetStream(); $st.ReadTimeout = $ms
-      $st.Write($pkt, 0, $pkt.Length)
+      $st = $c.GetStream(); $st.ReadTimeout = $ms; $st.WriteTimeout = 10000
+      if ($m -eq 'ssl') {
+        try { $st = [BBTls]::Wrap($st, [string]$Cfg.ip); $st.ReadTimeout = $ms }
+        catch { throw ("The card terminal at " + $Cfg.ip + ':' + $Cfg.port + " didn't accept an SSL connection. Check its connection type. (" + $_.Exception.Message + ')') }
+      }
+      $st.Write($pkt, 0, $pkt.Length); $st.Flush()
       $buf = New-Object System.Collections.Generic.List[byte]
       $tmp = New-Object byte[] 4096
       $end = (Get-Date).AddMilliseconds($ms)
@@ -111,15 +135,26 @@ function SendPax([byte[]]$pkt, [int]$ms) {
         $a = $buf.ToArray(); $p = [Array]::IndexOf($a, [byte]2)
         if ($p -ge 0) { $q = [Array]::IndexOf($a, [byte]3, $p); if ($q -ge 0 -and $a.Length -gt $q + 1) { break } }
       }
-      if ($buf.Count -eq 0) { throw 'No answer from the card terminal.' }
+      if ($buf.Count -eq 0) { throw ('No answer from the card terminal (' + $name + '). Check its connection type.') }
       return ,$buf.ToArray()
     } finally { $c.Close() }
   } else {
-    $u = 'http://' + $Cfg.ip + ':' + $Cfg.port + '/?' + [Convert]::ToBase64String($pkt)
+    $scheme = $(if ($m -like 'https*') { 'https' } else { 'http' })
+    $b64 = [Convert]::ToBase64String($pkt)
+    $post = ($m -like '*post')
+    $u = $scheme + '://' + $Cfg.ip + ':' + $Cfg.port + '/' + $(if ($post) { '' } else { '?' + $b64 })
     $rq = [Net.HttpWebRequest]::Create($u)
     $rq.Timeout = $ms; $rq.ReadWriteTimeout = $ms; $rq.KeepAlive = $false
-    try { $rs = $rq.GetResponse() }
-    catch { throw ("Can't reach the card terminal at " + $Cfg.ip + ':' + $Cfg.port + '. Check its IP address, that it is on, and that its connection type is HTTP GET. (' + $_.Exception.Message + ')') }
+    if ($scheme -eq 'https') { $rq.ServerCertificateValidationCallback = [BBTls]::Cb }
+    try {
+      if ($post) {
+        $rq.Method = 'POST'; $rq.ContentType = 'text/plain'
+        $pb = [Text.Encoding]::ASCII.GetBytes($b64); $rq.ContentLength = $pb.Length
+        $rs0 = $rq.GetRequestStream(); $rs0.Write($pb, 0, $pb.Length); $rs0.Close()
+      }
+      $rs = $rq.GetResponse()
+    }
+    catch { throw ("Can't reach the card terminal at " + $Cfg.ip + ':' + $Cfg.port + ' using ' + $name + '. Check its IP address, that it is on, and its connection type. (' + $_.Exception.Message + ')') }
     $mem = New-Object IO.MemoryStream
     $rs.GetResponseStream().CopyTo($mem); $rs.Close()
     return ,$mem.ToArray()
@@ -133,10 +168,24 @@ function Sub([string]$v) { return ,($v.Split($US)) }
 $CardTypes = @{ '01' = 'Visa'; '02' = 'Mastercard'; '03' = 'Amex'; '04' = 'Discover'; '05' = 'Diners'; '06' = 'enRoute'; '07' = 'JCB'; '08' = 'RevolutionCard'; '09' = 'Visa Fleet'; '10' = 'Mastercard Fleet'; '11' = 'Fleetone'; '12' = 'Fleetwide'; '13' = 'Fuelman'; '14' = 'Gascard'; '15' = 'Voyager'; '16' = 'Wright Express'; '17' = 'Interac'; '18' = 'CUP'; '99' = 'Other' }
 $EntryModes = @{ '0' = 'Manual'; '1' = 'Swipe'; '2' = 'Contactless'; '3' = 'Scanner'; '4' = 'Chip'; '5' = 'Chip fallback swipe' }
 
-function PaxInit {
-  $r = Ans (Unpack (SendPax (Pack @('A00', $Cfg.ver)) 15000))
+function PaxInit([int]$ms = 15000) {
+  $r = Ans (Unpack (SendPax (Pack @('A00', $Cfg.ver)) $ms))
   $ok = (Part $r 2) -eq '000000'
   return @{ ok = $ok; code = (Part $r 2); message = (Part $r 3); serial = (Part $r 4); model = (Part $r 5) }
+}
+# Try every connection type until the terminal answers, and keep the one that works
+function PaxDetect {
+  $keep = $Cfg.mode; $tried = @()
+  foreach ($m in 'tcp', 'http', 'ssl', 'https', 'httppost', 'httpspost') {
+    $Cfg.mode = $m
+    try {
+      $r = PaxInit 6000
+      SaveCfg; Log ('Card terminal answers on ' + $Modes[$m])
+      $r.mode = $m; $r.modeName = $Modes[$m]; return $r
+    } catch { $tried += ($Modes[$m] + ': ' + $_.Exception.Message) }
+  }
+  $Cfg.mode = $keep
+  throw ("The card terminal at " + $Cfg.ip + ':' + $Cfg.port + " didn't answer on any connection type. Check its IP address and port, and that it is on and not busy with a payment.")
 }
 function PaxCredit([string]$type, [int]$cents, [string]$ref) {
   # T00 DoCredit: command, version, transaction type (01 sale, 02 return), amount in cents,
@@ -244,9 +293,9 @@ function Handle($client) {
       $ip = [string]$body.ip
       if ($ip -notmatch '^[A-Za-z0-9.-]{1,100}$') { Reply $st 200 @{ ok = $false; error = 'Enter the terminal IP address, for example 192.168.1.50' } $o; return }
       $pt = 10009; if ([string]$body.port -match '^\d{1,5}$') { $pt = [int]$body.port }
-      $Cfg.ip = $ip; $Cfg.port = $pt; $Cfg.mode = $(if ($body.mode -eq 'tcp') { 'tcp' } else { 'http' })
+      $Cfg.ip = $ip; $Cfg.port = $pt; if ($Modes.ContainsKey([string]$body.mode)) { $Cfg.mode = [string]$body.mode }
       if ([string]$body.ver -match '^\d\.\d{1,3}$') { $Cfg.ver = [string]$body.ver }
-      SaveCfg; Log ('Card terminal set to ' + $Cfg.ip + ':' + $Cfg.port + ' (' + $Cfg.mode + ')')
+      SaveCfg; Log ('Card terminal set to ' + $Cfg.ip + ':' + $Cfg.port + ' (' + $Modes[[string]$Cfg.mode] + ')')
       Reply $st 200 @{ ok = $true } $o; return
     }
     if ($method -eq 'GET' -and $path -eq '/printers') { Reply $st 200 @{ ok = $true; printers = (Printers) } $o; return }
@@ -260,6 +309,7 @@ function Handle($client) {
       RawPrint ([string]$body.printer) ([byte[]](0x1B, 0x70, $pin, 0x19, 0xFA)); Log 'Cash drawer opened'; Reply $st 200 @{ ok = $true } $o; return
     }
     if ($method -eq 'POST' -and $path -eq '/pax/init') { Reply $st 200 (PaxInit) $o; return }
+    if ($method -eq 'POST' -and $path -eq '/pax/detect') { Reply $st 200 (PaxDetect) $o; return }
     if ($method -eq 'POST' -and $path -eq '/pax/sale') {
       $cents = 0; if ([string]$body.cents -match '^\d{1,9}$') { $cents = [int]$body.cents }
       if ($cents -lt 1) { Reply $st 200 @{ ok = $false; error = 'Invalid amount' } $o; return }
