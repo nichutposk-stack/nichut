@@ -994,7 +994,7 @@ function ddiff(a,b){if(isO(a)&&isO(b)){const o={};let any=false;for(const k in b
 async function api(m,u,b){const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json',...(stok?{Authorization:'Bearer '+stok}:{})},body:b?JSON.stringify(b):undefined});
   let j={};try{j=await r.json()}catch(e){}if(r.status===401&&j.link&&u!=='/api/link'){try{localStorage.removeItem('bb-dev')}catch(e){}DEV='';SRV={ok:true,link:1};me=null;stok='';render();return{ok:false,status:401,j}}if(r.status===401&&stok&&u!=='/api/login')srvLost();return{ok:r.ok,status:r.status,j}}
 async function srvStatus(){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),70000);const r=await fetch('/api/status',{signal:c.signal,cache:'no-store'});clearTimeout(t);
-  if(!r.ok)throw 0;const j=await r.json();if(!j||!j.ok)throw 0;SRV=j;return true}catch(e){return false}}
+  if(!r.ok)throw 0;const j=await r.json();if(!j||!j.ok)throw 0;SRV=j;hwApply();return true}catch(e){return false}}
 async function srvInit(){
   if(srvState==='off'){cloudInit();return}
   if(!(await srvStatus())){srvState='off';render();cloudInit();return}
@@ -1028,7 +1028,7 @@ async function srvPush(){
   }catch(e){ok=false;if(stok){cset('Not saved yet, retrying…');clearTimeout(ctimer);ctimer=setTimeout(()=>{ctimer=0;srvPush()},10000)}}
   pushing=false;if(again){again=false;return srvPush()}return ok}
 async function srvFlush(){clearTimeout(ctimer);ctimer=0;if(sdirty||pushing)await srvPush()}
-async function srvSignIn(j){if(j.dev){DEV=j.dev;BIZ=j.biz||'main';try{localStorage.setItem('bb-dev',DEV);localStorage.setItem('bb-biz',BIZ)}catch(e){}}stok=j.token;me=j.me;try{sessionStorage.setItem('till-tok',stok);sessionStorage.setItem('till-me',JSON.stringify(me))}catch(e){}
+async function srvSignIn(j){setTimeout(hwFirst,1500);if(j.dev){DEV=j.dev;BIZ=j.biz||'main';try{localStorage.setItem('bb-dev',DEV);localStorage.setItem('bb-biz',BIZ)}catch(e){}}stok=j.token;me=j.me;try{sessionStorage.setItem('till-tok',stok);sessionStorage.setItem('till-me',JSON.stringify(me))}catch(e){}
   lk={u:null,pin:'',msg:''};fails=0;if(!(await srvLoadAll()))return;cashier=me.n;if(!canSee(view))view='sell';poke();startPoll();render()}
 function srvLost(){stok='';me=null;clearInterval(spollT);try{sessionStorage.removeItem('till-tok');sessionStorage.removeItem('till-me')}catch(e){}closeM();render();toast('Signed out. Please sign in again.')}
 async function srvUsers(b){await srvFlush();const r=await api('POST','/api/users',b).catch(()=>null);
@@ -1938,13 +1938,25 @@ function paxModal(){modal(`<b>Card terminal (PAX)</b>
 async function paxSave(){
   const want=$('#pxmd').value,auto=want==='auto'||!PAXMODES.some(m=>m[0]===want);
   PAX={on:$('#pxon').checked?1:0,ip:$('#pxip').value.trim(),port:parseInt($('#pxpt').value)||10009,mode:auto?(PAX.mode||'http'):want};
-  try{localStorage.setItem('till-pax',JSON.stringify(PAX))}catch(e){}
+  try{localStorage.setItem('till-pax',JSON.stringify(PAX))}catch(e){}hwPush();
   const st=$('#pxst');if(!PAX.ip){st.textContent='Saved. Enter the terminal IP address to use it.';return}
   st.textContent=auto?'Trying each connection type, this can take up to a minute…':'Testing the connection…';
   try{await br('/config',{ip:PAX.ip,port:PAX.port,mode:PAX.mode});const r=await br(auto?'/pax/detect':'/pax/init',{});
-    if(auto&&r.mode){PAX.mode=r.mode;try{localStorage.setItem('till-pax',JSON.stringify(PAX))}catch(e){}const sel=$('#pxmd');if(sel)sel.value=r.mode}
+    if(auto&&r.mode){PAX.mode=r.mode;try{localStorage.setItem('till-pax',JSON.stringify(PAX))}catch(e){}hwPush();const sel=$('#pxmd');if(sel)sel.value=r.mode}
     st.innerHTML=`<b style="color:var(--good)">✓ Connected to ${esc(r.model||'the PAX terminal')}${r.serial?' (serial '+esc(r.serial)+')':''}${auto&&r.modeName?' using '+esc(r.modeName):''}.</b>${PAX.on?' Card payments in Bill Bex on this computer now go to the terminal.':' Tick "Use the card terminal with Bill Bex on this computer" and save to switch it on.'}`}
   catch(e){st.innerHTML='<span class="low">'+esc(e.message)+'</span>'}}
+/* ---- This till's card terminal and printer settings, kept in Bill Bex too ----
+   Each till (device) has its own: an admin can see and change them for every store in Settings > Devices,
+   and a till gets them back from Bill Bex if Chrome's data is cleared. Bill Bex's copy wins when the till starts. */
+function hwApply(){try{const h=SRV&&SRV.dev&&SRV.dev.hw;if(!h)return;
+  if(h.pax){PAX={...PAX,...h.pax};localStorage.setItem('till-pax',JSON.stringify(PAX))}
+  if(h.prn){PRN={...PRN,...h.prn};localStorage.setItem('till-prn',JSON.stringify(PRN))}}catch(e){}}
+const hwNow=()=>({pax:{on:PAX.on?1:0,ip:PAX.ip||'',port:PAX.port||10009,mode:PAX.mode||'http'},prn:{...PRN}});
+async function hwPush(){try{if(!srvOn()||!SRV||!SRV.dev||!isAdmin())return;const h=hwNow(),r=await api('POST','/api/dev/hw',{hw:h});if(r&&r.ok)SRV.dev.hw={...h,at:Date.now()}}catch(e){}}
+// A till set up before this existed: copy its settings into Bill Bex the first time an admin signs in on it
+function hwFirst(){try{if(SRV&&SRV.dev&&!SRV.dev.hw&&(PAX.ip||PRN.on))hwPush()}catch(e){}}
+const MODENAME=m=>(PAXMODES.find(x=>x[0]===m)||[0,'HTTP GET'])[1];
+const hwSum=h=>{const p=h&&h.pax,q=h&&h.prn;return(p&&p.ip?'Card terminal '+p.ip+':'+p.port+' · '+MODENAME(p.mode)+(p.on?'':' (off)'):'No card terminal')+' · '+(q&&q.on?'Printer '+(q.cx==='ip'?q.ip:q.cx==='cloud'?'cloud':q.name||'USB'):'No printer')};
 /* ---- end PAX ---- */
 /* =====================================================================================================
    More features: gift cards & store credit, returns & exchanges, promotions, variants, receipt printer
@@ -2208,7 +2220,7 @@ async function prnCloudNew(){try{const r=await api('POST','/api/print/new',{});p
 async function prnSave(t){prnKeep();
   if(t===1){const w=PRN.w||48;if(await prnLines([['B','BILL BEX'],'Test print',new Date().toLocaleString(),'-'.repeat(w),'If you can read this, the printer works.','Special letters: é ñ ü £',''],false))toast(PRN.cx==='cloud'?'Test queued: the printer picks it up within a few seconds':'Test sent to the printer')}
   else if(t===2){try{await prnKick();toast('Drawer opened')}catch(e){toast('Cash drawer: '+e.message)}}
-  else{closeM();toast('Saved')}}
+  else{closeM();toast('Saved');hwPush()}}
 
 /* ---- Email and text receipts ---- */
 function sendRcpt(no,via){const s=S.sales.find(x=>x.no==no);if(!s)return;
@@ -2827,12 +2839,37 @@ function bizBanner(){const b=BZ();if(!me||!b||b.legacy)return'';
   return''}
 async function devModal(){modal('<b>Devices</b><span class="mute">Loading…</span>');const r=await api('GET','/api/dev').catch(()=>null);
   if(!r||!r.ok){modal(`<b>Devices</b><div class="low">${esc((r&&r.j.error)||'Cannot reach Bill Bex')}</div><button onclick="closeM()">Close</button>`);return}
-  const D=r.j.devs,byLoc=l=>D.filter(d=>d.loc===l).length,seen=t=>!t?'never':Date.now()-t<3e5?'now':new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const D=DEVS=r.j.devs,byLoc=l=>D.filter(d=>d.loc===l).length,seen=t=>!t?'never':Date.now()-t<3e5?'now':new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   modal(`<b>Devices (tills)</b><span class="mute">Every till is linked to one store. ${BZ().legacy?'':'Your plan allows up to '+r.j.dps+' tills per store.'} Remove tills you no longer use.</span>
   <div style="display:flex;flex-direction:column;gap:8px;max-height:48vh;overflow:auto">${D.map(d=>`<div class="panel" style="padding:8px 12px;display:flex;flex-direction:column;gap:6px"><div class="row" style="align-items:center;gap:6px"><input value="${esc(d.name||'Till')}" aria-label="Till name" style="flex:1" onchange="devEdit('${d.id}',{name:this.value})">${d.me?'<span class="tg">This till</span>':''}</div>
-    <div class="row" style="align-items:center;gap:6px;font-size:13px"><select aria-label="Store" style="width:auto" onchange="devEdit('${d.id}',{loc:this.value})">${S.locs.map(l=>`<option value="${l.id}" ${l.id===d.loc?'selected':''}>${esc(l.name)}</option>`).join('')}</select><span class="mute">Last used ${seen(d.seen)}${d.ip?' · '+esc(d.ip):''}</span>${d.me?'':`<button class="x" style="color:var(--warn)" onclick="devEdit('${d.id}',{remove:1})">Remove</button>`}</div></div>`).join('')||'<div class="empty">No tills linked yet.</div>'}</div>
+    <div class="row" style="align-items:center;gap:6px;font-size:13px"><select aria-label="Store" style="width:auto" onchange="devEdit('${d.id}',{loc:this.value})">${S.locs.map(l=>`<option value="${l.id}" ${l.id===d.loc?'selected':''}>${esc(l.name)}</option>`).join('')}</select><span class="mute">Last used ${seen(d.seen)}${d.ip?' · '+esc(d.ip):''}</span>${d.me?'':`<button class="x" style="color:var(--warn)" onclick="devEdit('${d.id}',{remove:1})">Remove</button>`}</div>
+    <div class="row" style="align-items:center;gap:6px;font-size:13px"><span class="mute" style="flex:1">${esc(hwSum(d.hw))}</span><button onclick="devHw('${d.id}')">Card terminal & printer</button></div></div>`).join('')||'<div class="empty">No tills linked yet.</div>'}</div>
   <b>Link a new till</b><div class="two"><select id="dvl">${S.locs.map(l=>`<option value="${l.id}">${esc(l.name)} (${byLoc(l.id)} till${byLoc(l.id)===1?'':'s'})</option>`).join('')}</select><button class="pri" onclick="devCode()">Make a link code</button></div><div id="dvc"></div>
   <button onclick="closeM()">Done</button>`)}
+let DEVS=[];
+// Admin: one till's card terminal and receipt printer, from any computer
+function devHw(id){const d=DEVS.find(x=>x.id===id);if(!d)return;const h=d.hw||{},p={on:0,ip:'',port:10009,mode:'http',...(h.pax||{})},q={on:0,name:'',w:48,auto:0,drawer:1,cx:'win',lang:'escpos',ip:'',port:9100,pin:2,cid:'',...(h.prn||{})};
+  const loc=(S.locs.find(l=>l.id===d.loc)||{}).name||'';
+  modal(`<b>${esc(d.name||'Till')}${loc?' · '+esc(loc):''}</b><span class="mute">Card terminal and receipt printer for this till only. The till picks up changes the next time Bill Bex opens or reloads on it.</span>
+  <b>Card terminal (PAX)</b>
+  <label class="chk"><input id="dhpon" type="checkbox" ${p.on?'checked':''}> Use the card terminal on this till</label>
+  <div class="two"><div><label class="f" for="dhpip">Terminal IP address</label><input id="dhpip" placeholder="e.g. 10.1.10.91" value="${esc(p.ip)}"></div><div><label class="f" for="dhppt">Port</label><input id="dhppt" type="number" min="1" max="65535" value="${p.port}"></div></div>
+  <label class="f" for="dhpmd">Connection type</label><select id="dhpmd">${PAXMODES.map(([v,t])=>`<option value="${v}" ${p.mode===v?'selected':''}>${t}</option>`).join('')}</select>
+  <span class="mute" style="font-size:13px">To test the terminal or find the connection type automatically, use Settings › Card terminal on the till itself.</span>
+  <b>Receipt printer</b>
+  <label class="chk"><input id="dhron" type="checkbox" ${q.on?'checked':''}> Use a receipt printer</label>
+  <label class="f" for="dhrcx">How it is connected</label><select id="dhrcx">${[['win','USB / installed on the till computer'],['ip','Network printer by IP address'],['cloud','Cloud printer']].map(([v,t])=>`<option value="${v}" ${q.cx===v?'selected':''}>${t}</option>`).join('')}</select>
+  <div class="two"><div><label class="f" for="dhrnm">Printer name (USB)</label><input id="dhrnm" value="${esc(q.name)}"></div><div><label class="f" for="dhrip">Printer IP (network)</label><input id="dhrip" placeholder="192.168.1.60" value="${esc(q.ip)}"></div></div>
+  <label class="f" for="dhrw">Paper width</label><select id="dhrw"><option value="48" ${q.w!=32?'selected':''}>80 mm</option><option value="32" ${q.w==32?'selected':''}>58 mm</option></select>
+  <label class="chk"><input id="dhra" type="checkbox" ${q.auto?'checked':''}> Print a receipt after every sale</label>
+  <label class="chk"><input id="dhrd" type="checkbox" ${q.drawer?'checked':''}> Open the cash drawer for cash</label>
+  <button class="pri big" onclick="devHwSave('${id}')">Save</button><button onclick="devModal()">Back</button>`)}
+async function devHwSave(id){const d=DEVS.find(x=>x.id===id);if(!d)return;const h=d.hw||{},v=x=>$(x).value.trim(),ip=v('#dhpip');
+  if(ip&&!/^[A-Za-z0-9.-]+$/.test(ip)){toast('Enter the terminal IP address, for example 10.1.10.91');return}
+  const hw={pax:{on:$('#dhpon').checked?1:0,ip,port:parseInt(v('#dhppt'))||10009,mode:$('#dhpmd').value},
+    prn:{...(h.prn||{}),on:$('#dhron').checked?1:0,cx:$('#dhrcx').value,name:v('#dhrnm'),ip:v('#dhrip'),w:+$('#dhrw').value,auto:$('#dhra').checked?1:0,drawer:$('#dhrd').checked?1:0}};
+  const r=await api('POST','/api/dev/edit',{id,hw}).catch(()=>null);if(!r||!r.ok){toast((r&&r.j&&r.j.error)||'Cannot reach Bill Bex');return}
+  if(d.me){if(SRV&&SRV.dev)SRV.dev.hw=hw;hwApply()}toast('Saved');devModal()}
 async function devCode(){const r=await api('POST','/api/dev/code',{loc:$('#dvl').value}).catch(()=>null),el=$('#dvc');if(!r||!r.ok){el.innerHTML=`<div class="low">${esc((r&&r.j.error)||'Cannot reach Bill Bex')}</div>`;return}
   el.innerHTML=`<div class="panel" style="text-align:center;padding:12px"><div class="mute" style="font-size:13px">On the new till, open <b>${esc(location.origin)}/pos#link</b> and enter</div><div style="font-size:30px;font-weight:800;letter-spacing:.12em;margin:6px 0">${esc(r.j.code)}</div><div class="mute" style="font-size:12px">Works once, for the next hour.</div></div>`}
 async function devEdit(id,ch){if(ch.remove&&!confirm('Remove this till? It will need a new link code to be used again.'))return;const r=await api('POST','/api/dev/edit',{id,...ch}).catch(()=>null);if(!r||!r.ok){toast((r&&r.j.error)||'Cannot reach Bill Bex');return}if(ch.remove||ch.loc)devModal();else toast('Saved')}
@@ -4297,7 +4334,7 @@ function editAdj(p,loc,from,to){if(from===to||p.nt)return;ADJ()[nid()]={at:Date.
 const EMP_FN={dclose:()=>canEod(),zOpen:()=>canEod(),prodModal:()=>canEd(),saveProd:()=>canEd(),xferModal:()=>!!me,xfer:()=>!!me,xferHint:()=>!!me};
 ['prodModal','saveProd','delProd','locIdle','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locCopyBtn','custImport','custApply','custExport','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','eapSet','eapLim','zApprove','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
- 'srvExport','arsModal','poRm','poTxAdd','poTx','poTxRm','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','rpTabCsv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate','eslSetup','eslSave','eslTest','eslSend','eslCsv','rcModal','rdSave','tagModal','tagRen','tagDel','devModal','devCode','devEdit','billModal','billGo','billStores','intModal','intSave'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
+ 'srvExport','devHw','devHwSave','arsModal','poRm','poTxAdd','poTx','poTxRm','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','rpTabCsv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate','eslSetup','eslSave','eslTest','eslSend','eslCsv','rcModal','rdSave','tagModal','tagRen','tagDel','devModal','devCode','devEdit','billModal','billGo','billStores','intModal','intSave'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   const ok=EMP_FN[f]||isAdmin; // a few of these are open to employees with the right access; they check the rest themselves
   window[f]=function(...a){if(!ok()){toast('Admin access needed');return}return o.apply(this,a)}});
 if(/^#billing=ok/.test(location.hash)){setTimeout(()=>toast('Thank you! Your subscription is active.'),1500);history.replaceState(null,'','/pos')}else if(/^#billing=/.test(location.hash))history.replaceState(null,'','/pos');
