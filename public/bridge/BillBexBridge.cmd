@@ -20,7 +20,7 @@ exit /b
 # If it is stopped, Bill Bex starts it again by itself (billbex-bridge: link registered below).
 # ---------------------------------------------------------------------------------------------
 $ErrorActionPreference = 'Stop'
-$Ver  = '1.3.1'
+$Ver  = '1.3.2'
 $Port = 17890
 $Dir  = Join-Path $env:APPDATA 'BillBexBridge'
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
@@ -126,12 +126,15 @@ function SendPax([byte[]]$pkt, [int]$ms) {
   }
 }
 function Part($a, [int]$i) { if ($a.Length -gt $i) { return [string]$a[$i] } return '' }
+# Answers can start with a status field before the command (0, A01, 1.28, 000000, OK...) or start with the command (A01, 1.28, 000000...).
+# Find the command field (A01, T01...) and count from there, so both layouts read correctly.
+function Ans($r) { for ($k = 0; $k -lt [Math]::Min(3, $r.Length); $k++) { if ([string]$r[$k] -match '^[A-Z]\d\d$') { return ,([string[]]($r[$k..($r.Length - 1)])) } }; return ,$r }
 function Sub([string]$v) { return ,($v.Split($US)) }
 $CardTypes = @{ '01' = 'Visa'; '02' = 'Mastercard'; '03' = 'Amex'; '04' = 'Discover'; '05' = 'Diners'; '06' = 'enRoute'; '07' = 'JCB'; '08' = 'RevolutionCard'; '09' = 'Visa Fleet'; '10' = 'Mastercard Fleet'; '11' = 'Fleetone'; '12' = 'Fleetwide'; '13' = 'Fuelman'; '14' = 'Gascard'; '15' = 'Voyager'; '16' = 'Wright Express'; '17' = 'Interac'; '18' = 'CUP'; '99' = 'Other' }
 $EntryModes = @{ '0' = 'Manual'; '1' = 'Swipe'; '2' = 'Contactless'; '3' = 'Scanner'; '4' = 'Chip'; '5' = 'Chip fallback swipe' }
 
 function PaxInit {
-  $r = Unpack (SendPax (Pack @('A00', $Cfg.ver)) 15000)
+  $r = Ans (Unpack (SendPax (Pack @('A00', $Cfg.ver)) 15000))
   $ok = (Part $r 2) -eq '000000'
   return @{ ok = $ok; code = (Part $r 2); message = (Part $r 3); serial = (Part $r 4); model = (Part $r 5) }
 }
@@ -140,7 +143,7 @@ function PaxCredit([string]$type, [int]$cents, [string]$ref) {
   # account info, trace info (ECR reference = Bill Bex receipt number), then empty optional groups.
   $f = @('T00', $Cfg.ver, $type, [string]$cents, '', $ref, '', '', '', '', '')
   Log ("Sending " + $(if ($type -eq '02') { 'refund' } else { 'sale' }) + ' of ' + ('{0:N2}' -f ($cents / 100)) + ' (ref ' + $ref + ') to ' + $Cfg.ip)
-  $r = Unpack (SendPax (Pack $f) 180000)
+  $r = Ans (Unpack (SendPax (Pack $f) 180000))
   $code = Part $r 2; $hi = Sub (Part $r 4); $am = Sub (Part $r 6); $ac = Sub (Part $r 7); $tr = Sub (Part $r 8)
   $acct = Part $ac 0; $digits = ($acct -replace '[^0-9]', '')
   $appr = 0; if ((Part $am 0) -match '^\d+$') { $appr = [int](Part $am 0) }
