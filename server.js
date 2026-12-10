@@ -1136,6 +1136,8 @@ async function aiSettings() {
 }
 const aiYm = () => new Date().toISOString().slice(0, 7);
 async function aiUsage() { const r = (await rawPool.query('SELECT n,tin,tout,usd FROM bb_ai WHERE biz=$1 AND ym=$2', [biz(), aiYm()])).rows[0]; return r ? { n: +r.n, tin: +r.tin, tout: +r.tout, usd: +r.usd } : { n: 0, tin: 0, tout: 0, usd: 0 }; }
+// Last safety net before anything goes to the AI: remove emails, phone numbers and long card-like digit runs.
+const aiScrub = t => String(t).replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email removed]').replace(/\b(?:\d[ -]?){13,19}\b/g, '[number removed]').replace(/(?:\+?1[ .-]?)?\(?\b\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}\b/g, '[phone removed]');
 const AI_STYLE = 'Write for a busy shop owner who is not technical. Plain, short sentences. Use only the numbers in the data; never invent figures, products or people. If the data is too thin to say something, say so. Money in US dollars. Format: short lines, "- " for bullet points, **bold** for the key number or name, no tables, no headings with #. Keep it under 250 words unless asked for more. You can only suggest: the owner decides and acts in Bill Bex.';
 async function aiAsk(system, content, max = 1200, raw = false) {
   if (!aiKey()) throw new Error('AI is not set up yet. Add ANTHROPIC_API_KEY in Render (Environment).');
@@ -2055,7 +2057,7 @@ const routes = {
     const sys = AI_KINDS[String(b.kind || '')]; if (!sys) return [400, { error: 'Unknown question' }];
     const data = JSON.stringify(isObj(b.data) ? b.data : {}); if (data.length > 200000) return [413, { error: 'Too much data for one question. Pick a shorter period.' }];
     const qn = String(b.q || '').slice(0, 500).trim(); if (b.kind === 'ask' && !qn) return [400, { error: 'Type a question' }];
-    try { return { ok: true, text: await aiAsk(sys, (qn ? 'Question: ' + qn + '\n\n' : '') + 'Data:\n' + data, b.kind === 'winback' ? 900 : 1100) }; } catch (e) { return [400, { error: e.message }]; }
+    try { return { ok: true, text: await aiAsk(sys, aiScrub((qn ? 'Question: ' + qn + '\n\n' : '') + 'Data:\n' + data), b.kind === 'winback' ? 900 : 1100) }; } catch (e) { return [400, { error: e.message }]; }
   },
   'POST /api/ai/invoice': async (req, b, who) => {
     if (!who) return [401, { error: 'Sign in' }];
@@ -2075,7 +2077,7 @@ const routes = {
   'POST /api/ai/help': async (req, b, who) => {
     if (!who) return [401, { error: 'Sign in' }];
     const qn = String(b.q || '').slice(0, 500).trim(); if (!qn) return [400, { error: 'Type a question' }];
-    try { return { ok: true, text: await aiAsk(AI_HELP, 'Signed in as: ' + (who.role === 'admin' ? 'admin' : 'employee') + '\nQuestion: ' + qn, 600) }; } catch (e) { return [400, { error: e.message }]; }
+    try { return { ok: true, text: await aiAsk(AI_HELP, 'Signed in as: ' + (who.role === 'admin' ? 'admin' : 'employee') + '\nQuestion: ' + aiScrub(qn), 600) }; } catch (e) { return [400, { error: e.message }]; }
   },
   // Admin on a till: save this till's card terminal and printer settings
   'POST /api/dev/hw': async (req, b, who) => {
