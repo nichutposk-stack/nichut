@@ -1959,9 +1959,23 @@ function moreMenu(){modal(`<b>More</b>
    ${canEd()?`<button onclick="regNewItem()"><i>➕</i><span>Add a new item</span></button>`:''}
    ${isAdmin()||empRcv()?`<button onclick="closeM();rcvOpen()"><i>📦</i><span>Receive stock</span></button>`:''}
    ${canOrd()?`<button onclick="ordOpen()"><i>🛒</i><span>Order stock</span></button>`:''}
+   <button onclick="rpModal()"><i>🧾</i><span>Reprint receipt</span></button>
    <button onclick="dispOpen()"><i>🖥</i><span>Customer screen</span></button>
    ${isAdmin()?'':`<button onclick="closeM();setView('drawer')"><i>🧮</i><span>End of day: count my cash</span></button>`}${canEod()?`<button onclick="closeM();eod(dkey(Date.now()))"><i>📊</i><span>End of day statement</span></button>`:''}</div>
   <button onclick="closeM()">Close</button>`)}
+
+/* ---- Reprint a receipt: the last one, one by number, or a recent one at this store ---- */
+// Employees only see today's last few receipts here, so the list never adds up to the day's sales.
+function rpPrint(no){const s=S.sales.find(x=>x.no==no);if(!s){toast('No sale #'+no);return}if(prnOn()){prnSale(s);toast('Printing receipt #'+s.no)}else receipt(s)}
+function rpModal(){const today=dkey(Date.now()),mine=S.sales.filter(x=>(x.loc||CUR)===CUR&&(isAdmin()||dkey(x.at)===today)).slice(-(isAdmin()?10:5)).reverse(),last=mine[0];
+  modal(`<b>Reprint receipt</b>
+  ${last?`<button class="pri big" onclick="rpPrint(${last.no})">Print last receipt · #${last.no}</button>`:'<div class="empty">No receipts yet today at this store.</div>'}
+  <span class="mute">Or type or scan a receipt number.</span>
+  <div style="display:flex;gap:6px"><input id="rpn" inputmode="numeric" placeholder="Receipt #" style="flex:1" onkeydown="if(event.key==='Enter')rpFind()"><button onclick="rpFind()">Find</button></div>
+  ${mine.length>1?`<div>${mine.slice(1).map(x=>`<div class="row" style="align-items:center;border-bottom:1px solid var(--line);padding:6px 0"><span>#${x.no} · ${new Date(x.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} · ${money(x.total)}</span><span style="display:flex;gap:6px"><button onclick="receipt(S.sales.find(y=>y.no==${x.no}))">View</button><button onclick="rpPrint(${x.no})">Print</button></span></div>`).join('')}</div>`:''}
+  <button onclick="closeM()">Close</button>`);const e=$('#rpn');if(e)e.focus()}
+function rpFind(){const n=parseInt(String($('#rpn').value).replace(/\D/g,'')),s=S.sales.find(x=>x.no===n);if(!s){toast('No sale #'+($('#rpn').value||''));return}
+  if(!isAdmin()&&dkey(s.at)!==dkey(Date.now())){toast('Receipts from earlier days need an admin');return}receipt(s)}
 
 /* ---- Gift cards and store credit (S.gc, saved in its own document) ---- */
 const GC=()=>S.gc=S.gc||{};
