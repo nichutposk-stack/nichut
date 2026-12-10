@@ -3453,7 +3453,10 @@ let insP=30;
    No card data, PINs, ID details, phone numbers or emails are sent. The AI only explains and suggests:
    anything it suggests is done with the normal Bill Bex buttons, by a person.
    ===================================================================================================== */
-let AIS=null,AIR={},AIB=0;
+let AIS=null,AIR={},AIB=0,AIMAP={};
+// Employee names never go to the AI: they are sent as "Employee 1", "Employee 2"… and put back only on this screen.
+const aiName=n=>{n=n||'unknown';if(!AIMAP[n])AIMAP[n]='Employee '+(Object.keys(AIMAP).length+1);return AIMAP[n]};
+const aiUnname=(t,map)=>{const rev=Object.fromEntries(Object.entries(map).map(([n,a])=>[a,n]));return String(t||'').replace(/\bEmployee \d+\b/g,m=>rev[m]||m)};
 const aiMd=t=>esc(t||'').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split('\n').map(l=>/^\s*[-•]\s+/.test(l)?'<li>'+l.replace(/^\s*[-•]\s+/,'')+'</li>':/^\s*\d+[.)]\s+/.test(l)?'<li>'+l.replace(/^\s*\d+[.)]\s+/,'')+'</li>':l.trim()?'<p style="margin:4px 0">'+l+'</p>':'').join('').replace(/(<li>.*?<\/li>)+/g,m=>'<ul style="margin:4px 0 6px;padding-left:20px">'+m+'</ul>');
 async function aiLoad(){const r=await api('GET','/api/ai').catch(()=>null);AIS=r&&r.ok?r.j:{err:(r&&r.j&&r.j.error)||'Cannot reach Bill Bex'};if(view==='assistant')render()}
 const AIC=[
@@ -3482,7 +3485,7 @@ function aiV(){if(!AIS){aiLoad();return`<div class='top'><h2>Assistant</h2></div
    <label class='f' for='aicap'>Monthly AI limit for Bill Bex (US$)</label><input id='aicap' type='number' min='1' max='500' value='${A.cap||20}'>
    <label class='chk'><input id='aimail' type='checkbox' ${A.mail?'checked':''} ${A.mailOn?'':'disabled'}> Email the morning summary to admins at 7am</label>${A.mailOn?'':'<span class="mute" style="font-size:13px">Email is not set up on the server, so this is off.</span>'}
    <button onclick='aiSave()'>Save settings</button>
-   <span class='mute' style='font-size:12px'>Bill Bex estimates the cost from the AI's usage. Also set a hard limit in your Anthropic account. What the AI sees: sales, stock and staff totals; never card data, PINs, ID details, phone numbers or emails.</span></div></div>`}
+   <span class='mute' style='font-size:12px'>Bill Bex estimates the cost from the AI's usage. Also set a hard limit in your Anthropic account. What the AI sees: sales and stock totals, with employees as numbers instead of names. Never card data, PINs, ID details, customer names, phone numbers or emails.</span></div></div>`}
 function aiCard(k){const r=AIR[k]||{},busy=AIB===k,dis=!AIS||!AIS.on||busy?'disabled':'';
   const out=r.err?`<div class='low'>${esc(r.err)}</div>`:r.text?`<div class='aiout' style='border-top:1px solid var(--line);padding-top:8px'>${aiMd(r.text)}<div class='mute' style='font-size:12px;margin-top:4px'>Written by AI${r.at?' · '+new Date(r.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}. Check before acting.</div></div>`:'';
   if(k==='invoice')return`<button onclick='rcvOpen()'>Open Receive</button>`;
@@ -3493,12 +3496,12 @@ function aiCard(k){const r=AIR[k]||{},busy=AIB===k,dis=!AIS||!AIS.on||busy?'disa
 async function aiRun(k,force){if(AIB)return;let body,url='/api/ai/ask';
   try{if(k==='brief'){url='/api/ai/brief';body={force:!!force}}else{const q=k==='ask'?($('#aiq')||{}).value||'':'';if(k==='ask'&&!q.trim()){toast('Type a question');return}body={kind:k,q,data:aiData(k)}}}
   catch(e){AIR[k]={err:'Could not prepare the numbers: '+e.message};render();return}
-  AIB=k;render();const r=await api('POST',url,body).catch(()=>null);AIB=0;
-  AIR[k]=r&&r.ok?{text:r.j.text,at:r.j.at||Date.now(),q:body&&body.q}:{err:(r&&r.j&&r.j.error)||'Cannot reach Bill Bex',q:body&&body.q};
+  const map={...AIMAP};AIB=k;render();const r=await api('POST',url,body).catch(()=>null);AIB=0;
+  AIR[k]=r&&r.ok?{text:aiUnname(r.j.text,map),at:r.j.at||Date.now(),q:body&&body.q}:{err:(r&&r.j&&r.j.error)||'Cannot reach Bill Bex',q:body&&body.q};
   if(view==='assistant')render();aiLoad()}
 async function aiSave(){const r=await api('POST','/api/ai/set',{cap:+$('#aicap').value,mail:$('#aimail').checked}).catch(()=>null);if(r&&r.ok){toast('Saved');aiLoad()}else toast((r&&r.j&&r.j.error)||'Cannot reach Bill Bex')}
 // ---- the numbers each card sends ----
-function aiData(k){const D=864e5,now=Date.now(),P=id=>S.products.find(p=>p.id==id),nm=id=>(P(id)||{name:'?'}).name,net=s=>s.sub-(s.d||0),R=v=>Math.round(v*100)/100;
+function aiData(k){AIMAP={};const D=864e5,now=Date.now(),P=id=>S.products.find(p=>p.id==id),nm=id=>(P(id)||{name:'?'}).name,net=s=>s.sub-(s.d||0),R=v=>Math.round(v*100)/100;
   const LSd=n=>LS().filter(s=>s.at>=now-n*D),store=locName();
   if(k==='reorder'){const v=velocity(14);const L=S.products.filter(p=>!p.nt).map(p=>{const per=(v[p.id]||0)/14,cover=per?p.stock/per:Infinity;return{p,per,cover,qty:Math.max(0,Math.ceil(per*21)-p.stock)}}).filter(r=>r.cover<10&&r.per>0).sort((a,b)=>a.cover-b.cover).slice(0,60);
     window.REO=L.filter(r=>r.qty>0);
@@ -3507,14 +3510,14 @@ function aiData(k){const D=864e5,now=Date.now(),P=id=>S.products.find(p=>p.id==i
     const LSc=LS(),last=id=>{for(let i=LSc.length-1;i>=0;i--)if(LSc[i].lines.some(l=>l.id===id))return dkey(LSc[i].at);return'never'};
     const L=S.products.filter(p=>!p.nt&&p.stock>0&&!v30[p.id]).map(p=>({p,val:p.stock*(p.cost||0)})).sort((a,b)=>b.val-a.val).slice(0,40);
     return{store,noSalesDays:30,totalTiedUp:R(L.reduce((a,x)=>a+x.val,0)),items:L.map(({p,val})=>({item:p.name,stock:p.stock,costTiedUp:R(val),price:p.price,lastSoldHere:last(p.id),otherStores:others.map(l=>({store:l.name,stock:(p.L[l.id]||{}).stock||0,sold30days:sold(l.id,p.id,30)}))}))}}
-  if(k==='money'){const days=14,since=now-days*D,E={},e=n=>E[n||'unknown']=E[n||'unknown']||{sales:0,refunds:0,refundAmt:0,returns:0,returnAmt:0,discounts:0,discountAmt:0,bigDiscounts:0,noSaleOpens:0,drawerDiffs:[]};
+  if(k==='money'){const days=14,since=now-days*D,E={},e=n0=>{const n=aiName(n0);return E[n]=E[n]||{sales:0,refunds:0,refundAmt:0,returns:0,returnAmt:0,discounts:0,discountAmt:0,bigDiscounts:0,noSaleOpens:0,drawerDiffs:[]}};
     LS().forEach(s=>{if(s.at>=since&&!s.refunded){const x=e(s.cashier);x.sales++;if(s.d>0&&!s.redeemed){x.discounts++;x.discountAmt+=s.d;if(s.sub&&s.d/s.sub>=.2)x.bigDiscounts++}}
       if(s.refunded&&(s.refAt||s.at)>=since){const x=e(s.refBy||s.cashier);x.refunds++;x.refundAmt+=s.total}
       (s.returns||[]).forEach(r=>{if(r.at>=since){const x=e(r.by);x.returns++;x.returnAmt+=r.amt||0}})});
     (DY().ns||[]).forEach(n=>{if(n.at>=since)e(n.by).noSaleOpens++});
     for(let i=0;i<days;i++){const kk=dkey(now-i*D);try{tillRows(kk).forEach(r=>{if(r.diff!=null&&Math.abs(r.diff)>.004)e(r.n).drawerDiffs.push({day:kk,diff:R(r.diff)})})}catch(_){}}
     Object.values(E).forEach(x=>{x.refundAmt=R(x.refundAmt);x.returnAmt=R(x.returnAmt);x.discountAmt=R(x.discountAmt)});
-    return{store,days,note:'bigDiscounts = discount of 20% or more, not loyalty rewards; drawerDiffs = counted cash minus expected',employees:E}}
+    return{store,days,note:'Employees are numbered on purpose (names are kept private). bigDiscounts = discount of 20% or more, not loyalty rewards; drawerDiffs = counted cash minus expected',employees:E}}
   if(k==='margin'){const m0=new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime(),m1=new Date(new Date().getFullYear(),new Date().getMonth()-1,1).getTime(),cat=(a,b)=>{const o={};LS().filter(s=>!s.refunded&&s.at>=a&&s.at<b).forEach(s=>{const f=s.sub?net(s)/s.sub:1;s.lines.forEach(l=>{if(l.gc)return;const c=(P(l.id)||{}).cat||'Other',x=o[c]=o[c]||{sales:0,cost:0};x.sales+=l.qty*l.price*f;x.cost+=l.qty*lcost(l,s)})});return Object.fromEntries(Object.entries(o).map(([c,x])=>[c,{sales:R(x.sales),marginPct:x.sales?Math.round((x.sales-x.cost)/x.sales*100):null}]))};
     const v30=velocity(30),pm=S.products.filter(p=>!p.nt&&p.price>0&&p.cost!=null).map(p=>({item:p.name,price:p.price,cost:p.cost,marginPct:Math.round((p.price-p.cost)/p.price*100),sold30days:v30[p.id]||0}));
     return{store,belowCost:pm.filter(x=>x.price<x.cost).slice(0,30),thinMargin:pm.filter(x=>x.marginPct>=0&&x.marginPct<25&&x.sold30days>0).sort((a,b)=>b.sold30days-a.sold30days).slice(0,30),bestSellers:pm.sort((a,b)=>b.sold30days-a.sold30days).slice(0,15),categoriesThisMonth:cat(m0,now+D),categoriesLastMonth:cat(m1,m0)}}
@@ -3529,11 +3532,11 @@ function aiData(k){const D=864e5,now=Date.now(),P=id=>S.products.find(p=>p.id==i
   if(k==='winback'){const C=Object.values(S.cust||{}),ago=n=>C.filter(c=>c.last&&c.last<now-n*D&&(c.visits||0)>=2).length,L=LOY();
     return{business:(S.rcpt&&S.rcpt.name)||'our store',customersTotal:C.length,regularsNotBackIn30days:ago(30),in60days:ago(60),in90days:ago(90),loyalty:{pointsPerDollar:L.rate,pointsForReward:L.need,rewardValue:L.val}}}
   if(k==='id'){const since=now-30*D,E={};S.sales.filter(s=>s.at>=since&&!s.refunded).forEach(s=>{const need=s.lines.some(l=>{if(l.gc)return false;const p=P(l.id);return!p||!p.na});if(!need)return;
-      const key=(s.cashier||'unknown')+' @ '+locName(s.loc),x=E[key]=E[key]||{salesNeedingId:0,idScanned:0,notScanned:0};x.salesNeedingId++;if(s.idChecked==='scan')x.idScanned++;else x.notScanned++});
+      const key=aiName(s.cashier)+' @ '+locName(s.loc),x=E[key]=E[key]||{salesNeedingId:0,idScanned:0,notScanned:0};x.salesNeedingId++;if(s.idChecked==='scan')x.idScanned++;else x.notScanned++});
     return{days:30,byEmployeeAndStore:E}}
   if(k==='ask'){const s60=S.sales.filter(s=>s.at>=now-60*D&&!s.refunded),byStore={};
     S.locs.forEach(l=>{const a=s60.filter(s=>(s.loc||S.locs[0].id)===l.id),daily={},items={},cats={},emp={},hours={};
-      a.forEach(s=>{const k2=dkey(s.at),f=s.sub?net(s)/s.sub:1;daily[k2]=R((daily[k2]||0)+net(s));const e2=emp[s.cashier||'unknown']=emp[s.cashier||'unknown']||{orders:0,sales:0};e2.orders++;e2.sales=R(e2.sales+net(s));hours[new Date(s.at).getHours()]=R((hours[new Date(s.at).getHours()]||0)+net(s));
+      a.forEach(s=>{const k2=dkey(s.at),f=s.sub?net(s)/s.sub:1;daily[k2]=R((daily[k2]||0)+net(s));const e2=emp[aiName(s.cashier)]=emp[aiName(s.cashier)]||{orders:0,sales:0};e2.orders++;e2.sales=R(e2.sales+net(s));hours[new Date(s.at).getHours()]=R((hours[new Date(s.at).getHours()]||0)+net(s));
         if(s.at>=now-30*D)s.lines.forEach(ln=>{if(ln.gc)return;const it=items[ln.name]=items[ln.name]||{qty:0,sales:0,profit:0};it.qty+=ln.qty;it.sales=R(it.sales+ln.qty*ln.price*f);it.profit=R(it.profit+ln.qty*(ln.price*f-lcost(ln,s)));const c=(P(ln.id)||{}).cat||'Other';cats[c]=R((cats[c]||0)+ln.qty*ln.price*f)})});
       byStore[l.name]={dailyNetSales60days:daily,topItems30days:Object.fromEntries(Object.entries(items).sort((x,y)=>y[1].sales-x[1].sales).slice(0,60)),categories30days:cats,employees60days:emp,salesByHour60days:hours,
         stockValueAtCost:R(S.products.reduce((t,p)=>t+((p.L[l.id]||{}).stock||0)*(p.cost||0),0)),itemsOutOfStock:S.products.filter(p=>!p.nt&&((p.L[l.id]||{}).stock||0)<=0).length}});
