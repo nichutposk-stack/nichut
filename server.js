@@ -940,6 +940,7 @@ async function initGlobal() {
   await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_biz (id text PRIMARY KEY, name text NOT NULL, owner text, email text, created bigint NOT NULL, status text NOT NULL,
     trial_end bigint, stores integer NOT NULL DEFAULT 1, dps integer NOT NULL DEFAULT 3, cus text, sub text, paid_until bigint, sec text, note text)`);
   await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_dev (id text PRIMARY KEY, biz text NOT NULL, loc text NOT NULL, name text, created bigint NOT NULL, seen bigint, ip text)`);
+  await rawPool.query(`ALTER TABLE bb_dev ADD COLUMN IF NOT EXISTS hw text`); // this till's card terminal and receipt printer settings (JSON)
   await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_code (code text PRIMARY KEY, biz text NOT NULL, loc text NOT NULL, exp bigint NOT NULL, by text)`);
   await rawPool.query(`DELETE FROM bb_code WHERE exp < $1`, [Date.now()]);
 }
@@ -968,7 +969,7 @@ async function tenantRun(req, res, next) {
   try {
     const dt = String(req.headers['x-bb-dev'] || '');
     if (/^[a-f0-9]{64}$/.test(dt)) {
-      const r = (await rawPool.query('SELECT id,biz,loc,name FROM bb_dev WHERE id=$1', [tokHash(dt)])).rows[0];
+      const r = (await rawPool.query('SELECT id,biz,loc,name,hw FROM bb_dev WHERE id=$1', [tokHash(dt)])).rows[0];
       if (r && (r.biz === LEGACY || await bizRow(r.biz))) {
         dev = r; b = r.biz;
         if (Date.now() - (seenAt.get(r.id) || 0) > 6e4) { seenAt.set(r.id, Date.now()); rawPool.query('UPDATE bb_dev SET seen=$2, ip=$3 WHERE id=$1', [r.id, Date.now(), ipOf(req)]).catch(() => {}); }
@@ -984,6 +985,23 @@ async function forEachBiz(fn) { // background jobs: run once for every business
   await bctx.run({ b: LEGACY }, fn).catch(e => console.error('job', e.message));
   for (const r of (await rawPool.query(`SELECT id FROM bb_biz WHERE status NOT IN ('canceled','suspended')`)).rows) await bctx.run({ b: r.id }, fn).catch(e => console.error('job', r.id, e.message));
 }
+// Card terminal (PAX) and receipt printer settings of one till, kept so an admin can see and change them
+// for every store from the back office, and a till gets them back if its browser data is cleared.
+const HW_MODES = ['tcp', 'http', 'httppost', 'ssl', 'https', 'httpspost'];
+function hwClean(h) {
+  if (!isObj(h)) return null;
+  const str = (v, n) => String(v ?? '').trim().slice(0, n), num = (v, d, lo, hi) => { const x = parseInt(v, 10); return x >= lo && x <= hi ? x : d; };
+  const host = v => { const x = str(v, 100); return /^[A-Za-z0-9.-]*$/.test(x) ? x : ''; }, out = {};
+  if (isObj(h.pax)) { const p = h.pax; out.pax = { on: p.on ? 1 : 0, ip: host(p.ip), port: num(p.port, 10009, 1, 65535), mode: HW_MODES.includes(p.mode) ? p.mode : 'http' }; }
+  if (isObj(h.prn)) {
+    const p = h.prn;
+    out.prn = { on: p.on ? 1 : 0, name: str(p.name, 120), w: p.w == 32 ? 32 : 48, auto: p.auto ? 1 : 0, drawer: p.drawer ? 1 : 0, cx: ['win', 'ip', 'cloud'].includes(p.cx) ? p.cx : 'win',
+      lang: ['escpos', 'star', 'starg', 'img'].includes(p.lang) ? p.lang : 'escpos', ip: host(p.ip), port: num(p.port, 9100, 1, 65535), pin: p.pin == 5 ? 5 : 2, cid: str(p.cid, 80) };
+  }
+  out.at = Date.now();
+  return out;
+}
+function hwRead(t) { try { const h = JSON.parse(t || 'null'); return isObj(h) ? h : null; } catch (e) { return null; } }
 async function newDevice(b, loc, name, req) {
   const token = crypto.randomBytes(32).toString('hex');
   await rawPool.query('INSERT INTO bb_dev (id,biz,loc,name,created,seen,ip) VALUES ($1,$2,$3,$4,$5,$5,$6)', [tokHash(token), b, loc, String(name || 'Till').slice(0, 40), Date.now(), req ? ipOf(req) : null]);
@@ -1362,7 +1380,7 @@ const routes = {
     if (st.bad === 'unlinked' || st.bad === 'unknown' || (biz() === LEGACY && !st.dev && process.env.LEGACY_OPEN === '0')) return { ok: true, link: 1, signup: 1 };
     const us = await users(), r = await bizRow(biz());
     return { ok: true, setup: hasAdmin(us), staff: us.filter(u => u.h).map(u => ({ n: u.n, role: u.role, ...(u.role === 'admin' && u.ac ? { em: 1 } : {}) })), mail: mailOn(),
-      biz: { id: biz(), name: r ? r.name : '', legacy: biz() === LEGACY ? 1 : 0, ...bizState(r), stripe: stripeOn() ? 1 : 0 }, dev: st.dev ? { loc: st.dev.loc, name: st.dev.name } : null };
+      biz: { id: biz(), name: r ? r.name : '', legacy: biz() === LEGACY ? 1 : 0, ...bizState(r), stripe: stripeOn() ? 1 : 0 }, dev: st.dev ? { loc: st.dev.loc, name: st.dev.name, hw: hwRead(st.dev.hw) } : null };
   },
 
 
@@ -1924,8 +1942,17 @@ const routes = {
   // Admin: the tills linked to this business
   'GET /api/dev': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
-    const rows = (await rawPool.query('SELECT id,loc,name,created,seen,ip FROM bb_dev WHERE biz=$1 ORDER BY created', [biz()])).rows, me = devOf();
-    return { devs: rows.map(r => ({ id: r.id.slice(0, 16), loc: r.loc, name: r.name, created: Number(r.created), seen: Number(r.seen || 0), ip: r.ip, me: me && me.id === r.id ? 1 : 0 })), ...bizState(await bizRow(biz())) };
+    const rows = (await rawPool.query('SELECT id,loc,name,created,seen,ip,hw FROM bb_dev WHERE biz=$1 ORDER BY created', [biz()])).rows, me = devOf();
+    return { devs: rows.map(r => ({ id: r.id.slice(0, 16), loc: r.loc, name: r.name, created: Number(r.created), seen: Number(r.seen || 0), ip: r.ip, hw: hwRead(r.hw), me: me && me.id === r.id ? 1 : 0 })), ...bizState(await bizRow(biz())) };
+  },
+  // Admin on a till: save this till's card terminal and printer settings
+  'POST /api/dev/hw': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const d = devOf(); if (!d) return { ok: true, saved: 0 };
+    const old = hwRead(d.hw) || {}, h = hwClean({ ...old, ...(isObj(b.hw) ? b.hw : {}) }); if (!h) return [400, { error: 'Nothing to save' }];
+    await rawPool.query('UPDATE bb_dev SET hw=$2 WHERE id=$1', [d.id, JSON.stringify(h)]); d.hw = JSON.stringify(h);
+    await audit('device-hw', who.n, ipOf(req), d.loc);
+    return { ok: true, saved: 1 };
   },
   'POST /api/dev/code': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
@@ -1945,6 +1972,7 @@ const routes = {
     if (!r) return [404, { error: 'Till not found' }];
     if (b.remove) { await rawPool.query('DELETE FROM bb_dev WHERE id=$1', [r.id]); await audit('device-remove', who.n, ipOf(req), r.loc); return { ok: true }; }
     if (b.name) await rawPool.query('UPDATE bb_dev SET name=$2 WHERE id=$1', [r.id, String(b.name).slice(0, 40)]);
+    if (b.hw) { const h = hwClean(b.hw); if (!h) return [400, { error: 'Nothing to save' }]; await rawPool.query('UPDATE bb_dev SET hw=$2 WHERE id=$1', [r.id, JSON.stringify(h)]); await audit('device-hw', who.n, ipOf(req), r.loc); }
     if (b.loc && b.loc !== r.loc) {
       if (!(await locsOf()).some(l => l.id === b.loc)) return [400, { error: 'Unknown store' }];
       const st = bizState(await bizRow(biz())), n = Number((await rawPool.query('SELECT count(*) AS n FROM bb_dev WHERE biz=$1 AND loc=$2', [biz(), b.loc])).rows[0].n);
