@@ -1871,7 +1871,8 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
    so the Bridge (public/bridge/BillBexBridge.cmd) listens on 127.0.0.1:17890 and passes amounts to the PAX by IP.
    Settings are per computer (localStorage). Card numbers never reach Bill Bex: only approved/declined, last 4, card type, approval code. */
 const BRIDGE='http://127.0.0.1:17890';
-let PAX={on:0,ip:'',port:10009,mode:'http'};try{Object.assign(PAX,JSON.parse(localStorage.getItem('till-pax'))||{})}catch(e){}
+let PAX={on:0,ip:'',port:10009,mode:'http'};
+const PAXMODES=[['tcp','TCP/IP'],['http','HTTP GET'],['httppost','HTTP POST'],['ssl','SSL'],['https','HTTPS GET'],['httpspost','HTTPS POST']];try{Object.assign(PAX,JSON.parse(localStorage.getItem('till-pax'))||{})}catch(e){}
 const paxOn=()=>!!(PAX.on&&PAX.ip);
 let tCard=null,tRetry=null,tManual=null,tBack=null; // tCard: approved terminal payment waiting to be recorded with the sale
 let brStart=0; // last time Bill Bex tried to start a stopped Bridge
@@ -1924,23 +1925,25 @@ function paxModal(){modal(`<b>Card terminal (PAX)</b>
   <span class="mute">Sends card amounts from Bill Bex straight to your PAX terminal (S300, A35 and similar) by its IP address. This setting is for this computer only, and each computer that runs Bill Bex needs the Bill Bex Bridge.</span>
   <label class="row" style="justify-content:flex-start;gap:10px"><input id="pxon" type="checkbox" style="width:auto" ${PAX.on?'checked':''}>Use the card terminal with Bill Bex on this computer</label>
   <div class="two"><div><label class="f" for="pxip">Terminal IP address</label><input id="pxip" placeholder="e.g. 192.168.1.50" value="${esc(PAX.ip||'')}"></div><div><label class="f" for="pxpt">Port</label><input id="pxpt" type="number" min="1" max="65535" value="${PAX.port||10009}"></div></div>
-  <label class="f" for="pxmd">Connection type (must match the terminal's ECR setting)</label><select id="pxmd"><option value="http" ${PAX.mode!=='tcp'?'selected':''}>HTTP GET (recommended)</option><option value="tcp" ${PAX.mode==='tcp'?'selected':''}>TCP/IP</option></select>
+  <label class="f" for="pxmd">Connection type (the same as the terminal's ECR / POS setting)</label><select id="pxmd"><option value="auto">Find it for me (tries each type)</option>${PAXMODES.map(([v,t])=>`<option value="${v}" ${PAX.mode===v?'selected':''}>${t}</option>`).join('')}</select>
   <div id="pxst" class="mute"></div>
   <button class="pri big" onclick="paxSave()">Save and test</button>
   <a href="/bridge/BillBexBridge.cmd" download style="color:var(--acc);font-weight:600">Download the Bill Bex Bridge for Windows</a>
   <ol class="mute" style="font-size:13px;margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
    <li>On the computer that runs Bill Bex, download the Bridge and double-click it. If Windows warns, choose <b>More info</b> then <b>Run anyway</b>. It runs in the background with no window: an orange <b>B</b> icon by the clock shows it is running. It starts with Windows, and if it is ever stopped Bill Bex starts it again (if Chrome asks to open Bill Bex Bridge, tick <b>Always allow</b> and choose <b>Open</b>).</li>
-   <li>On the PAX, note its IP address and make sure its ECR / POS connection is <b>HTTP GET</b> (or TCP/IP), port 10009. Your payment company may need to set it to semi-integrated ("External POS") mode, the same as for KORONA.</li>
+   <li>On the PAX, note its IP address and check its ECR / POS connection type (TCP/IP, HTTP GET or POST, SSL, HTTPS GET or POST) and port, usually 10009. Bill Bex can find the type for you. Your payment company may need to set it to semi-integrated ("External POS") mode, the same as for KORONA.</li>
    <li>Give the PAX a fixed IP in your router if you can, so it doesn't change.</li>
    <li>Enter the IP here and tap <b>Save and test</b>. If Chrome asks to let Bill Bex connect to apps on this device, choose <b>Allow</b>.</li></ol>
   <button onclick="closeM()">Close</button>`)}
 async function paxSave(){
-  PAX={on:$('#pxon').checked?1:0,ip:$('#pxip').value.trim(),port:parseInt($('#pxpt').value)||10009,mode:$('#pxmd').value==='tcp'?'tcp':'http'};
+  const want=$('#pxmd').value,auto=want==='auto'||!PAXMODES.some(m=>m[0]===want);
+  PAX={on:$('#pxon').checked?1:0,ip:$('#pxip').value.trim(),port:parseInt($('#pxpt').value)||10009,mode:auto?(PAX.mode||'http'):want};
   try{localStorage.setItem('till-pax',JSON.stringify(PAX))}catch(e){}
   const st=$('#pxst');if(!PAX.ip){st.textContent='Saved. Enter the terminal IP address to use it.';return}
-  st.textContent='Testing the connection…';
-  try{await br('/config',{ip:PAX.ip,port:PAX.port,mode:PAX.mode});const r=await br('/pax/init',{});
-    st.innerHTML=`<b style="color:var(--good)">✓ Connected to ${esc(r.model||'the PAX terminal')}${r.serial?' (serial '+esc(r.serial)+')':''}.</b>${PAX.on?' Card payments in Bill Bex on this computer now go to the terminal.':' Tick "Use the card terminal with Bill Bex on this computer" and save to switch it on.'}`}
+  st.textContent=auto?'Trying each connection type, this can take up to a minute…':'Testing the connection…';
+  try{await br('/config',{ip:PAX.ip,port:PAX.port,mode:PAX.mode});const r=await br(auto?'/pax/detect':'/pax/init',{});
+    if(auto&&r.mode){PAX.mode=r.mode;try{localStorage.setItem('till-pax',JSON.stringify(PAX))}catch(e){}const sel=$('#pxmd');if(sel)sel.value=r.mode}
+    st.innerHTML=`<b style="color:var(--good)">✓ Connected to ${esc(r.model||'the PAX terminal')}${r.serial?' (serial '+esc(r.serial)+')':''}${auto&&r.modeName?' using '+esc(r.modeName):''}.</b>${PAX.on?' Card payments in Bill Bex on this computer now go to the terminal.':' Tick "Use the card terminal with Bill Bex on this computer" and save to switch it on.'}`}
   catch(e){st.innerHTML='<span class="low">'+esc(e.message)+'</span>'}}
 /* ---- end PAX ---- */
 /* =====================================================================================================
