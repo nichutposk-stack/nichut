@@ -20,7 +20,7 @@ exit /b
 # If it is stopped, Bill Bex starts it again by itself (billbex-bridge: link registered below).
 # ---------------------------------------------------------------------------------------------
 $ErrorActionPreference = 'Stop'
-$Ver  = '1.3'
+$Ver  = '1.3.1'
 $Port = 17890
 $Dir  = Join-Path $env:APPDATA 'BillBexBridge'
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
@@ -31,6 +31,12 @@ function Log([string]$m) {
   $l = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '  ' + $m
   Write-Host $l
   try { Add-Content -Path $LogFile -Value $l } catch {}
+}
+# Runs with no window, so if something goes wrong say so in a pop-up and in the log instead of stopping silently
+trap {
+  $m = $_.Exception.Message; Log ('Stopped because of an error: ' + $m)
+  try { Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show('The Bill Bex Bridge stopped because of an error:' + [Environment]::NewLine + [Environment]::NewLine + $m + [Environment]::NewLine + [Environment]::NewLine + 'Log: ' + $LogFile, 'Bill Bex Bridge') } catch {}
+  break
 }
 
 # Settings (Bill Bex sends them; they are saved here so the Bridge remembers after a restart)
