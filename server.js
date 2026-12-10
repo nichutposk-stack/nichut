@@ -942,6 +942,9 @@ async function initGlobal() {
   await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_dev (id text PRIMARY KEY, biz text NOT NULL, loc text NOT NULL, name text, created bigint NOT NULL, seen bigint, ip text)`);
   await rawPool.query(`ALTER TABLE bb_dev ADD COLUMN IF NOT EXISTS hw text`); // this till's card terminal and receipt printer settings (JSON)
   await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_code (code text PRIMARY KEY, biz text NOT NULL, loc text NOT NULL, exp bigint NOT NULL, by text)`);
+  await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_ai (biz text NOT NULL, ym text NOT NULL, n integer NOT NULL DEFAULT 0, tin bigint NOT NULL DEFAULT 0, tout bigint NOT NULL DEFAULT 0, usd double precision NOT NULL DEFAULT 0, PRIMARY KEY (biz, ym))`);
+  await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_ai_set (biz text PRIMARY KEY, cap double precision, mail boolean)`);
+  await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_ai_brief (biz text NOT NULL, day text NOT NULL, text text NOT NULL, at bigint NOT NULL, mailed bigint, PRIMARY KEY (biz, day))`);
   await rawPool.query(`DELETE FROM bb_code WHERE exp < $1`, [Date.now()]);
 }
 const bizCache = new Map();
@@ -1116,6 +1119,92 @@ async function platform(req, res, url) {
 <table style="width:100%;font-size:14px;border-collapse:collapse" border="0" cellpadding="6"><tr><th align=left>Business</th><th align=left>Status</th><th align=left>Stores</th><th align=left>Tills</th><th align=left>Joined</th><th></th></tr>${rows.map(card).join('')}</table>`).replace('max-width:520px', 'max-width:1100px'), H);
 }
 
+
+// ---------- AI assistant ----------
+// Bill Bex asks Anthropic's API (key in the ANTHROPIC_API_KEY environment variable, never sent to browsers).
+// Rules: the AI only reads summaries that Bill Bex prepares (no card data, PINs, ID details, phone numbers or emails)
+// and only answers or suggests. Anything it suggests is done by a person pressing a normal Bill Bex button.
+// Spending: each business has a monthly cap (estimated from token use, kept in bb_ai). Set a hard limit in the
+// Anthropic console as well. Other businesses on this server can use AI only when AI_ALL=1.
+const AI_MODEL = process.env.AI_MODEL || 'claude-sonnet-5-5';
+const AI_PRICE = { in: +process.env.AI_PRICE_IN || 3, out: +process.env.AI_PRICE_OUT || 15 }; // US$ per million tokens, for the estimate
+const aiKey = () => process.env.ANTHROPIC_API_KEY || '';
+const aiAllowed = () => !!aiKey() && (biz() === LEGACY || process.env.AI_ALL === '1');
+async function aiSettings() {
+  const r = (await rawPool.query('SELECT cap,mail FROM bb_ai_set WHERE biz=$1', [biz()])).rows[0] || {};
+  return { cap: Math.min(+process.env.AI_CAP_MAX || 500, Math.max(1, +r.cap || 20)), mail: !!r.mail };
+}
+const aiYm = () => new Date().toISOString().slice(0, 7);
+async function aiUsage() { const r = (await rawPool.query('SELECT n,tin,tout,usd FROM bb_ai WHERE biz=$1 AND ym=$2', [biz(), aiYm()])).rows[0]; return r ? { n: +r.n, tin: +r.tin, tout: +r.tout, usd: +r.usd } : { n: 0, tin: 0, tout: 0, usd: 0 }; }
+const AI_STYLE = 'Write for a busy shop owner who is not technical. Plain, short sentences. Use only the numbers in the data; never invent figures, products or people. If the data is too thin to say something, say so. Money in US dollars. Format: short lines, "- " for bullet points, **bold** for the key number or name, no tables, no headings with #. Keep it under 250 words unless asked for more. You can only suggest: the owner decides and acts in Bill Bex.';
+async function aiAsk(system, content, max = 1200, raw = false) {
+  if (!aiKey()) throw new Error('AI is not set up yet. Add ANTHROPIC_API_KEY in Render (Environment).');
+  if (!aiAllowed()) throw new Error('AI is not available for this business yet.');
+  const C = await aiSettings(), u = await aiUsage();
+  if (u.usd >= C.cap) throw new Error('This month\'s AI limit ($' + C.cap + ') is used up. Raise it in Assistant > Settings.');
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 90000);
+  let r, j;
+  try {
+    r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: ac.signal, headers: { 'content-type': 'application/json', 'x-api-key': aiKey(), 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: AI_MODEL, max_tokens: max, system: raw ? system : system + '\n\n' + AI_STYLE, messages: [{ role: 'user', content }] }) });
+    j = await r.json().catch(() => null);
+  } catch (e) { throw new Error(e.name === 'AbortError' ? 'The AI took too long to answer. Try again.' : 'Could not reach the AI service. Try again.'); }
+  finally { clearTimeout(t); }
+  if (!r.ok || !j) { console.error('ai', r.status, j && j.error); throw new Error(r.status === 401 ? 'The AI key in Render is not valid.' : r.status === 429 ? 'The AI service is busy or your Anthropic limit is reached. Try again later.' : 'The AI service had a problem (' + r.status + '). Try again.'); }
+  const ti = +((j.usage || {}).input_tokens) || 0, to = +((j.usage || {}).output_tokens) || 0, usd = (ti * AI_PRICE.in + to * AI_PRICE.out) / 1e6;
+  await rawPool.query(`INSERT INTO bb_ai (biz,ym,n,tin,tout,usd) VALUES ($1,$2,1,$3,$4,$5) ON CONFLICT (biz,ym) DO UPDATE SET n=bb_ai.n+1, tin=bb_ai.tin+$3, tout=bb_ai.tout+$4, usd=bb_ai.usd+$5`, [biz(), aiYm(), ti, to, usd]);
+  return (Array.isArray(j.content) ? j.content : []).filter(b => b && b.type === 'text').map(b => b.text).join('\n').trim();
+}
+// What each Assistant card asks. The browser prepares the numbers (it already has them for the Insights page).
+const AI_KINDS = {
+  reorder: 'You help a shop owner decide what to reorder. The data lists items running low at one store with daily sales, stock on hand, days of stock left, suggested quantity and supplier. Say which to order first and why, group by supplier, and point out anything odd (e.g. a big suggested quantity for a slow item). Mention that "Create draft orders" makes the purchase orders for review.',
+  dead: 'You help a shop owner with slow and dead stock. The data lists items with stock but no sales recently at this store, the money tied up, and how the same items sell at the owner\'s other stores. Suggest what to move to another store, what to discount, and what to stop reordering. Be specific with item names.',
+  money: 'You help a shop owner spot possible cash problems or theft. The data has, per employee, refunds, returns, discounts, no-sale drawer openings and drawer count differences for recent days. Point out patterns worth a closer look, and say clearly that these are things to check, not proof of wrongdoing. If nothing stands out, say so.',
+  margin: 'You help a shop owner with prices and profit. The data lists items sold below cost or with thin margins, category margins this month vs last month, and high-demand items. Suggest price checks and changes, and explain the profit effect simply.',
+  staff: 'You help a shop owner plan staffing. The data has average sales and orders by weekday and hour for one store, and which hours had only one cashier. Point out the busiest and quietest times and suggest when to add or cut staff. Keep it practical.',
+  promo: 'You help a shop owner with promotion ideas. The data has items often bought together, slow hours, slow items with stock, and the promotions already running. Suggest 3 to 5 specific promotions (bundle, buy X get Y, happy hour, clearance) with item names and a simple reason. Mention they can be set up in Settings > Promotions.',
+  winback: 'You write marketing messages for a shop. The data has the business name, how many customers have not visited in a while, and loyalty details. Write two drafts: a text message (under 160 characters, includes "Reply STOP to opt out") and a short email (subject line and 3 to 5 sentences). Friendly, no pressure, no made-up discounts unless the data gives one; if none, use a placeholder like [your offer]. Then one line on who to send it to.',
+  id: 'You help a shop owner check age-verification habits. The data has, per employee and store, how many sales needed an ID check, how many had the ID scanned and how many did not. Point out who and where checks are being skipped, and suggest a simple fix. Do not give legal advice.',
+  ask: 'You answer a shop owner\'s question about their business using only the data provided (sales by store, day, item, category, employee and hour, stock and customers counts). If the data cannot answer it, say what is missing.',
+};
+const AI_HELP = `You help employees and owners use Bill Bex, a point of sale. Answer how-to questions in a few numbered steps using these menu names. If you are not sure, say so and suggest asking an admin. Never ask for or repeat passwords, PINs or card numbers.
+Bill Bex basics: Sell screen (scan or tap items, Pay, Cash/Card/Split/EBT; More menu has Reprint receipt, returns, cash in/out, no sale). Card payments go to the PAX card terminal if set up (Settings > Card terminal); if the terminal can't be reached the cashier can Try again or record a payment put through on the terminal. Returns: find the sale (Reports or More > returns), choose items, refund cash/card/store credit. Age-restricted items need the customer's ID scanned at payment. Receive: receive a delivery, scan items, add invoice photos; employees' deliveries wait for admin approval. Count: count stock. Inventory: items, stock, prices per store. Orders: purchase orders to suppliers. Daily / Drawer: end of day; employees enter counted cash only, then sign. Time: clock in and out. Settings (admins): store, staff and access, tax, receipt printer, card terminal, devices (tills), promotions, loyalty, end-of-day approval. Assistant (admins): AI summaries and suggestions.`;
+// Morning summary: built on the server from the saved sales, so it can also be emailed before anyone opens Bill Bex.
+async function aiBriefData() {
+  const q = (s, a) => pool.query(s, a), g = (await getDoc(q, 'pos_g')) || {}, cfg = await mktCfg(q), p = ymOf(cfg.tz);
+  const today = p ? p.year + '-' + p.month + '-' + p.day : new Date().toISOString().slice(0, 10);
+  const day = n => new Date(Date.parse(today + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10);
+  const y = day(1), wk = day(8), R1 = await rangeReport(y, y, null), R0 = await rangeReport(wk, wk, null), R7 = await rangeReport(day(7), y, null);
+  const tot = (L, k) => { const d = L.days[k] || {}; return { orders: d.orders || 0, net: r2s((d.gross || 0) - (d.disc || 0) - (d.refNet || 0)), cash: r2s(d.cash || 0), card: r2s(d.card || 0), refunds: r2s(d.refunds || 0) }; };
+  const stores = R1.locs.map((L, i) => ({ store: L.name, yesterday: tot(L, y), sameDayLastWeek: tot(R0.locs[i] || { days: {} }, wk),
+    last7days: { orders: Object.values((R7.locs[i] || {}).days || {}).reduce((a, d) => a + d.orders, 0), net: r2s(Object.values((R7.locs[i] || {}).days || {}).reduce((a, d) => a + d.gross - d.disc - d.refNet, 0)) },
+    topItemsYesterday: Object.entries(L.items).sort((a, b) => b[1].r - a[1].r).slice(0, 5).map(([n, o]) => ({ item: n, qty: o.q, sales: r2s(o.r) })) }));
+  const { out } = await lowList();
+  const waiting = { stockOrderRequests: Object.keys(isObj(g.orq) ? g.orq : {}).length, transferRequests: Object.keys(isObj(g.xfq) ? g.xfq : {}).length, deliveriesToApprove: Object.keys(isObj(g.rcvq) ? g.rcvq : {}).length, stockCountsToApprove: Object.keys(isObj(g.cntq) ? g.cntq : {}).length };
+  return { business: cfg.name, date: y, weekday: new Date(y + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), stores, lowStock: { count: out.length, items: out.slice(0, 15).map(x => ({ store: x.loc, item: x.name, left: x.n })) }, waitingForAdmin: waiting, today };
+}
+const AI_BRIEF = 'Write a morning summary for the owner about yesterday. Start with one line on how yesterday went across all stores compared with the same day last week. Then one short line per store. Then what needs attention today: low stock (name the most important items) and anything waiting for admin approval. End with one practical suggestion. Under 180 words.';
+async function aiBrief(force) {
+  const D = await aiBriefData(), have = (await rawPool.query('SELECT text,at FROM bb_ai_brief WHERE biz=$1 AND day=$2', [biz(), D.today])).rows[0];
+  if (have && !force) return { text: have.text, at: +have.at, day: D.date };
+  const text = await aiAsk(AI_BRIEF, 'Data:\n' + JSON.stringify(D), 700);
+  await rawPool.query(`INSERT INTO bb_ai_brief (biz,day,text,at) VALUES ($1,$2,$3,$4) ON CONFLICT (biz,day) DO UPDATE SET text=$3, at=$4`, [biz(), D.today, text, Date.now()]);
+  return { text, at: Date.now(), day: D.date };
+}
+const mdHtml = t => escH(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').split('\n').map(l => /^\s*[-•]\s+/.test(l) ? '<li>' + l.replace(/^\s*[-•]\s+/, '') + '</li>' : l ? '<p style="margin:6px 0">' + l + '</p>' : '').join('').replace(/(<li>.*?<\/li>)+/g, m => '<ul style="margin:4px 0 8px;padding-left:20px">' + m + '</ul>');
+async function aiBriefJob() {
+  if (!aiAllowed() || !mailOn()) return;
+  const C = await aiSettings(); if (!C.mail) return;
+  const q = (s, a) => pool.query(s, a), cfg = await mktCfg(q), p = ymOf(cfg.tz); if (!p || +p.hour < 7) return;
+  const today = p.year + '-' + p.month + '-' + p.day, sent = (await rawPool.query('SELECT mailed FROM bb_ai_brief WHERE biz=$1 AND day=$2', [biz(), today])).rows[0];
+  if (sent && sent.mailed) return;
+  const g = (await getDoc(q, 'pos_g')) || {}, to = rptCfg(g).to; if (!to.length) return;
+  const B = await aiBrief(false), subject = 'Morning summary - ' + cfg.name;
+  const html = '<div style="font:15px/1.5 system-ui,sans-serif;max-width:600px;color:#111"><div style="height:6px;background:#FF5A1F;border-radius:3px"></div><h2 style="margin:14px 0 2px">Good morning</h2><div style="color:#666;margin-bottom:10px">' + escH(cfg.name) + ' · ' + escH(B.day) + '</div>' + mdHtml(B.text) + '<p style="color:#888;font-size:13px;margin-top:18px">Written by AI from your Bill Bex sales. Check the numbers in Bill Bex before acting. <a href="' + APP_URL + '/pos">Open Bill Bex</a></p></div>';
+  for (const e of to) await emailSend(e, subject, B.text + '\n\nOpen Bill Bex: ' + APP_URL + '/pos', html);
+  await rawPool.query('UPDATE bb_ai_brief SET mailed=$3 WHERE biz=$1 AND day=$2', [biz(), today, Date.now()]);
+}
+setInterval(() => forEachBiz(() => aiBriefJob().catch(e => console.error('ai brief', e.message))), 30 * 6e4).unref();
 
 // ---------- Low-stock email ----------
 // pos_g.lsa = {on, to}. Every hour, per business: items at or below their low-stock level (p.min, default 5) at any store.
@@ -1380,7 +1469,7 @@ const routes = {
     if (st.bad === 'unlinked' || st.bad === 'unknown' || (biz() === LEGACY && !st.dev && process.env.LEGACY_OPEN === '0')) return { ok: true, link: 1, signup: 1 };
     const us = await users(), r = await bizRow(biz());
     return { ok: true, setup: hasAdmin(us), staff: us.filter(u => u.h).map(u => ({ n: u.n, role: u.role, ...(u.role === 'admin' && u.ac ? { em: 1 } : {}) })), mail: mailOn(),
-      biz: { id: biz(), name: r ? r.name : '', legacy: biz() === LEGACY ? 1 : 0, ...bizState(r), stripe: stripeOn() ? 1 : 0 }, dev: st.dev ? { loc: st.dev.loc, name: st.dev.name, hw: hwRead(st.dev.hw) } : null };
+      biz: { id: biz(), name: r ? r.name : '', legacy: biz() === LEGACY ? 1 : 0, ...bizState(r), stripe: stripeOn() ? 1 : 0 }, ai: aiAllowed() ? 1 : 0, dev: st.dev ? { loc: st.dev.loc, name: st.dev.name, hw: hwRead(st.dev.hw) } : null };
   },
 
 
@@ -1945,6 +2034,49 @@ const routes = {
     const rows = (await rawPool.query('SELECT id,loc,name,created,seen,ip,hw FROM bb_dev WHERE biz=$1 ORDER BY created', [biz()])).rows, me = devOf();
     return { devs: rows.map(r => ({ id: r.id.slice(0, 16), loc: r.loc, name: r.name, created: Number(r.created), seen: Number(r.seen || 0), ip: r.ip, hw: hwRead(r.hw), me: me && me.id === r.id ? 1 : 0 })), ...bizState(await bizRow(biz())) };
   },
+  // ---- AI assistant (see aiAsk) ----
+  'GET /api/ai': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    return { ok: true, on: aiAllowed() ? 1 : 0, key: aiKey() ? 1 : 0, model: AI_MODEL, mailOn: mailOn() ? 1 : 0, ...(await aiSettings()), use: await aiUsage() };
+  },
+  'POST /api/ai/set': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const cap = Math.min(+process.env.AI_CAP_MAX || 500, Math.max(1, Math.round(+b.cap || 20))), mail = !!b.mail;
+    await rawPool.query('INSERT INTO bb_ai_set (biz,cap,mail) VALUES ($1,$2,$3) ON CONFLICT (biz) DO UPDATE SET cap=$2, mail=$3', [biz(), cap, mail]);
+    await audit('ai-settings', who.n, ipOf(req), 'cap $' + cap + (mail ? ', morning email on' : ''));
+    return { ok: true, cap, mail };
+  },
+  'POST /api/ai/brief': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    try { return { ok: true, ...(await aiBrief(!!b.force)) }; } catch (e) { return [400, { error: e.message }]; }
+  },
+  'POST /api/ai/ask': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const sys = AI_KINDS[String(b.kind || '')]; if (!sys) return [400, { error: 'Unknown question' }];
+    const data = JSON.stringify(isObj(b.data) ? b.data : {}); if (data.length > 200000) return [413, { error: 'Too much data for one question. Pick a shorter period.' }];
+    const qn = String(b.q || '').slice(0, 500).trim(); if (b.kind === 'ask' && !qn) return [400, { error: 'Type a question' }];
+    try { return { ok: true, text: await aiAsk(sys, (qn ? 'Question: ' + qn + '\n\n' : '') + 'Data:\n' + data, b.kind === 'winback' ? 900 : 1100) }; } catch (e) { return [400, { error: e.message }]; }
+  },
+  'POST /api/ai/invoice': async (req, b, who) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    if (who.role !== 'admin' && !rsHas(await getDoc((s, a) => pool.query(s, a), 'pos_g'), 'rc', who.n)) return [403, { error: 'Not allowed to receive stock' }];
+    const pages = (Array.isArray(b.pages) ? b.pages : []).slice(0, 8).map(String).filter(x => /^[A-Za-z0-9+/=]+$/.test(x)), pdf = /^[A-Za-z0-9+/=]+$/.test(String(b.pdf || '')) ? String(b.pdf) : '';
+    if (!pages.length && !pdf) return [400, { error: 'Add the invoice pages first' }];
+    if (pages.reduce((a, x) => a + x.length, 0) + pdf.length > 26e6) return [413, { error: 'The invoice is too large for AI reading. Use fewer pages.' }];
+    const content = [...(pdf ? [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf } }] : pages.map(d => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: d } }))),
+      { type: 'text', text: 'Read this supplier invoice for a retail store receiving stock. Reply with JSON only, no other text: {"supplier": string, "invoiceNo": string, "lines": [{"name": string, "code": string (UPC/barcode or item code printed on the line, else ""), "qty": number (sellable units received: if the line is in cases or packs and the pack size is printed, multiply, e.g. 2 cases of 12 = 24), "unitCost": number (cost per sellable unit, after any line discount, before tax)}], "notes": string (anything unclear, e.g. a line you could not read or a pack size that was not printed)}. Skip tax, deposit, shipping and fee lines. Do not guess numbers you cannot read; put the line in notes instead.' }];
+    let t; try { t = await aiAsk('You read supplier invoices accurately and reply only with the JSON asked for.', content, 4000, true); } catch (e) { return [400, { error: e.message }]; }
+    let j = null; try { j = JSON.parse((t.match(/\{[\s\S]*\}/) || ['null'])[0]); } catch (e) {}
+    if (!isObj(j) || !Array.isArray(j.lines)) return [400, { error: 'The AI could not read this invoice. Try clearer photos.' }];
+    const lines = j.lines.filter(isObj).slice(0, 300).map(l => ({ name: String(l.name || '').slice(0, 120), code: String(l.code || '').replace(/[^\w-]/g, '').slice(0, 40), qty: Math.max(0, Math.min(1e5, Math.round(+l.qty || 0))), cost: Math.max(0, Math.round((+l.unitCost || 0) * 100) / 100) }));
+    await audit('ai-invoice', who.n, ipOf(req), lines.length + ' lines');
+    return { ok: true, supplier: String(j.supplier || '').slice(0, 80), invoiceNo: String(j.invoiceNo || '').slice(0, 40), notes: String(j.notes || '').slice(0, 600), lines };
+  },
+  'POST /api/ai/help': async (req, b, who) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    const qn = String(b.q || '').slice(0, 500).trim(); if (!qn) return [400, { error: 'Type a question' }];
+    try { return { ok: true, text: await aiAsk(AI_HELP, 'Signed in as: ' + (who.role === 'admin' ? 'admin' : 'employee') + '\nQuestion: ' + qn, 600) }; } catch (e) { return [400, { error: e.message }]; }
+  },
   // Admin on a till: save this till's card terminal and printer settings
   'POST /api/dev/hw': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
@@ -2107,7 +2239,7 @@ async function handleReq(req, res) {
     if (!h) return send(res, 404, 'Not found');
     if (tooMany(req)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' }, { 'Retry-After': '60' });
     if (url.pathname === '/api/setup' && hasAdmin(await users())) return send(res, 409, { error: 'This POS is already set up. Sign in instead.' });
-    const lim = { '/api/invoice': 28 * 1024 * 1024, '/api/login': 4096, '/api/logout': 4096, '/api/logout-all': 4096, '/api/users': 8192, '/api/login-email': 4096, '/api/login-code': 4096, '/api/forgot': 4096, '/api/reset': 4096, '/api/account/start': 4096, '/api/account/confirm': 4096, '/api/account/password': 4096, '/api/account/backup': 4096 }[url.pathname];
+    const lim = { '/api/invoice': 28 * 1024 * 1024, '/api/ai/invoice': 28 * 1024 * 1024, '/api/login': 4096, '/api/logout': 4096, '/api/logout-all': 4096, '/api/users': 8192, '/api/login-email': 4096, '/api/login-code': 4096, '/api/forgot': 4096, '/api/reset': 4096, '/api/account/start': 4096, '/api/account/confirm': 4096, '/api/account/password': 4096, '/api/account/backup': 4096 }[url.pathname];
     const body = req.method === 'POST' ? await readBody(req, lim) : {};
     const who = url.pathname === '/api/status' || url.pathname === '/api/setup' || url.pathname === '/api/login' || AUTH_ROUTES.has(url.pathname) ? null : await whoIs(req);
     const out = await h(req, body, who, url);
