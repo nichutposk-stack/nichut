@@ -944,6 +944,9 @@ async function initGlobal() {
   await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_code (code text PRIMARY KEY, biz text NOT NULL, loc text NOT NULL, exp bigint NOT NULL, by text)`);
   await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_ai (biz text NOT NULL, ym text NOT NULL, n integer NOT NULL DEFAULT 0, tin bigint NOT NULL DEFAULT 0, tout bigint NOT NULL DEFAULT 0, usd double precision NOT NULL DEFAULT 0, PRIMARY KEY (biz, ym))`);
   await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_ai_set (biz text PRIMARY KEY, cap double precision, mail boolean)`);
+  await rawPool.query(`ALTER TABLE bb_ai_set ADD COLUMN IF NOT EXISTS weekly boolean`);
+  await rawPool.query(`ALTER TABLE bb_ai_set ADD COLUMN IF NOT EXISTS alerts boolean`);
+  await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_ai_alert (biz text NOT NULL, day text NOT NULL, loc text NOT NULL, kind text NOT NULL, at bigint, PRIMARY KEY (biz, day, loc, kind))`);
   await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_ai_brief (biz text NOT NULL, day text NOT NULL, text text NOT NULL, at bigint NOT NULL, mailed bigint, PRIMARY KEY (biz, day))`);
   await rawPool.query(`DELETE FROM bb_code WHERE exp < $1`, [Date.now()]);
 }
@@ -1131,8 +1134,8 @@ const AI_PRICE = { in: +process.env.AI_PRICE_IN || 3, out: +process.env.AI_PRICE
 const aiKey = () => process.env.ANTHROPIC_API_KEY || '';
 const aiAllowed = () => !!aiKey() && (biz() === LEGACY || process.env.AI_ALL === '1');
 async function aiSettings() {
-  const r = (await rawPool.query('SELECT cap,mail FROM bb_ai_set WHERE biz=$1', [biz()])).rows[0] || {};
-  return { cap: Math.min(+process.env.AI_CAP_MAX || 500, Math.max(1, +r.cap || 20)), mail: !!r.mail };
+  const r = (await rawPool.query('SELECT cap,mail,weekly,alerts FROM bb_ai_set WHERE biz=$1', [biz()])).rows[0] || {};
+  return { cap: Math.min(+process.env.AI_CAP_MAX || 500, Math.max(1, +r.cap || 20)), mail: !!r.mail, weekly: !!r.weekly, alerts: !!r.alerts };
 }
 const aiYm = () => new Date().toISOString().slice(0, 7);
 async function aiUsage() { const r = (await rawPool.query('SELECT n,tin,tout,usd FROM bb_ai WHERE biz=$1 AND ym=$2', [biz(), aiYm()])).rows[0]; return r ? { n: +r.n, tin: +r.tin, tout: +r.tout, usd: +r.usd } : { n: 0, tin: 0, tout: 0, usd: 0 }; }
@@ -1207,6 +1210,84 @@ async function aiBriefJob() {
   await rawPool.query('UPDATE bb_ai_brief SET mailed=$3 WHERE biz=$1 AND day=$2', [biz(), today, Date.now()]);
 }
 setInterval(() => forEachBiz(() => aiBriefJob().catch(e => console.error('ai brief', e.message))), 30 * 6e4).unref();
+// ---- More assistants (same rules: summaries in, suggestions out, a person decides) ----
+Object.assign(AI_KINDS, {
+  holiday: 'You help a shop owner get ready for upcoming holidays and events. The data lists the next events and, for each, how items sold around the same event last year compared with a normal week, plus today\'s stock and current daily sales. Say which events matter, which items to stock up on and roughly how many, and when to order. If there is no sales history from last year, say so and give general advice only.',
+  balance: 'You help a shop owner with several stores move stock to where it sells. The data lists suggested moves (item, from store, to store, quantity) with each store\'s stock and 30-day sales. Explain the plan simply, say which moves matter most, and flag any move that looks risky. Mention that "Send moves for approval" creates transfer requests to approve in Inventory.',
+  supplier: 'You help a shop owner watch supplier prices. The data lists cost changes from deliveries received, grouped by supplier, with the shelf price and margin now. Say which suppliers raised prices the most, which items now have thin margins, and suggest shelf price updates or talking to the supplier.',
+  shrink: 'You help a shop owner find stock loss (shrinkage). The data compares stock counts with what Bill Bex expected, by store, category, item and counting employee (numbered, not named). Point out where stock is going missing, what it costs, and practical steps (count more often, move items behind the counter, check receiving). Say clearly these are patterns to check, not proof of theft.',
+  pnl: 'You explain profit to a shop owner simply. The data has, per store for the last 30 days, net sales, cost of goods, gross profit, staff hours, and the business expenses recorded in Bill Bex. Give a plain profit-and-loss picture, compare stores, and say where the money goes. Mention that expenses not entered in Bill Bex are not included.',
+  eod: 'You help an owner understand one day\'s cash drawer at one store before approving the Z report. The data has expected and counted cash per employee (numbered), cash refunds and returns, cash in and out, no-sale drawer openings and card totals. Explain likely reasons for any difference and what to check. Do not accuse anyone.',
+  cleanup: 'You help tidy up a shop\'s item list. The data lists possible duplicates, items missing a cost or category, category names that differ only slightly, and items with no barcode. Say what to fix first and why it matters (reports, reorders, profit). Keep it short and practical.',
+  weekly: 'Write a weekly owner report. Start with one line on how last week went across all stores compared with the week before. Then per store: net sales and change, best items, items that dropped, and staff hours vs sales. End with three specific things to do this week. Under 300 words.',
+});
+// Assistants that answer with data for Bill Bex to show or fill in (the person still confirms)
+const AI_JSON = {
+  sched: { max: 2500, sys: 'You draft a weekly staff schedule for a shop. Use the busy hours, the opening hours seen in sales, the employees (numbered, not named) with their usual hours, and last week\'s shifts. Cover busy times with more people and keep each person near their usual weekly hours. Reply with JSON only: {"shifts":[{"employee":"Employee 1","day":"Mon","start":"09:00","end":"17:00"}],"notes":"one or two sentences"}. Days Mon to Sun, 24-hour times.' },
+  search: { max: 400, sys: 'Turn a shop owner\'s request into item-list filters. Reply with JSON only, using any of: {"text": string (words in the item name), "category": string, "supplier": string, "minPrice": number, "maxPrice": number, "minStock": number, "maxStock": number, "noSalesDays": number (no sales in this many days), "minMarginPct": number, "maxMarginPct": number, "sort": "stock"|"price"|"sales"|"name"}. Leave out anything not asked for. Use the category and supplier names given when they match.' },
+  desc: { max: 3500, sys: 'You write short online product descriptions for a retail shop\'s web store. For each item write 2 to 3 plain sentences: what it is, flavour or size or strength if the name shows it, and who it is for. No health or safety claims, no claims about quitting smoking, nothing aimed at under-21s, no made-up details beyond the name, category and price. Reply with JSON only: {"items":[{"id": number, "desc": string}]}.' },
+};
+async function aiJson(kind, data, q) {
+  const J = AI_JSON[kind], t = await aiAsk(J.sys, aiScrub((q ? 'Request: ' + q + '\n\n' : '') + 'Data:\n' + JSON.stringify(data)), J.max, true);
+  try { const j = JSON.parse((t.match(/\{[\s\S]*\}/) || ['null'])[0]); if (isObj(j)) return j; } catch (e) {}
+  throw new Error('The AI answer could not be read. Try again.');
+}
+// Weekly owner report: last Monday-Sunday vs the week before, built on the server so it can be emailed on Monday.
+async function aiWeekData() {
+  const q = (s, a) => pool.query(s, a), cfg = await mktCfg(q), p = ymOf(cfg.tz), today = p ? p.year + '-' + p.month + '-' + p.day : new Date().toISOString().slice(0, 10);
+  const dt = Date.parse(today + 'T12:00:00Z'), dow = (new Date(dt).getUTCDay() + 6) % 7, d = n => new Date(dt - n * 864e5).toISOString().slice(0, 10);
+  const a = d(dow + 7), b = d(dow + 1), a0 = d(dow + 14), b0 = d(dow + 8), W = await rangeReport(a, b, null), W0 = await rangeReport(a0, b0, null);
+  const sum = L => { const v = Object.values((L || {}).days || {}); return { orders: v.reduce((x, y) => x + y.orders, 0), net: r2s(v.reduce((x, y) => x + y.gross - y.disc - y.refNet, 0)) }; };
+  const hrs = {}; for (const r of (await q(`SELECT id,data FROM pos_docs WHERE id LIKE ANY($1)`, [[...Array(7)].map((_, i) => 'pos\\_T\\_' + d(dow + 1 + i))])).rows)
+    for (const s of Object.values(isObj(r.data && r.data.sh) ? r.data.sh : {})) if (isObj(s) && s.in && s.out) hrs[s.loc || 'main'] = (hrs[s.loc || 'main'] || 0) + Math.max(0, (s.out - s.in) / 36e5 - (+s.bm || 0) / 60);
+  const stores = W.locs.map((L, i) => { const P0 = (W0.locs[i] || { items: {} }).items, it = Object.entries(L.items);
+    return { store: L.name, lastWeek: sum(L), weekBefore: sum(W0.locs[i]), staffHours: Math.round(hrs[L.id] || 0), bestItems: it.sort((x, y) => y[1].r - x[1].r).slice(0, 6).map(([n, o]) => ({ item: n, qty: o.q, sales: r2s(o.r) })),
+      biggestDrops: Object.entries(P0).map(([n, o]) => ({ item: n, before: r2s(o.r), now: r2s((L.items[n] || { r: 0 }).r) })).filter(x => x.before > 0).sort((x, y) => (x.now - x.before) - (y.now - y.before)).slice(0, 5) }; });
+  return { business: cfg.name, week: a + ' to ' + b, stores, lowStockItems: (await lowList()).out.length, key: 'W' + a };
+}
+async function aiWeekly(force) {
+  const D = await aiWeekData(), have = (await rawPool.query('SELECT text,at FROM bb_ai_brief WHERE biz=$1 AND day=$2', [biz(), D.key])).rows[0];
+  if (have && !force) return { text: have.text, at: +have.at, week: D.week };
+  const text = await aiAsk(AI_KINDS.weekly, 'Data:\n' + JSON.stringify(D), 900);
+  await rawPool.query(`INSERT INTO bb_ai_brief (biz,day,text,at) VALUES ($1,$2,$3,$4) ON CONFLICT (biz,day) DO UPDATE SET text=$3, at=$4`, [biz(), D.key, text, Date.now()]);
+  return { text, at: Date.now(), week: D.week };
+}
+async function aiWeeklyJob() {
+  if (!aiAllowed() || !mailOn()) return;
+  const C = await aiSettings(); if (!C.weekly) return;
+  const q = (s, a) => pool.query(s, a), cfg = await mktCfg(q), p = ymOf(cfg.tz); if (!p || +p.hour < 7) return;
+  if (new Date(Date.parse(p.year + '-' + p.month + '-' + p.day + 'T12:00:00Z')).getUTCDay() !== 1) return; // Mondays
+  const D = await aiWeekData(), row = (await rawPool.query('SELECT mailed FROM bb_ai_brief WHERE biz=$1 AND day=$2', [biz(), D.key])).rows[0]; if (row && row.mailed) return;
+  const to = rptCfg((await getDoc(q, 'pos_g')) || {}).to; if (!to.length) return;
+  const B = await aiWeekly(false), html = '<div style="font:15px/1.5 system-ui,sans-serif;max-width:600px;color:#111"><div style="height:6px;background:#FF5A1F;border-radius:3px"></div><h2 style="margin:14px 0 2px">Your week</h2><div style="color:#666;margin-bottom:10px">' + escH(cfg.name) + ' · ' + escH(B.week) + '</div>' + mdHtml(B.text) + '<p style="color:#888;font-size:13px;margin-top:18px">Written by AI from your Bill Bex sales. Check the numbers in Bill Bex before acting. <a href="' + APP_URL + '/pos">Open Bill Bex</a></p></div>';
+  for (const e of to) await emailSend(e, 'Weekly report - ' + cfg.name, B.text + '\n\nOpen Bill Bex: ' + APP_URL + '/pos', html);
+  await rawPool.query('UPDATE bb_ai_brief SET mailed=$3 WHERE biz=$1 AND day=$2', [biz(), D.key, Date.now()]);
+}
+setInterval(() => forEachBiz(() => aiWeeklyJob().catch(e => console.error('ai weekly', e.message))), 30 * 6e4).unref();
+// Live alerts during the day (rules only, no AI cost): a store far below a normal day by this time, or no card
+// sales when there usually are some (card terminal problem?). One email per store, kind and day.
+async function aiAlertJob() {
+  if (!mailOn()) return;
+  const C = await aiSettings(); if (!C.alerts) return;
+  const q = (s, a) => pool.query(s, a), cfg = await mktCfg(q), p = ymOf(cfg.tz); if (!p || +p.hour < 11 || +p.hour >= 20) return;
+  const today = p.year + '-' + p.month + '-' + p.day, dt = Date.parse(today + 'T12:00:00Z'), past = [7, 14, 21, 28].map(n => new Date(dt - n * 864e5).toISOString().slice(0, 10));
+  const mins = t => { const x = ymOf(cfg.tz, new Date(t)); return x ? +x.hour * 60 + (+new Intl.DateTimeFormat('en-US', { timeZone: cfg.tz, minute: 'numeric' }).format(new Date(t))) : 0; }, now = +p.hour * 60 + (+new Intl.DateTimeFormat('en-US', { timeZone: cfg.tz, minute: 'numeric' }).format(new Date()));
+  const g = (await getDoc(q, 'pos_g')) || {}, to = rptCfg(g).to; if (!to.length) return;
+  const pay = (s, m) => Array.isArray(s.pays) ? s.pays.filter(x => isObj(x) && x.m === m).reduce((a, x) => a + (+x.a || 0), 0) : s.method === m ? (+s.total || 0) : 0;
+  for (const l of (Array.isArray(g.locs) ? g.locs : [])) {
+    const tot = async k => { const d = await getDoc(q, 'pos_S_' + l.id + '_' + k); const o = { net: 0, n: 0, card: 0 }; for (const s of Object.values(isObj(d && d.sales) ? d.sales : {})) if (isObj(s) && !s.refunded && mins(s.at) <= now) { o.n++; o.net += (+s.sub || 0) - (+s.d || 0); o.card += pay(s, 'card'); } return o; };
+    const T = await tot(today), B = await Promise.all(past.map(tot)), base = { net: B.reduce((a, x) => a + x.net, 0) / 4, n: B.reduce((a, x) => a + x.n, 0) / 4, card: B.reduce((a, x) => a + x.card, 0) / 4 };
+    const al = [];
+    if (base.net >= 100 && base.n >= 5 && T.net < base.net * 0.5) al.push(['slow', 'Sales at ' + l.name + ' are ' + Math.round((1 - T.net / base.net) * 100) + '% below a normal ' + new Date(dt).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }) + ' by this time ($' + T.net.toFixed(2) + ' vs about $' + base.net.toFixed(2) + '). Is the store open and are the tills and card terminal working?']);
+    if (base.net > 0 && base.card / base.net >= 0.3 && T.n >= 5 && T.card === 0) al.push(['card', 'No card sales at ' + l.name + ' today after ' + T.n + ' orders. Usually about ' + Math.round(base.card / base.net * 100) + '% of sales are on card. Check the card terminal and the Bill Bex Bridge.']);
+    for (const [kind, msg] of al) {
+      const r = await rawPool.query('INSERT INTO bb_ai_alert (biz,day,loc,kind,at) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING', [biz(), today, l.id, kind, Date.now()]); if (!r.rowCount) continue;
+      for (const e of to) await emailSend(e, 'Bill Bex alert: ' + l.name, msg + '\n\nOpen Bill Bex: ' + APP_URL + '/pos', '<div style="font:15px/1.5 system-ui,sans-serif;max-width:600px"><p><b>' + escH(l.name) + '</b></p><p>' + escH(msg) + '</p><p><a href="' + APP_URL + '/pos">Open Bill Bex</a></p></div>');
+    }
+  }
+}
+setInterval(() => forEachBiz(() => aiAlertJob().catch(e => console.error('ai alert', e.message))), 20 * 6e4).unref();
+
 
 // ---------- Low-stock email ----------
 // pos_g.lsa = {on, to}. Every hour, per business: items at or below their low-stock level (p.min, default 5) at any store.
@@ -2043,18 +2124,28 @@ const routes = {
   },
   'POST /api/ai/set': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
-    const cap = Math.min(+process.env.AI_CAP_MAX || 500, Math.max(1, Math.round(+b.cap || 20))), mail = !!b.mail;
-    await rawPool.query('INSERT INTO bb_ai_set (biz,cap,mail) VALUES ($1,$2,$3) ON CONFLICT (biz) DO UPDATE SET cap=$2, mail=$3', [biz(), cap, mail]);
-    await audit('ai-settings', who.n, ipOf(req), 'cap $' + cap + (mail ? ', morning email on' : ''));
-    return { ok: true, cap, mail };
+    const cap = Math.min(+process.env.AI_CAP_MAX || 500, Math.max(1, Math.round(+b.cap || 20))), mail = !!b.mail, weekly = !!b.weekly, alerts = !!b.alerts;
+    await rawPool.query('INSERT INTO bb_ai_set (biz,cap,mail,weekly,alerts) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (biz) DO UPDATE SET cap=$2, mail=$3, weekly=$4, alerts=$5', [biz(), cap, mail, weekly, alerts]);
+    await audit('ai-settings', who.n, ipOf(req), 'cap $' + cap + (mail ? ', morning email' : '') + (weekly ? ', weekly email' : '') + (alerts ? ', alerts' : ''));
+    return { ok: true, cap, mail, weekly, alerts };
   },
   'POST /api/ai/brief': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
     try { return { ok: true, ...(await aiBrief(!!b.force)) }; } catch (e) { return [400, { error: e.message }]; }
   },
+  'POST /api/ai/weekly': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    try { return { ok: true, ...(await aiWeekly(!!b.force)) }; } catch (e) { return [400, { error: e.message }]; }
+  },
+  'POST /api/ai/json': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const k = String(b.kind || ''); if (!AI_JSON[k]) return [400, { error: 'Unknown question' }];
+    if (JSON.stringify(isObj(b.data) ? b.data : {}).length > 200000) return [413, { error: 'Too much data for one question' }];
+    try { return { ok: true, json: await aiJson(k, isObj(b.data) ? b.data : {}, String(b.q || '').slice(0, 300)) }; } catch (e) { return [400, { error: e.message }]; }
+  },
   'POST /api/ai/ask': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
-    const sys = AI_KINDS[String(b.kind || '')]; if (!sys) return [400, { error: 'Unknown question' }];
+    const sys = AI_KINDS[String(b.kind || '')]; if (!sys || b.kind === 'weekly') return [400, { error: 'Unknown question' }];
     const data = JSON.stringify(isObj(b.data) ? b.data : {}); if (data.length > 200000) return [413, { error: 'Too much data for one question. Pick a shorter period.' }];
     const qn = String(b.q || '').slice(0, 500).trim(); if (b.kind === 'ask' && !qn) return [400, { error: 'Type a question' }];
     try { return { ok: true, text: await aiAsk(sys, aiScrub((qn ? 'Question: ' + qn + '\n\n' : '') + 'Data:\n' + data), b.kind === 'winback' ? 900 : 1100) }; } catch (e) { return [400, { error: e.message }]; }
