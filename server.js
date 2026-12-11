@@ -276,6 +276,21 @@ function empCust(cur, merge, canEd) { // canEd: the employee may change saved na
   return out;
 }
 
+// Points, spending and visits arrive as changes (inc.cust[key] = {pts, spent, visits}) so tills never overwrite each other.
+function empCustInc(m) {
+  const out = {};
+  if (!isObj(m)) return out;
+  for (const k of Object.keys(m).slice(0, 50)) {
+    const v = m[k]; if (!/^[0-9A-Za-z%+()\-\s.]{3,60}$/.test(k) || !isObj(v)) continue;
+    const p = Number(v.pts) || 0, sp = Number(v.spent) || 0, vi = Number(v.visits) || 0, o = {};
+    if (p && Number.isFinite(p) && p >= -1e6 && p <= 1e4) o.pts = Math.round(p);
+    if (sp && Number.isFinite(sp) && sp > 0 && sp <= 1e5) o.spent = Math.round(sp * 100) / 100;
+    if (vi && Number.isInteger(vi) && vi > 0 && vi <= 5) o.visits = vi;
+    if (Object.keys(o).length) out[k] = o;
+  }
+  return out;
+}
+
 // Gift cards and store credit (pos_gc.cards, keyed by card number). Employees sell gift cards and take them as payment,
 // so they may add cards and change balances, within limits. Only admins can delete a card.
 function empGc(cur, m) {
@@ -315,7 +330,7 @@ function allowed(who, id, cur, op, g) { // g: pos_g, for employees' settings
     if (o) m.orq = o;
     return { merge: m, inc: {} };
   }
-  if (id === 'pos_cust') return { merge: { cust: empCust(cur && cur.cust, merge.cust, rsHas(g, 'ce', who.n)) }, inc: {} };
+  if (id === 'pos_cust') return { merge: { cust: empCust(cur && cur.cust, merge.cust, rsHas(g, 'ce', who.n)) }, inc: { cust: empCustInc(inc.cust) } };
   if (id === 'pos_cpn') return { merge: { c: empCpn(cur && cur.c, merge.c) }, inc: {} };
   if (id === 'pos_gc') return { merge: { cards: empGc(cur && cur.cards, merge.cards) }, inc: {} };
   if (id.startsWith('pos_L_')) return { merge: pick(merge, rsHas(g, 'ed', who.n) ? ['dl', 'price'] : ['dl']), inc: pick(inc, ['stock']) };
@@ -817,6 +832,40 @@ function empCpn(cur, m) {
   return out;
 }
 const mktBusy = new Set();
+async function bdayJob() {
+  const q = (s, a) => pool.query(s, a), g = (await getDoc(q, 'pos_g')) || {}, L = isObj(g.loy) ? g.loy : {}, bd = isObj(L.bd) ? L.bd : { t: 'pts', v: 100 };
+  const t = ['pts', '$', '%'].includes(bd.t) ? bd.t : 'pts', v = Number(bd.v) || 0;
+  if (bd.off || !(v > 0) || (t === '%' && v > 100)) return;
+  const cfg = await mktCfg(q), now = ymOf(cfg.tz, new Date()); if (!now) return;
+  const hr = Number(new Intl.DateTimeFormat('en-US', { timeZone: cfg.tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+  if (hr < 10 || hr >= 18) return; // daytime, store time, so texts aren't sent at night
+  const md = (await getDoc(q, 'pos_mkt')) || {}; // finish birthday messages that didn't go out (sender was busy)
+  for (const [id, c] of Object.entries(md.camps || {})) if (isObj(c) && !c.done && c.by === 'Birthday rewards' && Date.now() - (c.at || 0) < 7 * 864e5) await runCampaign(id);
+  const y = String(now.year), m = String(now.month).padStart(2, '0'), exp = y + '-' + m + '-' + String(new Date(Date.UTC(+y, +m, 0)).getUTCDate()).padStart(2, '0');
+  const offer = t === 'pts' ? v + ' bonus points' : t === '%' ? v + '% off' : '$' + v.toFixed(2).replace(/\.00$/, '') + ' off', made = [];
+  await tx(async q => {
+    const d = (await getDoc(q, 'pos_cust')) || {}, cp = (await getDoc(q, 'pos_cpn')) || {}; d.cust = isObj(d.cust) ? d.cust : {}; cp.c = isObj(cp.c) ? cp.c : {};
+    for (const [k, c] of Object.entries(d.cust)) {
+      if (!isObj(c) || typeof c.dob !== 'string' || c.bdy === y) continue;
+      const mm = /^\d{4}-(\d{2})-\d{2}$/.exec(c.dob); if (!mm || mm[1] !== m) continue;
+      let code; do code = 'BD' + Array.from(crypto.randomBytes(6), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join(''); while (cp.c[code]);
+      let raw = k; try { raw = decodeURIComponent(k); } catch (e) {}
+      cp.c[code] = { k: raw, t, v, min: 0, exp, bd: 1, at: Date.now(), camp: '', seg: 'Birthday' }; c.bdy = y;
+      made.push({ k, cpn: code, ch: consentOn(c.sms) && c.ph ? 'sms' : consentOn(c.eml) && c.em ? 'email' : '' });
+      if (made.length >= 500) break;
+    }
+    if (made.length) { await putDoc(q, 'pos_cust', d); await putDoc(q, 'pos_cpn', cp); }
+  });
+  for (const ch of ['sms', 'email']) {
+    const list = made.filter(x => x.ch === ch).map(x => ({ k: x.k, cpn: x.cpn, offer })); if (!list.length) continue;
+    const id = Date.now().toString(36) + ch[0];
+    const body = ch === 'sms' ? 'Happy birthday, {name}! Enjoy {offer} at {store} this month. Code {code}, valid until {expires}. In store only.' : 'Happy birthday, {name}!\n\nTo celebrate, here\'s {offer} on a visit to {store} this month.\n\nSee you soon!';
+    await tx(async q => { const d = (await getDoc(q, 'pos_mkt')) || {}; d.camps = d.camps || {}; d.camps[id] = { at: Date.now(), by: 'Birthday rewards', ch, name: 'Birthday rewards', subj: 'Happy birthday from {store}', body, list }; await putDoc(q, 'pos_mkt', d); });
+    await runCampaign(id);
+  }
+}
+setInterval(() => forEachBiz(() => bdayJob().catch(e => console.error('birthday', e.message))), 30 * 6e4).unref();
+
 async function runCampaign(id) { // sends one campaign in the background, one message at a time
   if (mktBusy.has(biz())) return; mktBusy.add(biz());
   try {
@@ -926,7 +975,38 @@ async function mktTwilio(req, res) {
     const ok = await custEdit(key, x => { if (ageOf(x.dob) < 21 || !isObj(x.sms) || !(x.sms.rq || x.sms.at)) return false; x.sms = { ...x.sms, on: 1, at: Date.now(), ev: 'Replied ' + word, ph: from }; x.ph = from; delete x.sms.off; return true; });
     if (ok) return twiml(cfg.name + ": You're in! Offers & rewards by text, up to " + cfg.cap + ' msgs/mo. Msg & data rates may apply. Reply HELP for help, STOP to cancel.');
   }
+  if (word === 'JOIN') { // couldn't join by text: no birthday on file (offers are 21+ only) or not a member yet
+    const c = key && ((await getDoc((s, a) => pool.query(s, a), 'pos_cust')) || {}).cust[key];
+    if (isObj(c) && ageOf(c.dob) >= 0 && ageOf(c.dob) < 21) return twiml(cfg.name + ': Sorry, our offers are only for customers 21 and over.');
+    return twiml(cfg.name + ': To get offers and your birthday reward, sign up here (21+): ' + base() + '/join' + bq());
+  }
+  if (['POINTS', 'POINT', 'BALANCE', 'BAL', 'REWARDS', 'REWARD'].includes(word)) return twiml(await ptsReply(key, from, cfg));
   return twiml('');
+}
+// The reply to POINTS: the member's balance, expiry, tier and rewards. Sent only to the phone that asked.
+// Members not yet signed up for texts get one optional line inviting them to reply JOIN (never required to see points).
+async function ptsReply(key, from, cfg) {
+  const q = (s, a) => pool.query(s, a), nm = cfg.name;
+  if (!key) return nm + ": We couldn't find rewards for this number. Ask us at the counter to join, or sign up here: " + base() + '/join' + bq();
+  const g = (await getDoc(q, 'pos_g')) || {}, L = isObj(g.loy) ? g.loy : {}, c = (((await getDoc(q, 'pos_cust')) || {}).cust || {})[key] || {}, cps = ((await getDoc(q, 'pos_cpn')) || {}).c || {};
+  const need = Number(L.need) || 100, val = Number(L.val) || 5, months = L.exp == null ? 12 : Number(L.exp) || 0, since = Number(L.since) || Date.parse('2026-12-11T08:00:00Z');
+  let expAt = 0; if (months && c.last) { const d = new Date(Math.max(Number(c.last), since)); d.setMonth(d.getMonth() + months); expAt = d.getTime(); }
+  const pts = expAt && Date.now() > expAt ? 0 : Math.max(0, Math.round(Number(c.pts) || 0)), spent = Number(c.spent) || 0;
+  const tiers = (Array.isArray(L.tiers) ? L.tiers : []).filter(t => isObj(t) && t.n && t.min > 0).sort((a, b) => a.min - b.min);
+  let tier = null; tiers.forEach(t => { if (spent >= t.min - .004) tier = t; });
+  const today = ymOf(cfg.tz, new Date()), tk = today ? today.year + '-' + today.month + '-' + today.day : '', digits = x => String(x || '').replace(/\D/g, '').slice(-10), raw = (() => { try { return decodeURIComponent(key); } catch (e) { return key; } })();
+  const mine = Object.values(cps).filter(x => isObj(x) && !x.used && !(x.exp && x.exp < tk) && digits(x.k) && digits(x.k) === digits(raw)), bd = mine.some(x => x.bd);
+  const fmt = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: cfg.tz });
+  const money = v => '$' + (Math.round(v * 100) / 100).toFixed(2).replace(/\.00$/, '');
+  let m = nm + ': ' + (c.nm ? String(c.nm).split(' ')[0] + ', you' : 'You') + ' have ' + pts + ' point' + (pts === 1 ? '' : 's') + (pts >= need ? ' - enough for ' + money(val) + ' off!' : ' (' + (need - pts) + ' more for ' + money(val) + ' off).');
+  if (tier) m += ' ' + tier.n + ' member.';
+  if (expAt && pts) m += ' Points expire ' + fmt(expAt) + '.';
+  if (bd) m += ' Your birthday reward is waiting this month!'; else if (mine.length) m += ' You have ' + mine.length + ' reward' + (mine.length > 1 ? 's' : '') + ' to use in store.';
+  if (!consentOn(c.sms) && !(isObj(c.sms) && c.sms.off) && ageOf(c.dob) >= 21) {
+    await custEdit(key, x => { x.sms = { ...(isObj(x.sms) ? x.sms : {}), rq: x.sms && x.sms.rq || Date.now(), via: 'POINTS reply' }; x.ph = x.ph || from; });
+    m += ' Want ' + (bd ? 'offers' : 'your birthday reward & offers') + ' by text? Reply JOIN (up to ' + cfg.cap + ' msgs/mo, msg & data rates may apply, not required to buy).';
+  } else if (!consentOn(c.sms) && !(isObj(c.sms) && c.sms.off) && ageOf(c.dob) < 0) m += ' Get offers & your birthday reward: ' + base() + '/join' + bq();
+  return m;
 }
 
 // =====================================================================================================
@@ -1801,7 +1881,14 @@ const routes = {
         for (const f in p.inc) {
           if (!isObj(p.inc[f])) continue;
           t[f] = isObj(t[f]) ? t[f] : {};
-          for (const k in p.inc[f]) { const d = Number(p.inc[f][k]); if (Number.isFinite(d) && d) t[f][k] = (Number(t[f][k]) || 0) + d; }
+          for (const k in p.inc[f]) {
+            if (op.id === 'pos_cust' && f === 'cust' && isObj(p.inc[f][k])) { // a customer's points, spending, visits
+              const c = t[f][k] = isObj(t[f][k]) ? t[f][k] : {};
+              for (const x of ['pts', 'spent', 'visits']) { const d = Number(p.inc[f][k][x]); if (Number.isFinite(d) && d) c[x] = (Number(c[x]) || 0) + d; }
+              c.pts = Math.max(0, Math.round(Number(c.pts) || 0)); c.spent = Math.max(0, Math.round((Number(c.spent) || 0) * 100) / 100); c.visits = Math.max(0, Number(c.visits) || 0);
+              continue;
+            }
+            const d = Number(p.inc[f][k]); if (Number.isFinite(d) && d) t[f][k] = (Number(t[f][k]) || 0) + d; }
         }
         if (JSON.stringify(t) !== JSON.stringify(cur)) {
           await putDoc(q, op.id, t);
