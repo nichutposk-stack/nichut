@@ -1211,14 +1211,24 @@ function spAdd(m){
 function spDel(i){const p=splits[i];if(!p)return;if(p.card&&paxOn()){if(confirm('Refund this '+money(p.a)+' card payment on the card terminal?'))spUndo(i);return}if(p.m==='card'&&!confirm('Remove this '+money(p.a)+' card payment? If the card was already charged, refund it on the card reader.'))return;splits.splice(i,1);payModal()}
 /* Age check: the customer's photo ID must be scanned. Reads the PDF417 barcode on the back of US and Canadian driver's licences and ID cards (AAMVA). */
 function idBox(){
-  if(idOk)return`<div class="row" style="color:var(--good);align-items:center"><b>✓ ID scanned: customer is ${idOk.age}</b><a href="#" style="color:var(--acc)" onclick="idOk=null;idErr='';payModal();return false">Scan again</a></div>`;
+  if(idOk)return`<div class="row" style="color:var(--good);align-items:center"><b>✓ ${idOk.man?'Birth date typed in':'ID scanned'}: customer is ${idOk.age}</b><a href="#" style="color:var(--acc)" onclick="idOk=null;idErr='';payModal();return false">${idOk.man?'Check again':'Scan again'}</a></div>`;
   const cam='BarcodeDetector' in window&&navigator.mediaDevices;
   return`<div class="panel" style="display:flex;flex-direction:column;gap:8px;padding:12px;border-color:var(--warn)">
   <b>Age-restricted items: scan the customer's photo ID</b>
   <span class="mute" style="font-size:13px">Customer must be ${MIN_AGE} or older. Scan the barcode on the back of their driver's licence or ID card. The sale can't be completed without it.</span>
   <textarea id="idscan" rows="2" autocomplete="off" spellcheck="false" placeholder="Tap here, then scan the ID" aria-label="ID barcode scan" style="resize:none" oninput="idQueue(this.value)" onkeydown="idKey(event)"></textarea>
   ${cam?`<button onclick="idCam()">Scan with camera</button><div id="idcam"></div>`:''}
+  ${canAgeMan()?`<details class="idman"><summary style="cursor:pointer;font-weight:600">ID won't scan? Type in the birth date</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+   <label class="f" for="idmd">Date of birth on the ID</label><input id="idmd" type="date" max="${dkey(Date.now())}" onkeydown="if(event.key==='Enter')idMan()">
+   <label class="chk"><input id="idmc" type="checkbox" style="width:auto"> I checked the ID: the photo matches the customer and it hasn't expired</label>
+   <button class="pri" onclick="idMan()">Use this birth date</button></div></details>`:''}
   ${idErr?`<div class="low">${esc(idErr)}</div>`:''}</div>`}
+// Typed-in birth date (only for staff an admin allowed in Settings > Staff, and admins)
+function idMan(){if(!canAgeMan()){toast('Typing in the birth date needs an admin. Scan the ID');return}
+  const d=($('#idmd')||{}).value||'',a=ageOfDob(d);
+  if(a<0||a>120){toast('Enter the date of birth from the ID');return}
+  if(!($('#idmc')||{}).checked){toast('Tick the box to confirm you checked the ID');return}
+  idErr='';if(a<MIN_AGE){idOk=null;idErr='Customer is '+a+'. They must be '+MIN_AGE+' or older. Remove the age-restricted items to continue.'}else idOk={age:a,at:Date.now(),man:1};payModal()}
 // A USB scanner in keyboard mode (e.g. Zebra DS9308) types the line breaks inside an ID barcode as Ctrl+J / Ctrl+M / Ctrl+^ or as F-keys.
 // Turn those into line breaks here so the browser doesn't act on them (Ctrl+J would open Downloads, F5 would reload).
 function idQueue(v){clearTimeout(idT);idT=setTimeout(()=>idRead(v),600)}
@@ -1326,7 +1336,7 @@ function finish(){
   const lines=cart.map(l0=>{const{snSkip,...l}=l0,p=S.products.find(x=>x.id===l.id)||{};if(l.sns&&!l.sns.filter(Boolean).length)delete l.sns;return{...l,...(!l.gc&&Number.isFinite(p.cost)?{cost:p.cost}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{})}});
   if(!cs.ebt)delete cs.ebt;if(method==='ebt'){method='cash';if(ebtRest==='split')ebtRest='cash'}if(method==='split')method='cash';ebtAmt=null;
   const tipV=m==='card'?R2((tc&&tc.tip!=null)?tc.tip:tipA):0;tipA=0;
-  const sale={no:++S.receiptNo,at:Date.now(),...(tipV>.004?{tip:tipV}:{}),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines,...cs,method:m,...(pays?{pays}:{}),...(tc&&tc.card?{card:tc.card}:{}),tendered,change,cashier,cust,redeemed:!!disc.r,idChecked:needId()?'scan':false,...(needId()?{idAge:idOk.age}:{}),loc:CUR};
+  const sale={no:++S.receiptNo,at:Date.now(),...(tipV>.004?{tip:tipV}:{}),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines,...cs,method:m,...(pays?{pays}:{}),...(tc&&tc.card?{card:tc.card}:{}),tendered,change,cashier,cust,redeemed:!!disc.r,idChecked:needId()?(idOk&&idOk.man?'typed':'scan'):false,...(needId()?{idAge:idOk.age}:{}),loc:CUR};
   splits=[];idOk=null;idErr='';tendV='';
   cart.forEach(l=>{if(!l.gc)stockMove(l.id,-l.qty)});
   cpnUse(sale,c);let tierUp=null;if(cust){const L=LOY(),cu=S.cust[cust]=S.cust[cust]||{pts:0,spent:0,visits:0},gcs=sale.lines.filter(l=>l.gc).reduce((a,l)=>a+l.price*l.qty,0),t0=tierOf(cu);if(disc.r)cu.pts-=L.need;cu.pts+=Math.floor(Math.max(0,c.total-gcs)*L.rate*((t0&&t0.x)||1))+(sale.bonus||0);if(t0)sale.tier=t0.n;cu.spent+=c.total;cu.visits++;cu.last=Date.now();const t1=tierOf(cu);if(t1&&(!t0||t1.min>t0.min))tierUp=t1}
@@ -1353,7 +1363,7 @@ function receipt(s,isNew){
   <div class="row"><span>Tax</span><span>${money(s.tax)}</span></div>
   <div class="row rtot"><b>Total</b><b>${money(s.total)}</b></div>
   ${s.ebt?`<div class="row"><span>Paid by EBT</span><span>${money(s.ebt)}</span></div>`:''}${s.pays?s.pays.map(p=>`<div class="row"><span>Paid by ${p.m==='credit'?esc(gcName(p.gc))+' <span class="mute" style="font-size:12px">'+money((GC()[p.gc]||{}).bal||0)+' left</span>':p.m}${p.card?' <span class="mute" style="font-size:12px">'+esc(cardTxt(p.card))+'</span>':''}</span><span>${money(p.t||p.a)}</span></div>`).join(''):s.method!=='ebt'?`<div class="row"><span>Paid by ${s.method}</span><span>${money(s.tendered)}</span></div>`:''}
-  ${s.tip?`<div class="row"><span>Tip</span><span>${money(s.tip)}</span></div><div class="row"><b>Card total</b><b>${money(s.total-(s.ebt||0)+s.tip)}</b></div>`:''}${s.card?`<div class="mute" style="font-size:12px">${esc(cardTxt(s.card))}</div>`:''}${s.change?`<div class="row"><span>Change</span><span>${money(s.change)}</span></div>`:''}${s.idChecked==='scan'?`<div class="mute" style="font-size:12px;margin-top:6px">Age verified by ID scan</div>`:''}${s.lines.some(l=>l.ebt||l.tx)?`<div class="mute" style="font-size:12px;margin-top:6px">F = EBT eligible · N = no sales tax${s.ebt?' · no tax charged on items paid with EBT':''}</div>`:''}${rcFoot(s)}</div>
+  ${s.tip?`<div class="row"><span>Tip</span><span>${money(s.tip)}</span></div><div class="row"><b>Card total</b><b>${money(s.total-(s.ebt||0)+s.tip)}</b></div>`:''}${s.card?`<div class="mute" style="font-size:12px">${esc(cardTxt(s.card))}</div>`:''}${s.change?`<div class="row"><span>Change</span><span>${money(s.change)}</span></div>`:''}${s.idChecked==='scan'||s.idChecked==='typed'?`<div class="mute" style="font-size:12px;margin-top:6px">Age verified by ID ${s.idChecked==='scan'?'scan':'(birth date typed in)'}</div>`:''}${s.lines.some(l=>l.ebt||l.tx)?`<div class="mute" style="font-size:12px;margin-top:6px">F = EBT eligible · N = no sales tax${s.ebt?' · no tax charged on items paid with EBT':''}</div>`:''}${rcFoot(s)}</div>
   ${(s.returns||[]).length?`<div class="panel" style="padding:8px 12px">${s.returns.map(r=>`<div class="row mute" style="font-size:13px"><span>Returned ${r.lines.reduce((a,l)=>a+l.qty,0)} item(s) on ${new Date(r.at).toLocaleDateString()} · ${r.m==='credit'?'store credit '+r.gc:r.m}</span><span>−${money(r.amt)}</span></div>`).join('')}</div>`:''}
   ${isAdmin()&&!isNew&&!s.refunded?`<div class="two"><button onclick="retModal(${s.no})">Return items</button>${(s.returns||[]).length?'':`<button onclick="refund(${s.no})" style="color:var(--warn)">Refund whole sale</button>`}</div>`:''}${s.refunded?'<div class="low">Refunded</div>':''}
   <div class="two"><button onclick="sendRcpt(${s.no},'email')">Email receipt</button><button onclick="sendRcpt(${s.no},'sms')">Text receipt</button></div>
@@ -1758,11 +1768,11 @@ function cntHistory(){const L=Object.entries(CH()).sort((a,b)=>b[1].at-a[1].at).
 // Employee page access is stored as lists of names in S.rset: v_<page> (view the page, read only).
 // Actions: rc = receive stock, ct = count stock. Register: dw = open the cash drawer with no sale, dc = type a manual discount. cs = see unit costs (and cost-based figures like profit).
 const BO_PAGES=[['inventory','Inventory'],['customers','Customers'],['orders','Orders'],['reports','Reports'],['daily','Daily'],['insights','Insights'],['dashboard','Dashboard']];
-const ACC_COLS=[...BO_PAGES.map(([v,t])=>['v_'+v,v==='daily'?'End of day statement & Daily':t,'Pages']),['st','Item stats','Pages'],['ed','Add and edit items','Actions'],['rc','Receive stock','Actions'],['or','Order stock','Actions'],['ce','Edit customers','Actions'],['ct','Count stock','Actions'],['lc','Change store','Register'],['dw','Open cash drawer','Register'],['dc','Manual discounts','Register'],['cs','See costs','Costs']];
+const ACC_COLS=[...BO_PAGES.map(([v,t])=>['v_'+v,v==='daily'?'End of day statement & Daily':t,'Pages']),['st','Item stats','Pages'],['ed','Add and edit items','Actions'],['rc','Receive stock','Actions'],['or','Order stock','Actions'],['ce','Edit customers','Actions'],['ct','Count stock','Actions'],['lc','Change store','Register'],['dw','Open cash drawer','Register'],['dc','Manual discounts','Register'],['ag','Type in ID birth date','Register'],['cs','See costs','Costs']];
 const canCustEd=()=>isAdmin()||(!!me&&rsHas('ce',me.n));// employees may add customers and fill in empty details; changing saved details needs this
 // End of day statement and the Daily page: admins always; employees only when an admin ticks it in Staff and access.
 const canEod=()=>isAdmin()||(!!me&&rsHas('v_daily',me.n));
-const canLoc=()=>isAdmin()||(!!me&&rsHas('lc',me.n)),canDrawer=()=>isAdmin()||(!!me&&rsHas('dw',me.n)),canDisc=()=>isAdmin()||(!!me&&rsHas('dc',me.n));
+const canLoc=()=>isAdmin()||(!!me&&rsHas('lc',me.n)),canDrawer=()=>isAdmin()||(!!me&&rsHas('dw',me.n)),canDisc=()=>isAdmin()||(!!me&&rsHas('dc',me.n)),canAgeMan=()=>isAdmin()||(!!me&&rsHas('ag',me.n));
 function rsAll(k,on){const emp=users().filter(u=>u.role!=='admin').map(u=>u.n);S.rset={...RS(),[k]:on?emp:[]};stage();render()}
 // Security: weak admin PINs, recent sign-ins and blocked attempts, and signing out every other device.
 let SEC=null;
@@ -1836,6 +1846,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
     <span><b>Add and edit items</b> lets them add new items and change names, prices, barcodes and other details (tick Inventory too). They cannot change stock quantities or delete items. Starting stock they enter for a new item waits for an admin to approve it under Inventory.</span>
     <span><b>Edit customers</b> lets them change a customer's saved name, email and birthday. Without it they can still add new customers and fill in details that are empty.</span>
     <span><b>Receive stock</b> and <b>Count stock</b> add a button to their menu. What they enter waits for an admin to approve it under Inventory before stock changes.</span>
+    <span><b>Type in ID birth date</b> lets them type the date of birth from the customer's ID when it won't scan (age-restricted sales). Without it they must scan the ID. Admins can always type it in. Each sale records which way the age was checked.</span>
     <span><b>Change store</b> lets them switch the Register to another store. Without it they stay on the store it is set to. <b>Open cash drawer</b> lets them open the drawer from Register > More without a sale. The drawer still opens by itself for cash sales, cash in / out and cash returns. <b>Manual discounts</b> lets them type a % or $ discount on a sale. Without it they can still use coupon codes and reward points.</span>
     <span><b>See costs</b>: without it, unit costs are never sent to their device, and cost, profit and margin show as "–" on any page they can open.</span>
     <span>After you tap Save, an employee who is signed in sees the change within a few seconds.</span></div></details></div>
@@ -2148,7 +2159,7 @@ function rLines(s,w){const L=[],pad=(a,b)=>{a=asc(a);b=asc(b);const sp=w-a.lengt
   if(s.pays)s.pays.forEach(p=>L.push(pad('Paid by '+(p.m==='credit'?gcName(p.gc):p.m)+(p.card&&p.card.l4?' *'+p.card.l4:''),money(p.t||p.a))));else if(s.method!=='ebt')L.push(pad('Paid by '+s.method+(s.card&&s.card.l4?' *'+s.card.l4:''),money(s.tendered)));
   if(s.tip)L.push(pad('Tip',money(s.tip)),['B',pad('CARD TOTAL',money(s.total-(s.ebt||0)+s.tip))]);if(s.change)L.push(pad('Change',money(s.change)));if(s.card&&s.card.auth)L.push('Auth '+asc(s.card.auth));
   (s.lines||[]).filter(l=>l.gc).forEach(l=>{const g=GC()[l.gc];L.push(pad('Gift card '+l.gc,'bal '+money(g?g.bal:l.price)))});
-  if(s.idChecked==='scan')L.push('Age verified by ID scan');L.push(...rcFootLines(s,w),{bc:rcBC(s)});return L}
+  if(s.idChecked==='scan')L.push('Age verified by ID scan');else if(s.idChecked==='typed')L.push('Age verified by ID (typed in)');L.push(...rcFootLines(s,w),{bc:rcBC(s)});return L}
 /* ---- Receipt printers. A receipt is a list of lines L (strings; ['B',text] = bold; {logo:1}) turned into the
    printer's own language, then sent the chosen way:
    lang  escpos = Epson TM and most other brands (Bixolon, Citizen, Rongta, Xprinter, Munbyn, HPRT, SNBC...)
@@ -3550,7 +3561,7 @@ function aiData(k){AIMAP={};{const x2=aiData2(k);if(x2)return x2}const D=864e5,n
   if(k==='winback'){const C=Object.values(S.cust||{}),ago=n=>C.filter(c=>c.last&&c.last<now-n*D&&(c.visits||0)>=2).length,L=LOY();
     return{business:(S.rcpt&&S.rcpt.name)||'our store',customersTotal:C.length,regularsNotBackIn30days:ago(30),in60days:ago(60),in90days:ago(90),loyalty:{pointsPerDollar:L.rate,pointsForReward:L.need,rewardValue:L.val}}}
   if(k==='id'){const since=now-30*D,E={};S.sales.filter(s=>s.at>=since&&!s.refunded).forEach(s=>{const need=s.lines.some(l=>{if(l.gc)return false;const p=P(l.id);return!p||!p.na});if(!need)return;
-      const key=aiName(s.cashier)+' @ '+locName(s.loc),x=E[key]=E[key]||{salesNeedingId:0,idScanned:0,notScanned:0};x.salesNeedingId++;if(s.idChecked==='scan')x.idScanned++;else x.notScanned++});
+      const key=aiName(s.cashier)+' @ '+locName(s.loc),x=E[key]=E[key]||{salesNeedingId:0,idScanned:0,birthDateTypedIn:0,notScanned:0};x.salesNeedingId++;if(s.idChecked==='scan')x.idScanned++;else if(s.idChecked==='typed')x.birthDateTypedIn++;else x.notScanned++});
     return{days:30,byEmployeeAndStore:E}}
   if(k==='ask'){const s60=S.sales.filter(s=>s.at>=now-60*D&&!s.refunded),byStore={};
     S.locs.forEach(l=>{const a=s60.filter(s=>(s.loc||S.locs[0].id)===l.id),daily={},items={},cats={},emp={},hours={};
