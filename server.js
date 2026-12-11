@@ -270,6 +270,10 @@ function empCust(cur, merge, canEd) { // canEd: the employee may change saved na
     const prof = {};
     for (const f of ['nm', 'em', 'dob', 'src']) if (typeof v[f] === 'string' && (canEd || f === 'src' || !(typeof o[f] === 'string' && o[f]))) prof[f] = v[f].slice(0, 120);
     if (Number.isFinite(v.last)) prof.last = v.last;
+    if (typeof v.ref === 'string' && !o.ref && /^[0-9A-Za-z%+()\-\s.]{3,60}$/.test(v.ref)) prof.ref = v.ref;
+    if (v.refOk === 1 || v.refOk === 0) prof.refOk = v.refOk;
+    if (Number.isInteger(v.refN) && v.refN >= n(o.refN) && v.refN <= n(o.refN) + 3) prof.refN = v.refN;
+    if (typeof v.mc === 'string' && !o.mc && /^[A-Z0-9]{6,12}$/.test(v.mc)) prof.mc = v.mc;
     for (const ch of ['sms', 'eml']) if (isObj(v[ch])) prof[ch] = v[ch];
     out[k] = { pts, spent, visits, ...prof };
   }
@@ -286,6 +290,7 @@ function empCustInc(m) {
     if (p && Number.isFinite(p) && p >= -1e6 && p <= 1e4) o.pts = Math.round(p);
     if (sp && Number.isFinite(sp) && sp > 0 && sp <= 1e5) o.spent = Math.round(sp * 100) / 100;
     if (vi && Number.isInteger(vi) && vi > 0 && vi <= 5) o.visits = vi;
+    if (isObj(v.pc)) { const pc = {}; for (const id of Object.keys(v.pc).slice(0, 10)) { const d = Number(v.pc[id]); if (/^[0-9a-z]{1,20}$/i.test(id) && Number.isInteger(d) && d >= -200 && d <= 50 && d) pc[id] = d; } if (Object.keys(pc).length) o.pc = pc; }
     if (Object.keys(o).length) out[k] = o;
   }
   return out;
@@ -915,7 +920,7 @@ async function mktPublic(req, res, url) { // pages customers open: join, confirm
 <label>Date of birth<br><input name="dob" type="date" required style="width:100%;box-sizing:border-box"></label>
 <label class="ck"><input type="checkbox" name="sms" value="1"><span>Text me offers. By checking this box I agree to receive recurring automated marketing text messages from ${esch(cfg.name)} at the number above. Consent is not a condition of purchase. Up to ${cfg.cap} msgs/month. Msg &amp; data rates may apply. Reply HELP for help, STOP to cancel. <a href="/sms-terms${bq()}">Terms</a></span></label>
 <label class="ck"><input type="checkbox" name="eml" value="1"><span>Email me offers. Unsubscribe any time.</span></label>
-<input name="hp" style="display:none" tabindex="-1" autocomplete="off"><button>Join</button><small>We'll text or email you to confirm.</small></form>`), H);
+${(await loyCtx(q)).ref.on ? '<label>Referred by a member? Their mobile number (optional)<br><input name="rf" type="tel" style="width:100%;box-sizing:border-box"></label>' : ''}<input name="hp" style="display:none" tabindex="-1" autocomplete="off"><button>Join</button><small>We'll text or email you to confirm. Already a member? <a href="/me${bq()}">See your rewards</a>.</small></form>`), H);
   }
   if (url.pathname === '/r') { // review link opened: count it, then go to the store's Google review page
     const id = muntok(url.searchParams.get('t'), 'r'); if (!id) return send(res, 400, page('Link not valid', '<h1>This link is not valid</h1>'), H);
@@ -952,6 +957,8 @@ async function mktJoin(req, res) { // the public join form
   const key = encodeURIComponent(ph.replace(/^\+1/, '')).replace(/\./g, '%2E'), now = Date.now();
   await tx(async q => { const d = (await getDoc(q, 'pos_cust')) || { cust: {} }; d.cust = d.cust || {}; const c = d.cust[key] = isObj(d.cust[key]) ? d.cust[key] : { pts: 0, spent: 0, visits: 0 };
     c.nm = c.nm || nm; if (em) c.em = em; c.dob = dob; c.src = c.src || 'join page';
+    if (!c.mc) c.mc = Array.from(crypto.randomBytes(8), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
+    const rf = e164(f.rf); if (rf && rf !== ph && !c.ref && !(Number(c.visits) > 0)) { for (const [rk, rc] of Object.entries(d.cust)) if (rk !== key && isObj(rc) && (rc.ph === rf || e164(decodeURIComponent(rk)) === rf)) { c.ref = decodeURIComponent(rk); break; } }
     if (f.sms) c.sms = { ...(isObj(c.sms) ? c.sms : {}), rq: now, how: 'join page', ip }; if (f.eml && em) c.eml = { ...(isObj(c.eml) ? c.eml : {}), rq: now, how: 'join page', ip };
     await putDoc(q, 'pos_cust', d); });
   const r = await sendOptins(key);
@@ -983,29 +990,188 @@ async function mktTwilio(req, res) {
   if (['POINTS', 'POINT', 'BALANCE', 'BAL', 'REWARDS', 'REWARD'].includes(word)) return twiml(await ptsReply(key, from, cfg));
   return twiml('');
 }
+// ---- loyalty as the tills see it: points expiry, member levels, punch cards (used by POINTS, the member page, automatic messages) ----
+async function loyCtx(q) {
+  const g = (await getDoc(q, 'pos_g')) || {}, L = isObj(g.loy) ? g.loy : {};
+  return { g, L, need: Number(L.need) || 100, val: Number(L.val) || 5, months: L.exp == null ? 12 : Number(L.exp) || 0, since: Number(L.since) || Date.parse('2026-12-11T08:00:00Z'),
+    tiers: (Array.isArray(L.tiers) ? L.tiers : []).filter(t => isObj(t) && t.n && t.min > 0).sort((a, b) => a.min - b.min),
+    pcs: (Array.isArray(L.pc) ? L.pc : []).filter(x => isObj(x) && x.id && x.n && Number(x.need) > 1),
+    ref: { on: 0, give: 100, get: 50, min: 5, ...(isObj(L.ref) ? L.ref : {}) } };
+}
+function loyOf(X, c) {
+  let expAt = 0; if (X.months && c.last) { const d = new Date(Math.max(Number(c.last), X.since)); d.setMonth(d.getMonth() + X.months); expAt = d.getTime(); }
+  const pts = expAt && Date.now() > expAt ? 0 : Math.max(0, Math.round(Number(c.pts) || 0)), spent = Number(c.spent) || 0;
+  let tier = null; X.tiers.forEach(t => { if (spent >= t.min - .004) tier = t; });
+  const next = X.tiers.find(t => spent < t.min - .004) || null;
+  const pc = X.pcs.map(x => ({ id: x.id, n: String(x.n), need: Number(x.need), have: Math.max(0, Math.floor(Number(isObj(c.pc) ? c.pc[x.id] : 0) || 0)) }));
+  return { pts, expAt, spent, tier, next, pc };
+}
+const loyMoney = v => '$' + (Math.round(v * 100) / 100).toFixed(2).replace(/\.00$/, '');
+const offerTxt = (t, v) => t === 'pts' ? v + ' bonus points' : t === '%' ? v + '% off' : loyMoney(v) + ' off';
+const cpnCode = (cp, pre) => { let code; do code = pre + Array.from(crypto.randomBytes(6), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join(''); while (cp[code]); return code; };
+const keyRaw = k => { try { return decodeURIComponent(k); } catch (e) { return k; } };
+const storeDay = (tz, plus) => { const p = ymOf(tz, new Date(Date.now() + (plus || 0) * 864e5)); return p ? p.year + '-' + p.month + '-' + p.day : ''; };
+
+// Automatic messages (S.loy.am): welcome, we miss you, almost there, new level. Daytime only, only to customers who agreed,
+// each at most once per occasion (cust.am records when), within the monthly limit (runCampaign checks consent, limit and quiet hours).
+async function autoJob() {
+  const q = (s, a) => pool.query(s, a), X = await loyCtx(q), A = isObj(X.L.am) ? X.L.am : {}, on = k => isObj(A[k]) && !!A[k].on;
+  if (!['wel', 'wb', 'near', 'tier'].some(on)) return;
+  const cfg = await mktCfg(q), hr = Number(new Intl.DateTimeFormat('en-US', { timeZone: cfg.tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+  if (hr < 10 || hr >= 18) return;
+  const md = (await getDoc(q, 'pos_mkt')) || {};
+  for (const [id, c] of Object.entries(md.camps || {})) if (isObj(c) && !c.done && c.by === 'Automatic messages' && Date.now() - (c.at || 0) < 3 * 864e5) await runCampaign(id);
+  const now = Date.now(), groups = new Map(), wbDays = Math.min(180, Math.max(7, Number((A.wb || {}).days) || 30));
+  await tx(async q => {
+    const d = (await getDoc(q, 'pos_cust')) || {}, cp = (await getDoc(q, 'pos_cpn')) || {}; d.cust = isObj(d.cust) ? d.cust : {}; cp.c = isObj(cp.c) ? cp.c : {};
+    let n = 0, cpnMade = false;
+    for (const [k, c] of Object.entries(d.cust)) {
+      if (!isObj(c) || ageOf(c.dob) < 21) continue;
+      const ch = consentOn(c.sms) && c.ph ? 'sms' : consentOn(c.eml) && c.em ? 'email' : ''; if (!ch) continue;
+      const am = c.am = isObj(c.am) ? c.am : {}, lo = loyOf(X, c), last = Number(c.last) || 0;
+      const consAt = Math.max(consentOn(c.sms) ? Number(c.sms.at) || 0 : 0, consentOn(c.eml) ? Number(c.eml.at) || 0 : 0);
+      const rank = n => X.tiers.findIndex(t => t.n === n);
+      let kind = '';
+      if (on('wel') && !am.wel && consAt && now - consAt < 3 * 864e5) kind = 'wel';
+      else if (on('wb') && last && (Number(c.visits) || 0) > 0 && now - last > wbDays * 864e5 && now - last < 365 * 864e5 && !(Number(am.wb) >= last)) kind = 'wb';
+      else if (on('tier') && lo.tier && am.tier !== lo.tier.n && rank(lo.tier.n) > rank(am.tier) && last && now - last < 7 * 864e5) kind = 'tier';
+      else if (on('near') && last && now - last < 30 * 864e5 && !(Number(am.near) >= last) && ((lo.pts < X.need && lo.pts >= X.need - 20) || lo.pc.some(p => p.have === p.need - 1))) kind = 'near';
+      if (!kind) continue;
+      if (kind === 'wel') am.wel = now; else if (kind === 'wb') am.wb = now; else if (kind === 'tier') am.tier = lo.tier.n; else am.near = now;
+      const o = kind === 'wel' ? A.wel : kind === 'wb' ? A.wb : null; let code = '', ot = '';
+      if (o && ['pts', '$', '%'].includes(o.t) && Number(o.v) > 0) {
+        code = cpnCode(cp.c, kind === 'wel' ? 'WL' : 'WB'); ot = offerTxt(o.t, Number(o.v)); cpnMade = true;
+        cp.c[code] = { k: keyRaw(k), t: o.t, v: Number(o.v), min: 0, exp: storeDay(cfg.tz, kind === 'wb' ? 14 : 30), at: now, camp: '', seg: kind === 'wel' ? 'Welcome' : 'We miss you', auto: kind };
+      }
+      let body, subj, name;
+      if (kind === 'wel') { name = 'Welcome'; subj = 'Welcome to {store} rewards'; body = 'Welcome to {store} rewards, {name}! ' + (code ? "Here's {offer} on your next visit. Code {code}, valid until {expires}." : 'Give your number at the counter to earn points.'); }
+      else if (kind === 'wb') { name = 'We miss you'; subj = 'We miss you at {store}'; body = '{name}, we miss you at {store}! ' + (code ? "Here's {offer} on your next visit. Code {code}, valid until {expires}." : 'Come and see us soon.'); }
+      else if (kind === 'tier') { name = 'New level'; subj = "You're a " + lo.tier.n + ' member'; body = "Congrats {name}, you're now a " + lo.tier.n + ' member at {store}!' + (Number(lo.tier.x) > 1 ? ' You earn ' + lo.tier.x + 'x points' + (Number(lo.tier.pct) > 0 ? ' and get ' + lo.tier.pct + '% off.' : '.') : Number(lo.tier.pct) > 0 ? ' You get ' + lo.tier.pct + '% off.' : ''); }
+      else { name = 'Almost there'; subj = 'Almost there at {store}'; const p = lo.pc.find(p => p.have === p.need - 1);
+        body = p ? '{name}, one more on your ' + p.n + ' and the next one is free at {store}!' : '{name}, you\'re only ' + (X.need - lo.pts) + ' points from ' + loyMoney(X.val) + ' off at {store}!'; }
+      const gk = ch + '|' + name + '|' + body, gr = groups.get(gk) || { ch, name, subj, body, list: [] };
+      gr.list.push({ k, cpn: code, offer: ot }); groups.set(gk, gr);
+      if (++n >= 300) break;
+    }
+    if (n) { await putDoc(q, 'pos_cust', d); if (cpnMade) await putDoc(q, 'pos_cpn', cp); }
+  });
+  for (const gr of groups.values()) {
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    await tx(async q => { const d = (await getDoc(q, 'pos_mkt')) || {}; d.camps = d.camps || {}; d.camps[id] = { at: Date.now(), by: 'Automatic messages', ch: gr.ch, name: gr.name, subj: gr.subj, body: gr.body, list: gr.list }; await putDoc(q, 'pos_mkt', d); });
+    await runCampaign(id);
+  }
+}
+setInterval(() => forEachBiz(() => autoJob().catch(e => console.error('automatic messages', e.message))), 30 * 6e4).unref();
+
+// ---- Code 128 (set B) as an SVG, for the member card barcode ----
+const C128S = '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
+function c128svg(t) {
+  const v = [...String(t)].map(c => c.charCodeAt(0) - 32); let ck = 104; v.forEach((x, i) => ck += x * (i + 1));
+  const m = [104, ...v, ck % 103, 106].map(i => C128S[i]).join('').split('').map(Number), q = 10, W = m.reduce((a, b) => a + b, 0) + 2 * q; let x = q, r = '';
+  m.forEach((w, i) => { if (!(i & 1)) r += `<rect x="${x}" y="0" width="${w}" height="50"/>`; x += w; });
+  return `<svg viewBox="0 0 ${W} 50" width="100%" height="90" preserveAspectRatio="none" style="background:#fff;max-width:420px" role="img" aria-label="Member card barcode">${r}</svg>`;
+}
+
+// ---- Member page (/me): sign in with a 6-digit code sent by text or email; see points, rewards, punch cards, card, history ----
+const meCodes = new Map(), meHits = new Map();
+setInterval(() => { const t = Date.now(); for (const [k, v] of meCodes) if (v.exp < t) meCodes.delete(k); for (const [k, v] of meHits) if (!v.some(x => t - x < 36e5)) meHits.delete(k); }, 6e4).unref();
+const meHit = (k, max) => { const t = Date.now(), h = (meHits.get(k) || []).filter(x => t - x < 36e5); h.push(t); meHits.set(k, h); return h.length > max; };
+async function meFind(id) {
+  const ph = /@/.test(id) ? null : e164(id); if (ph) return { key: await custByPhone(ph), ch: 'sms', to: ph };
+  const em = String(id || '').trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return {};
+  const d = (await getDoc((s, a) => pool.query(s, a), 'pos_cust')) || {}; for (const [k, c] of Object.entries(d.cust || {})) if (isObj(c) && String(c.em || '').toLowerCase() === em) return { key: k, ch: 'email', to: em };
+  return {};
+}
+async function mePage(req, res, url) {
+  const q = (s, a) => pool.query(s, a), cfg = await mktCfg(q), H = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }, me = '/me' + bq(), ck = 'bbm_' + biz();
+  const cookies = Object.fromEntries(String(req.headers.cookie || '').split(';').map(x => x.trim().split('=')).filter(x => x[0]).map(([a, ...b]) => [a, b.join('=')]));
+  let key = cookies[ck] ? muntok(decodeURIComponent(cookies[ck]), 'me') : null;
+  const go = (extra) => { res.writeHead(303, { Location: me, ...(extra || {}) }); res.end(); };
+  const loginForm = msg => page('Your rewards', `<h1>${esch(cfg.name)} rewards</h1>${msg ? '<p>' + msg + '</p>' : '<p>See your points, rewards and member card.</p>'}<form class="c" method="post" action="${me}"><input type="hidden" name="a" value="code"><label>Your mobile number or email<br><input name="id" required autocomplete="username" style="width:100%;box-sizing:border-box"></label><button>Send me a code</button></form><p><small>Not a member yet? <a href="/join${bq()}">Join here</a>.</small></p>`);
+  if (req.method === 'POST') {
+    const raw = await new Promise((ok, bad) => { let n = 0; const ch = []; req.on('data', c => { n += c.length; if (n > 8192) { req.destroy(); bad(new Error('big')) } else ch.push(c) }); req.on('end', () => ok(Buffer.concat(ch).toString())); req.on('error', bad); });
+    const f = Object.fromEntries(new URLSearchParams(raw)), ip = ipOf(req);
+    if (f.a === 'code') {
+      const id = String(f.id || '').trim().slice(0, 120);
+      if (meHit('ip|' + ip, 10) || meHit('id|' + biz() + '|' + id.toLowerCase(), 3)) return send(res, 429, page('Try later', '<h1>Please try again in a little while</h1>'), H);
+      const r = await meFind(id);
+      if (r.key) {
+        const code = String(crypto.randomInt(100000, 1000000)); meCodes.set(biz() + '|' + id.toLowerCase(), { code, key: r.key, exp: Date.now() + 6e5, tries: 0 });
+        const msg = cfg.name + ': your code to see your rewards is ' + code + '. It expires in 10 minutes.';
+        if (r.ch === 'sms') await smsSend(r.to, msg); else await emailSend(r.to, 'Your ' + cfg.name + ' code', msg);
+      }
+      return send(res, 200, page('Enter your code', `<h1>Check your ${/@/.test(id) ? 'email' : 'texts'}</h1><p>If you're a member, we sent a 6-digit code. It expires in 10 minutes.</p><form class="c" method="post" action="${me}"><input type="hidden" name="a" value="verify"><input type="hidden" name="id" value="${esch(id)}"><label>Code<br><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required style="width:100%;box-sizing:border-box"></label><button>See my rewards</button></form><p><small><a href="${me}">Start again</a></small></p>`), H);
+    }
+    if (f.a === 'verify') {
+      const id = String(f.id || '').trim().toLowerCase(), e = meCodes.get(biz() + '|' + id);
+      if (!e || e.exp < Date.now() || ++e.tries > 5 || String(f.code || '').trim() !== e.code) return send(res, 400, loginForm('That code did not work. Ask for a new one.'), H);
+      meCodes.delete(biz() + '|' + id);
+      return go({ 'Set-Cookie': `${ck}=${encodeURIComponent(mtok('me', e.key))}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${30 * 86400}` });
+    }
+    if (f.a === 'out') return go({ 'Set-Cookie': `${ck}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
+    if (f.a === 'save' && key) {
+      let ask = false;
+      await custEdit(key, x => {
+        const nm = String(f.nm || '').trim().slice(0, 60), em = String(f.em || '').trim().slice(0, 120);
+        if (nm) x.nm = nm; if (!em || /^[^\s@<>]{1,64}@[^\s@<>]{1,190}\.[a-z]{2,}$/i.test(em)) x.em = em;
+        if (!x.dob && /^(19|20)\d\d-\d\d-\d\d$/.test(f.dob || '')) x.dob = f.dob;
+        const adult = ageOf(x.dob) >= 21;
+        if (f.eo && adult && x.em && !consentOn(x.eml)) x.eml = { ...(isObj(x.eml) ? x.eml : {}), on: 1, at: Date.now(), ev: 'Ticked on the member page', ip }; else if (!f.eo && consentOn(x.eml)) x.eml = { ...x.eml, off: Date.now(), ev: 'Unticked on the member page' };
+        if (f.so && adult && !consentOn(x.sms)) { x.sms = { ...(isObj(x.sms) ? x.sms : {}), rq: Date.now(), how: 'member page', ip }; ask = true; } else if (!f.so && consentOn(x.sms)) x.sms = { ...x.sms, off: Date.now(), ev: 'Unticked on the member page' };
+      });
+      if (ask) await sendOptins(key);
+      return go();
+    }
+  }
+  if (!key) return send(res, 200, loginForm(''), H);
+  const X = await loyCtx(q); let c = (((await getDoc(q, 'pos_cust')) || {}).cust || {})[key];
+  if (!isObj(c)) return go({ 'Set-Cookie': `${ck}=; Path=/; Max-Age=0` });
+  if (!c.mc) c = await custEdit(key, x => { if (!x.mc) x.mc = Array.from(crypto.randomBytes(8), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join(''); }) || c;
+  const lo = loyOf(X, c), raw = keyRaw(key), tk = storeDay(cfg.tz), digits = x => String(x || '').replace(/\D/g, '').slice(-10);
+  const cps = Object.entries(((await getDoc(q, 'pos_cpn')) || {}).c || {}).filter(([k, x]) => isObj(x) && !x.used && !(x.exp && x.exp < tk) && digits(x.k) === digits(raw));
+  const months = []; for (let i = 0; i < 3; i++) { const p = ymOf(cfg.tz, new Date(Date.now() - i * 31 * 864e5)); if (p) months.push(p.year + '-' + p.month); }
+  const rows = (await q(`SELECT id,data FROM pos_docs WHERE id LIKE ANY($1)`, [months.map(m => 'pos\\_S\\_%\\_' + m + '-__')])).rows, hist = [];
+  for (const r of rows) for (const s of Object.values(isObj(r.data && r.data.sales) ? r.data.sales : {})) if (isObj(s) && digits(s.cust) === digits(raw)) hist.push(s);
+  hist.sort((a, b) => b.at - a.at);
+  const locN = id => ((X.g.locs || []).find(l => l.id === id) || {}).name || '', fd = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: cfg.tz });
+  const card = (h, b) => `<div class="c" style="margin-top:12px"><b>${h}</b>${b}</div>`;
+  const body = `<h1>Hi${c.nm ? ', ' + esch(String(c.nm).split(' ')[0]) : ''}!</h1><p>${esch(cfg.name)} rewards</p>`
+    + card('Points', `<div style="font-size:34px;font-weight:800">${lo.pts}</div><div>${lo.pts >= X.need ? 'Enough for ' + loyMoney(X.val) + ' off. Ask at the counter.' : (X.need - lo.pts) + ' more for ' + loyMoney(X.val) + ' off.'}</div>${lo.expAt && lo.pts ? '<small>Points expire ' + fd(lo.expAt) + '. Every purchase moves this date.</small>' : ''}${lo.tier ? '<div><b>' + esch(lo.tier.n) + ' member</b>' + (Number(lo.tier.x) > 1 ? ' · ' + lo.tier.x + 'x points' : '') + (Number(lo.tier.pct) > 0 ? ' · ' + lo.tier.pct + '% off' : '') + '</div>' : ''}${lo.next ? '<small>' + loyMoney(lo.next.min - lo.spent) + ' more spending to reach ' + esch(lo.next.n) + '.</small>' : ''}`)
+    + (lo.pc.length ? card('Punch cards', lo.pc.map(p => `<div>${esch(p.n)}: <b>${Math.min(p.have, p.need)} of ${p.need}</b>${p.have >= p.need ? ' · your next one is free!' : ''}</div><div style="display:flex;gap:4px;flex-wrap:wrap">${Array.from({ length: p.need }, (_, i) => `<span style="width:22px;height:22px;border-radius:50%;border:2px solid #FF5A1F;background:${i < p.have ? '#FF5A1F' : '#fff'}"></span>`).join('')}</div>`).join('')) : '')
+    + (cps.length ? card('Your rewards', cps.map(([code, x]) => `<div>${x.bd ? '🎂 ' : '🎟 '}<b>${esch(offerTxt(x.t, x.v))}</b>${x.min ? ' when you spend ' + loyMoney(x.min) : ''}${x.exp ? ' · until ' + fd(x.exp + 'T12:00:00') : ''}<br><small>Code ${esch(code)}. Applied automatically when you give your number.</small></div>`).join('')) : '')
+    + card('Member card', `<small>Show this at the counter to be scanned.</small>${c128svg('BBM' + c.mc)}<div style="text-align:center;letter-spacing:.15em">BBM${esch(c.mc)}</div>`)
+    + (X.ref.on ? card('Invite friends', `<div>When a friend joins, they give your mobile number. After their first purchase of ${loyMoney(Number(X.ref.min) || 0)} or more, you get <b>${Number(X.ref.give) || 0} points</b> and they get <b>${Number(X.ref.get) || 0}</b>.</div>${c.refN ? '<small>You\'ve referred ' + c.refN + ' friend' + (c.refN > 1 ? 's' : '') + '. Thank you!</small>' : ''}`) : '')
+    + card('Recent visits', hist.length ? '<table style="width:100%;font-size:14px;border-collapse:collapse">' + hist.slice(0, 10).map(s => `<tr><td style="padding:4px 0">${fd(s.at)}${locN(s.loc) && (X.g.locs || []).length > 1 ? '<br><small>' + esch(locN(s.loc)) + '</small>' : ''}</td><td style="text-align:right">${loyMoney(Number(s.total) || 0)}${s.refunded ? ' <small>refunded</small>' : ''}</td><td style="text-align:right">${s.ptsE ? '+' + s.ptsE + ' pts' : ''}</td></tr>`).join('') + '</table>' : '<small>No visits in the last 3 months.</small>')
+    + `<form class="c" method="post" action="${me}" style="margin-top:12px"><b>Your details</b><input type="hidden" name="a" value="save">
+      <label>Name<br><input name="nm" value="${esch(c.nm || '')}" maxlength="60" style="width:100%;box-sizing:border-box"></label>
+      <label>Email<br><input name="em" type="email" value="${esch(c.em || '')}" style="width:100%;box-sizing:border-box"></label>
+      ${c.dob ? '' : '<label>Birthday (for your birthday reward)<br><input name="dob" type="date" style="width:100%;box-sizing:border-box"></label>'}
+      ${ageOf(c.dob) >= 21 ? `<div class="ck"><input type="checkbox" name="eo" ${consentOn(c.eml) ? 'checked' : ''}><span>Email me offers and my birthday reward. Unsubscribe any time.</span></div>
+      <div class="ck"><input type="checkbox" name="so" ${consentOn(c.sms) ? 'checked' : ''}><span>Text me offers and my birthday reward. I agree to receive recurring automated marketing texts from ${esch(cfg.name)} at ${esch(c.ph || raw)}. Consent is not a condition of purchase. Up to ${cfg.cap} msgs/month. Msg &amp; data rates may apply. Reply HELP for help, STOP to cancel.</span></div>` : '<small>Offers by text or email are for members 21 and over with a birthday on file.</small>'}
+      <button>Save</button></form>
+    <form method="post" action="${me}" style="margin-top:12px;text-align:center"><input type="hidden" name="a" value="out"><button style="background:#fff;color:#FF5A1F;border:1px solid #FF5A1F">Sign out</button></form>`;
+  return send(res, 200, page('Your rewards', body), H);
+}
+
 // The reply to POINTS: the member's balance, expiry, tier and rewards. Sent only to the phone that asked.
 // Members not yet signed up for texts get one optional line inviting them to reply JOIN (never required to see points).
 async function ptsReply(key, from, cfg) {
-  const q = (s, a) => pool.query(s, a), nm = cfg.name;
+  const q = (s, a) => pool.query(s, a), nm = cfg.name, link = base() + '/me' + bq();
   if (!key) return nm + ": We couldn't find rewards for this number. Ask us at the counter to join, or sign up here: " + base() + '/join' + bq();
-  const g = (await getDoc(q, 'pos_g')) || {}, L = isObj(g.loy) ? g.loy : {}, c = (((await getDoc(q, 'pos_cust')) || {}).cust || {})[key] || {}, cps = ((await getDoc(q, 'pos_cpn')) || {}).c || {};
-  const need = Number(L.need) || 100, val = Number(L.val) || 5, months = L.exp == null ? 12 : Number(L.exp) || 0, since = Number(L.since) || Date.parse('2026-12-11T08:00:00Z');
-  let expAt = 0; if (months && c.last) { const d = new Date(Math.max(Number(c.last), since)); d.setMonth(d.getMonth() + months); expAt = d.getTime(); }
-  const pts = expAt && Date.now() > expAt ? 0 : Math.max(0, Math.round(Number(c.pts) || 0)), spent = Number(c.spent) || 0;
-  const tiers = (Array.isArray(L.tiers) ? L.tiers : []).filter(t => isObj(t) && t.n && t.min > 0).sort((a, b) => a.min - b.min);
-  let tier = null; tiers.forEach(t => { if (spent >= t.min - .004) tier = t; });
-  const today = ymOf(cfg.tz, new Date()), tk = today ? today.year + '-' + today.month + '-' + today.day : '', digits = x => String(x || '').replace(/\D/g, '').slice(-10), raw = (() => { try { return decodeURIComponent(key); } catch (e) { return key; } })();
+  const X = await loyCtx(q), c = (((await getDoc(q, 'pos_cust')) || {}).cust || {})[key] || {}, cps = ((await getDoc(q, 'pos_cpn')) || {}).c || {}, lo = loyOf(X, c);
+  const tk = storeDay(cfg.tz), digits = x => String(x || '').replace(/\D/g, '').slice(-10), raw = keyRaw(key);
   const mine = Object.values(cps).filter(x => isObj(x) && !x.used && !(x.exp && x.exp < tk) && digits(x.k) && digits(x.k) === digits(raw)), bd = mine.some(x => x.bd);
   const fmt = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: cfg.tz });
-  const money = v => '$' + (Math.round(v * 100) / 100).toFixed(2).replace(/\.00$/, '');
-  let m = nm + ': ' + (c.nm ? String(c.nm).split(' ')[0] + ', you' : 'You') + ' have ' + pts + ' point' + (pts === 1 ? '' : 's') + (pts >= need ? ' - enough for ' + money(val) + ' off!' : ' (' + (need - pts) + ' more for ' + money(val) + ' off).');
-  if (tier) m += ' ' + tier.n + ' member.';
-  if (expAt && pts) m += ' Points expire ' + fmt(expAt) + '.';
+  let m = nm + ': ' + (c.nm ? String(c.nm).split(' ')[0] + ', you' : 'You') + ' have ' + lo.pts + ' point' + (lo.pts === 1 ? '' : 's') + (lo.pts >= X.need ? ' - enough for ' + loyMoney(X.val) + ' off!' : ' (' + (X.need - lo.pts) + ' more for ' + loyMoney(X.val) + ' off).');
+  if (lo.tier) m += ' ' + lo.tier.n + ' member.';
+  if (lo.expAt && lo.pts) m += ' Points expire ' + fmt(lo.expAt) + '.';
+  lo.pc.forEach(p => { m += ' ' + p.n + ': ' + Math.min(p.have, p.need) + '/' + p.need + (p.have >= p.need ? ', next one free!' : '.'); });
   if (bd) m += ' Your birthday reward is waiting this month!'; else if (mine.length) m += ' You have ' + mine.length + ' reward' + (mine.length > 1 ? 's' : '') + ' to use in store.';
+  m += ' More: ' + link;
   if (!consentOn(c.sms) && !(isObj(c.sms) && c.sms.off) && ageOf(c.dob) >= 21) {
     await custEdit(key, x => { x.sms = { ...(isObj(x.sms) ? x.sms : {}), rq: x.sms && x.sms.rq || Date.now(), via: 'POINTS reply' }; x.ph = x.ph || from; });
     m += ' Want ' + (bd ? 'offers' : 'your birthday reward & offers') + ' by text? Reply JOIN (up to ' + cfg.cap + ' msgs/mo, msg & data rates may apply, not required to buy).';
-  } else if (!consentOn(c.sms) && !(isObj(c.sms) && c.sms.off) && ageOf(c.dob) < 0) m += ' Get offers & your birthday reward: ' + base() + '/join' + bq();
+  }
   return m;
 }
 
@@ -1885,6 +2051,7 @@ const routes = {
             if (op.id === 'pos_cust' && f === 'cust' && isObj(p.inc[f][k])) { // a customer's points, spending, visits
               const c = t[f][k] = isObj(t[f][k]) ? t[f][k] : {};
               for (const x of ['pts', 'spent', 'visits']) { const d = Number(p.inc[f][k][x]); if (Number.isFinite(d) && d) c[x] = (Number(c[x]) || 0) + d; }
+              if (isObj(p.inc[f][k].pc)) { c.pc = isObj(c.pc) ? c.pc : {}; for (const id in p.inc[f][k].pc) { const d = Number(p.inc[f][k].pc[id]); if (Number.isFinite(d) && d) c.pc[id] = Math.max(0, Math.round((Number(c.pc[id]) || 0) + d)); } }
               c.pts = Math.max(0, Math.round(Number(c.pts) || 0)); c.spent = Math.max(0, Math.round((Number(c.spent) || 0) * 100) / 100); c.visits = Math.max(0, Number(c.visits) || 0);
               continue;
             }
@@ -2411,10 +2578,11 @@ async function handleReq(req, res) {
         return send(res, 401, { error: 'This till is not linked to a business', link: 1 }); }
     if (url.pathname === '/cloudprnt' || url.pathname === '/epson-sdp') return cloudPrint(req, res, url);
     if (url.pathname === '/acct/cb' && req.method === 'GET') return acctCallback(req, res, url);
-    if (['/join', '/c', '/u', '/r', '/sms-terms'].includes(url.pathname) || url.pathname === '/api/twilio/in') {
+    if (['/join', '/c', '/u', '/r', '/sms-terms', '/me'].includes(url.pathname) || url.pathname === '/api/twilio/in') {
       if (tooMany(req)) return send(res, 429, 'Too many requests');
       if (url.pathname === '/api/twilio/in' && req.method === 'POST') return mktTwilio(req, res);
       if (url.pathname === '/join' && req.method === 'POST') return mktJoin(req, res);
+      if (url.pathname === '/me') return mePage(req, res, url);
       return mktPublic(req, res, url);
     }
     const h = routes[req.method + ' ' + url.pathname];

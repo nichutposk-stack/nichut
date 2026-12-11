@@ -1022,8 +1022,10 @@ async function srvPush(){
     for(const id in P){const a=last[id]||{},b=P[id],op={id};
       if(id.startsWith('pos_L_')){const sa=a.stock||{},sb=b.stock||{},inc={};new Set([...Object.keys(sa),...Object.keys(sb)]).forEach(k=>{const d=(sb[k]||0)-(sa[k]||0);if(d)inc[k]=d});
         if(Object.keys(inc).length)op.inc={stock:inc};const m=ddiff({...a,stock:0},{...b,stock:0});if(m)op.merge=m}
-      else if(id==='pos_cust'){const ca=a.cust||{},cb=b.cust||{},inc={},NUM=['pts','spent','visits'],strip=o=>{const x={};for(const k in o){const v={...(o[k]||{})};NUM.forEach(f=>delete v[f]);x[k]=v}return x};
-        for(const k in cb){const A=ca[k]||{},B=cb[k]||{},d={};NUM.forEach(f=>{const v=(+B[f]||0)-(+A[f]||0);if(Math.abs(v)>1e-9)d[f]=f==='spent'?r2(v):v});if(Object.keys(d).length)inc[k]=d}
+      else if(id==='pos_cust'){const ca=a.cust||{},cb=b.cust||{},inc={},NUM=['pts','spent','visits'],strip=o=>{const x={};for(const k in o){const v={...(o[k]||{})};NUM.forEach(f=>delete v[f]);delete v.pc;x[k]=v}return x};
+        for(const k in cb){const A=ca[k]||{},B=cb[k]||{},d={};NUM.forEach(f=>{const v=(+B[f]||0)-(+A[f]||0);if(Math.abs(v)>1e-9)d[f]=f==='spent'?r2(v):v});
+          const pa=A.pc||{},pb=B.pc||{},pd={};new Set([...Object.keys(pa),...Object.keys(pb)]).forEach(i=>{const v=(+pb[i]||0)-(+pa[i]||0);if(v)pd[i]=v});if(Object.keys(pd).length)d.pc=pd;
+          if(Object.keys(d).length)inc[k]=d}
         if(Object.keys(inc).length)op.inc={cust:inc};const m=ddiff({cust:strip(ca)},{cust:strip(cb)});if(m)op.merge=m}
       else{const m=ddiff(a,b);if(m)op.merge=m}
       if(op.merge||op.inc)ops.push(op)}
@@ -1048,13 +1050,15 @@ const noDisc=id=>{const p=S.products.find(x=>x.id===id);return!!(p&&p.nd)};
 const r2=v=>Math.round(v*100)/100;
 function calc(e){
   const P=id=>S.products.find(x=>x.id===id)||{},xa=disc.cpn&&disc.xa,ln=cart.map(l=>{const p=l.gc?{nd:1,tx:1}:P(l.id);return{a:l.price*l.qty,nd:!!p.nd||!!(xa&&!l.gc&&!p.na),tx:!!p.tx,ebt:!!p.ebt,pd:0}});
-  const promos=promoCalc(ln),pd=ln.reduce((a,x)=>a+x.pd,0); // promotions first
+  const promos=promoCalc(ln);let pcA=0;{const x=pcR&&PCS().find(y=>y.id===pcR);if(x&&pcCanUse(x)){let bi=-1,bp=0;cart.forEach((l,i)=>{if(!l.gc&&pcHit(x,l.id)&&l.price>bp&&ln[i].a-ln[i].pd>.004){bp=l.price;bi=i}});
+    if(bi>=0){pcA=Math.min(bp,+x.max>0?+x.max:bp,ln[bi].a-ln[bi].pd);ln[bi].pd+=pcA;promos.push({n:x.n+' reward',a:R2(pcA)})}}}
+  const pd=ln.reduce((a,x)=>a+x.pd,0); // promotions first, then a punch card's free item
   const sub=ln.reduce((a,x)=>a+x.a,0),dsub=ln.reduce((a,x)=>a+(x.nd?0:x.a-x.pd),0); // discounts only apply to discountable items
   let md=disc.type==='%'?dsub*Math.min(disc.val,100)/100:Math.min(disc.val,dsub);const cshort=disc.cpn&&disc.min&&dsub<disc.min-.004?r2(disc.min-dsub):0;if(cshort)md=0;
   const sh=dsub?md/dsub:0;ln.forEach(x=>x.n=x.a-x.pd-(x.nd?0:(x.a-x.pd)*sh));const d=r2(md+pd); // cents, as charged
   const taxable=ln.reduce((a,x)=>a+(x.tx?0:x.n),0),elig=r2(ln.reduce((a,x)=>a+(x.ebt?x.n:0),0)),eT=ln.reduce((a,x)=>a+(x.ebt&&!x.tx?x.n:0),0);
   const ebt=e==null?0:Math.max(0,Math.min(r2(e),elig)),tb=r2(Math.max(0,taxable-Math.min(ebt,eT))),tax=r2(tb*TR()/100);
-  return{sub:r2(sub),d,tax,total:r2(sub-d+tax),tb,elig,ebt,pd:r2(pd),promos,cshort,nets:ln.map(x=>x.n)};
+  return{sub:r2(sub),d,tax,total:r2(sub-d+tax),tb,elig,ebt,pd:r2(pd),promos,cshort,nets:ln.map(x=>x.n),...(pcA>.004?{pcr:{id:pcR,a:r2(pcA)}}:{})};
 }
 let selScroll=0; // scroll the newly added line into view
 function add(id,n){
@@ -1114,7 +1118,7 @@ function sellV(){
     <div class="row mute"><span>Tax (${TR()}%)${c.tb<c.sub-c.d-.004?' on '+money(c.tb):''}</span><span>${money(c.tax)}</span></div>
     ${c.elig?`<div class="row mute"><span>EBT eligible</span><span>${money(c.elig)}</span></div>`:''}
     <div class="row tot"><span>Total</span><span>${money(c.total)}</span></div></div>
-    <div class="two"><button onclick="hold()" ${cart.length?'':'disabled'}>Hold</button><button onclick="cart=[];disc={type:'%',val:0};cust='';render()" ${cart.length?'':'disabled'}>Clear</button></div>
+    <div class="two"><button onclick="hold()" ${cart.length?'':'disabled'}>Hold</button><button onclick="cart=[];disc={type:'%',val:0};cust='';pcR='';render()" ${cart.length?'':'disabled'}>Clear</button></div>
     <button class="pri big" onclick="payModal()" ${cart.length?'':'disabled'}>Charge ${money(c.total)}</button>
   </aside></div>`;
 }
@@ -1343,8 +1347,12 @@ function finish(){
   splits=[];idOk=null;idErr='';tendV='';
   cart.forEach(l=>{if(!l.gc)stockMove(l.id,-l.qty)});
   cpnUse(sale,c);let tierUp=null;if(cust){const L=LOY(),cu=S.cust[cust]=S.cust[cust]||{pts:0,spent:0,visits:0},gcs=gcsOf(sale),t0=tierOf(cu);cu.pts=ptsOf(cu); // expired points go now
-    const red=disc.r?L.need:0,base=ptsBase(c.total,c.tax,gcs),earn=Math.floor(base*L.rate*((t0&&t0.x)||1))+(sale.bonus||0);cu.pts+=earn-red;sale.ptsE=earn;if(red)sale.ptsR=red;sale.spentA=r2(base);if(t0)sale.tier=t0.n;cu.spent=r2((cu.spent||0)+base);cu.visits++;cu.last=Date.now();const t1=tierOf(cu);if(t1&&(!t0||t1.min>t0.min))tierUp=t1}
-  gcApply(sale);S.sales.push(sale);save();cart=[];disc={type:'%',val:0};cust='';
+    const red=disc.r?L.need:0,base=ptsBase(c.total,c.tax,gcs),earn=Math.floor(ptsLines(sale.lines,sale.at)*L.rate*((t0&&t0.x)||1)+1e-9)+(sale.bonus||0);cu.pts+=earn-red;sale.ptsE=earn;if(red)sale.ptsR=red;sale.spentA=r2(base);if(t0)sale.tier=t0.n;cu.spent=r2((cu.spent||0)+base);
+    {const pcE={};cu.pc={...(cu.pc||{})};if(sale.pcr){const x=PCS().find(y=>y.id===sale.pcr.id);if(x)cu.pc[x.id]=Math.max(0,pcOf(cu,x.id)-(+x.need))}
+     PCS().forEach(x=>{let n=pcCount(x,sale.lines);if(sale.pcr&&sale.pcr.id===x.id)n=Math.max(0,n-1);if(n){pcE[x.id]=n;cu.pc[x.id]=pcOf(cu,x.id)+n}});if(Object.keys(pcE).length)sale.pcE=pcE;if(!Object.keys(cu.pc).length)delete cu.pc}
+    {const RF=REF(),rc=cu.ref&&S.cust[cu.ref];if(RF.on&&rc&&cu.ref!==cust&&!cu.refOk&&base>=(+RF.min||0)-.004){cu.refOk=1;cu.pts+=+RF.get||0;rc.pts=ptsOf(rc)+(+RF.give||0);rc.refN=(rc.refN||0)+1;sale.refB={ref:cu.ref,give:+RF.give||0,get:+RF.get||0}}}
+    if(!cu.mc)cu.mc=mcMake();cu.visits++;cu.last=Date.now();const t1=tierOf(cu);if(t1&&(!t0||t1.min>t0.min))tierUp=t1}
+  gcApply(sale);S.sales.push(sale);save();cart=[];disc={type:'%',val:0};cust='';pcR='';
   receipt(sale,true);render();if(tierUp)setTimeout(()=>toast('🎉 Customer reached '+tierUp.n+' member level!'),400);revAsk(sale);
   const cashIn=payAmt(sale,'cash')>0||sale.change>0;if(prnOn()&&PRN.auto)prnSale(sale,PRN.drawer&&cashIn);else if(cashIn)drawerOpen();
   dispSend({total:sale.total,change:sale.change});
@@ -1390,7 +1398,7 @@ const bcOwner=(c,id)=>{const r=byBC(c);return r&&r.p.id!==id?r.p:null};
 const pkRow=(c,n)=>`<div class="pkr" style="display:flex;gap:6px;align-items:center"><input class="pkc" placeholder="Pack barcode" aria-label="Pack barcode" style="flex:1" value="${esc(c||'')}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.nextElementSibling.focus()}"><input class="pkn" type="number" min="2" step="1" placeholder="Qty" aria-label="Quantity in this pack" style="width:90px" value="${n||''}" onkeydown="if(event.key==='Enter'){event.preventDefault();pkAdd()}"><button type="button" class="x" aria-label="Remove this pack barcode" onclick="this.parentNode.remove()">✕</button></div>`;
 function pkAdd(){const w=$('#pkrows');w.insertAdjacentHTML('beforeend',pkRow());w.lastElementChild.querySelector('.pkc').focus()}
 const readPk=()=>{const o=[],bad=[];document.querySelectorAll('#pkrows .pkr').forEach(r=>{const c=r.querySelector('.pkc').value.trim(),v=r.querySelector('.pkn').value.trim(),n=parseInt(v);if(!c&&!v)return;if(!c)bad.push('Enter a barcode for the pack of '+v);else if(!(n>1)||String(n)!==v)bad.push('Enter a quantity of 2 or more for barcode '+c);else if(!o.some(y=>y.c===c))o.push({c,n})});return{o,bad}};
-function scan(c){if(rcScan(c))return true;const r=byBC(c);if(!r){noBC(c);return false}if(view!=='sell')setView('sell');add(r.p.id,r.n);return true}
+function scan(c){if(rcScan(c)||memScan(c))return true;const r=byBC(c);if(!r){noBC(c);return false}if(view!=='sell')setView('sell');add(r.p.id,r.n);return true}
 const splitTags=s=>{const o=[];String(s||'').split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!o.some(y=>y.toLowerCase()===x.toLowerCase()))o.push(x)});return o};
 const fActive=()=>Object.keys(FB).some(k=>F[k]);
 const sameF=f=>Object.keys(FB).every(k=>(f[k]||'')===(F[k]||''));
@@ -2078,7 +2086,7 @@ function retDo(){const s=S.sales.find(x=>x.no==RT.no);if(!s)return;const a=retAm
   retSave(s,a,null)}
 function retSave(s,a,card){const lines=Object.entries(RT.q).filter(([i,q])=>q>0).map(([i,q])=>{const l=s.lines[i];return{id:l.id,name:l.name,price:l.price,qty:q}});
   const m=RT.m==='ex'?'credit':RT.m,r={at:Date.now(),by:cashier,lines,amt:a,tax:R2(s.total?a*s.tax/s.total:0),m,restock:RT.rs?1:0,...(card?{card}:{})};
-  {const n=rpNet(s),u=loyUndo(s,n>0?Math.min(1,Math.max(0,(a-r.tax)/n)):0,false);if(u.p)r.pts=u.p;if(u.sp)r.spentB=u.sp}
+  {const n=rpNet(s),u=loyUndo(s,n>0?Math.min(1,Math.max(0,(a-r.tax)/n)):0,false,lines);if(u.p)r.pts=u.p;if(u.sp)r.spentB=u.sp;if(u.pc&&Object.keys(u.pc).length)r.pc=u.pc}
   if(m==='credit'){r.gc=gcMake('SC');gcGive(r.gc,a,'Return from #'+s.no,'credit')}
   if(RT.rs)lines.forEach(l=>stockMove(l.id,l.qty));
   (s.returns=s.returns||[]).push(r);save();
@@ -2349,12 +2357,40 @@ const ptsExpAt=c=>{const L=LOY(),m=+L.exp;if(!m||!c||!c.last)return 0;const d=ne
 const ptsOf=c=>{if(!c)return 0;const e=ptsExpAt(c);return e&&Date.now()>e?0:Math.max(0,c.pts||0)};
 const ptsExpTxt=c=>{const e=ptsExpAt(c);return e&&ptsOf(c)>0?'expire '+new Date(e).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'}):''};
 const ptsBase=(total,tax,gcs)=>Math.max(0,(total||0)-(tax||0)-(gcs||0));
-// a refund or return takes back the points the sale earned and its tier spending; a full refund gives back points it used
-function loyUndo(s,frac,full){const cu=s.cust&&S.cust[s.cust];if(!cu)return{p:0,sp:0};const L=LOY(),gcs=gcsOf(s),tx=(TIERS().find(t=>t.n===s.tier)||{}).x||1;
+/* ---- punch cards (S.loy.pc): buy N items from a category and the next one is free. Progress: cust.pc[card id] ---- */
+const PCS=()=>(LOY().pc||[]).filter(x=>x&&x.id&&x.n&&x.cat&&(+x.need||0)>1);
+const pcHit=(x,id)=>{const p=pById(id);return!!p&&(x.cat==='*'||p.cat===x.cat)};
+const pcOf=(c,id)=>Math.max(0,Math.floor(((c&&c.pc)||{})[id]||0));
+let pcR=''; // the punch card whose free item is on this sale
+const pcCanUse=x=>!!(x&&cust&&pcOf(S.cust[cust],x.id)>=+x.need&&cart.some(l=>!l.gc&&pcHit(x,l.id)));
+function pcUse(id){pcR=pcR===id?'':id;render()}
+const pcCount=(x,lines)=>lines.reduce((a,l)=>a+(!l.gc&&pcHit(x,l.id)?l.qty:0),0);
+/* ---- points boosts (S.loy.bx): extra points on a category, on chosen weekdays and dates ---- */
+const BXS=()=>(LOY().bx||[]).filter(x=>x&&x.cat&&(+x.x||0)>1);
+const bxOn=(x,t)=>{const k=dkey(t);if(x.from&&k<x.from)return false;if(x.to&&k>x.to)return false;return!(Array.isArray(x.days)&&x.days.length)||x.days.includes(new Date(t).getDay())};
+const bxFor=(id,t)=>{const p=pById(id);if(!p)return 1;let m=1;BXS().forEach(x=>{if((x.cat==='*'||p.cat===x.cat)&&bxOn(x,t))m=Math.max(m,+x.x)});return m};
+const bxToday=()=>BXS().filter(x=>bxOn(x,Date.now()));
+const bxName=x=>x.n||(x.x+'x points on '+(x.cat==='*'?'everything':x.cat));
+// what points are earned on: each line after discounts (no tax, no gift cards), times its boost
+const ptsLines=(lines,t)=>lines.reduce((a,l)=>a+(l.gc?0:(l.n!=null?l.n:l.price*l.qty)*bxFor(l.id,t)),0);
+/* ---- referrals (S.loy.ref): a new member gives an existing member's mobile number; both get points after the
+   new member's first purchase of at least $min ---- */
+const REF=()=>({on:0,give:100,get:50,min:5,...(LOY().ref||{})});
+/* ---- member card: the barcode on the member page (BBM + code); scanning it at the Register picks the customer ---- */
+const mcMake=()=>{let c;do{c=Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join('')}while(Object.values(S.cust).some(x=>x&&x.mc===c));return c};
+function memScan(c){const m=/^BBM([A-Z0-9]{6,12})$/i.exec(String(c||'').trim());if(!m)return false;const code=m[1].toUpperCase(),k=Object.keys(S.cust).find(k=>(S.cust[k]||{}).mc===code);
+  if(!k){toast('Member card not found');return true}if(view!=='sell')setView('sell');cust=k;render();toast('Member: '+(S.cust[k].nm||fmtPh(k)));return true}
+// a refund or return takes back what a sale earned: points, tier spending, punch card progress; a full refund also gives
+// back points and a free item it used, and takes back referral points if it was the new member's first purchase
+function loyUndo(s,frac,full,rl){const cu=s.cust&&S.cust[s.cust];if(!cu)return{p:0,sp:0};const L=LOY(),gcs=gcsOf(s),tx=(TIERS().find(t=>t.n===s.tier)||{}).x||1;
   const earned=s.ptsE!=null?s.ptsE:Math.floor(Math.max(0,s.total-gcs)*L.rate*tx)+(s.bonus||0),spent=s.spentA!=null?s.spentA:Math.max(0,s.total-gcs);
   const R=s.returns||[],dP=R.reduce((a,x)=>a+(x.pts||0),0),dS=R.reduce((a,x)=>a+(x.spentB||0),0);
   const p=Math.max(0,full?earned-dP:Math.floor(earned*frac)),sp=Math.max(0,full?r2(spent-dS):r2(spent*frac)),back=full?(s.ptsR!=null?s.ptsR:(s.redeemed?L.need:0)):0;
-  cu.pts=Math.max(0,ptsOf(cu)-p+back);cu.spent=Math.max(0,r2((cu.spent||0)-sp));return{p,sp}}
+  cu.pts=Math.max(0,ptsOf(cu)-p+back);cu.spent=Math.max(0,r2((cu.spent||0)-sp));
+  const pcB={};if(s.pcE||s.pcr){cu.pc={...(cu.pc||{})};PCS().forEach(x=>{const e=(s.pcE||{})[x.id]||0,done=R.reduce((a,y)=>a+((y.pc||{})[x.id]||0),0),n=full?e-done:Math.min(e-done,pcCount(x,rl||[]));if(n>0){cu.pc[x.id]=Math.max(0,pcOf(cu,x.id)-n);pcB[x.id]=n}});
+    if(full&&s.pcr){const x=PCS().find(y=>y.id===s.pcr.id);if(x)cu.pc[x.id]=pcOf(cu,x.id)+(+x.need)}}
+  if(full&&s.refB){cu.pts=Math.max(0,cu.pts-(s.refB.get||0));cu.refOk=0;const rc=S.cust[s.refB.ref];if(rc)rc.pts=Math.max(0,ptsOf(rc)-(s.refB.give||0))}
+  return{p,sp,pc:pcB}}
 /* ---- member tiers (S.loy.tiers): reached by lifetime spend; each tier earns more points and can have a member % off ---- */
 const TIERS=()=>(LOY().tiers||[]).filter(t=>t&&t.n&&t.min>0).slice().sort((a,b)=>a.min-b.min);
 const tierOf=c=>{const sp=(c&&c.spent)||0;let r=null;TIERS().forEach(t=>{if(sp>=t.min-.004)r=t});return r};
@@ -2395,6 +2431,8 @@ function custMini(){const c=S.cust[cust],L=LOY(),cps=cpnFor(cust);
   if(!c)return`<div class="row" style="font-size:14px"><span>New customer: they earn points on this sale.</span><a href="#" style="color:var(--acc);font-weight:600" onclick="custForm(cust);return false">Sign up</a></div>`;
   return`<div style="display:flex;flex-direction:column;gap:4px;font-size:14px"><div class="row"><b>${esc(c.nm||fmtPh(cust))} ${tierBadge(tierOf(c))}</b><a href="#" style="color:var(--acc)" onclick="custForm(cust);return false">${c.nm?'Edit':'Add details'}</a></div>${tierLine(c)}
    <div class="row"><span>${ptsOf(c)} points${ptsExpTxt(c)?` <span class="mute" style="font-size:12px">(${ptsExpTxt(c)})</span>`:''}</span>${ptsOf(c)>=L.need&&!disc.r&&!disc.cpn?`<a href="#" style="color:var(--acc);font-weight:600" onclick="disc={type:'$',val:${L.val},r:1};sxOpen='';render();return false">Use ${L.need} pts for ${money(L.val)} off</a>`:''}</div>
+   ${PCS().map(x=>{const n=pcOf(c,x.id),rd=n>=+x.need;return`<div class="row"><span>☕ ${esc(x.n)}: ${Math.min(n,+x.need)}/${x.need}${rd?' <b style="color:var(--good)">free one ready</b>':''}</span>${rd&&pcCanUse(x)?`<a href="#" style="color:var(--acc);font-weight:600" onclick="pcUse('${esc(x.id)}');return false">${pcR===x.id?'Remove free item':'Give free item'}</a>`:''}</div>`}).join('')}
+   ${bxToday().length?`<div class="mute" style="font-size:12px">⚡ Today: ${bxToday().map(x=>esc(bxName(x))).join(' · ')}</div>`:''}
    ${cps.map(([code,x])=>`<div class="row"><span>${x.bd?'🎂 Birthday: ':'🎟 '}${esc(cpnTxt(x))}</span>${disc.cpn===code||cpnB===code?'<span class="mute">applied</span>':`<a href="#" style="color:var(--acc);font-weight:600" onclick="cpnApply('${code}');return false">Apply</a>`}</div>`).join('')}
    <div>${cBadge(c.sms,'Texts')} ${cBadge(c.eml,'Email')}</div></div>`}
 function custForm(k){k=k||'';const c=S.cust[k]||{},isNew=!S.cust[k],sms=c.sms||{},eml=c.eml||{},M=MK(),lk=f=>!isNew&&!canCustEd()&&!!c[f]?'disabled':'';
@@ -2408,6 +2446,7 @@ function custForm(k){k=k||'';const c=S.cust[k]||{},isNew=!S.cust[k],sms=c.sms||{
    ${cOn(eml)?`<div class="row" style="font-size:14px"><span>${cBadge(eml,'Email')} since ${new Date(eml.at).toLocaleDateString()}</span><a href="#" style="color:var(--warn)" onclick="custOff('${esc(k)}','eml');return false">Stop emails</a></div>`
     :`<label class="chk"><input id="cfm" type="checkbox" ${eml.rq&&!(eml.off>eml.rq)?'checked':''}> <span style="font-size:13px"><b>Email me offers.</b> Unsubscribe any time.</span></label>`}
    <span class="mute" style="font-size:12px">Let the customer read this and tick the boxes themselves. They get a text (reply YES) and an email (tap confirm). Nothing is sent until they confirm.</span></div>
+  ${REF().on&&!(c.visits>0)&&!c.ref?`<div><label class="f" for="cfr">Referred by a member? Their mobile number</label><input id="cfr" type="tel" inputmode="tel" placeholder="Optional" autocomplete="off"><span class="mute" style="font-size:12px">After a first purchase of ${money(+REF().min||0)} or more, the new member gets ${REF().get} points and the member who referred them gets ${REF().give}.</span></div>`:c.ref?`<div class="mute" style="font-size:13px">Referred by ${esc((S.cust[c.ref]||{}).nm||fmtPh(c.ref))}${c.refOk?' (rewarded)':''}</div>`:''}
   ${isNew?'':`<div class="mute" style="font-size:13px">${tierBadge(tierOf(c))} ${c.visits||0} visits · ${money(c.spent||0)} spent · ${ptsOf(c)} points${tierNext(c)?' · '+money(tierNext(c).min-(c.spent||0))+' more to '+esc(tierNext(c).n):''}</div>`}
   <button class="pri big" onclick="custSave(${esc(JSON.stringify(k))})">Save</button><button onclick="${view==='sell'?'closeM()':'closeM();render()'}">Cancel</button>`);if(isNew)(k?$('#cfn'):$('#cfp')).focus()}
 async function custSave(k){const nm=$('#cfn').value.trim(),em=$('#cfe').value.trim(),dob=$('#cfd').value,ws=$('#cfs')&&$('#cfs').checked,we=$('#cfm')&&$('#cfm').checked;
@@ -2416,7 +2455,8 @@ async function custSave(k){const nm=$('#cfn').value.trim(),em=$('#cfe').value.tr
   if((ws||we)&&ageOfDob(dob)<21){toast('Offers by text or email are only for customers 21 or older. Enter their date of birth.');return}
   if(we&&!em){toast('Enter the email address');return}
   const ed=canCustEd()||!S.cust[k],c=S.cust[k]=S.cust[k]||{pts:0,spent:0,visits:0},now=Date.now();
-  if(nm&&(ed||!c.nm))c.nm=nm;if(ed||!c.em)c.em=em;if(dob&&(ed||!c.dob))c.dob=dob;c.src=c.src||'register';
+  {const rv=$('#cfr')&&ckey($('#cfr').value);if(rv){const rk=custFind(rv);if(!S.cust[rk]||ckey(rk)===ckey(k)){toast('No member with that mobile number to refer from');return}if(!c.ref)c.ref=rk}}
+  if(nm&&(ed||!c.nm))c.nm=nm;if(ed||!c.em)c.em=em;if(dob&&(ed||!c.dob))c.dob=dob;c.src=c.src||'register';if(!c.mc)c.mc=mcMake();
   if(ws&&!cOn(c.sms))c.sms={...(c.sms||{}),rq:now};if(we&&!cOn(c.eml))c.eml={...(c.eml||{}),rq:now};
   save();if(view==='sell')cust=k;closeM();render();
   if(!(ws&&!cOn(c.sms))&&!(we&&!cOn(c.eml))){toast('Saved');return}
@@ -2429,7 +2469,7 @@ function custOff(k,ch){const c=S.cust[k];if(!c||!confirm('Stop '+(ch==='sms'?'te
 
 /* ---- smart offers: who to bring back, and an offer sized so the shop keeps its profit ---- */
 function custStats(){const by={},now=Date.now(),P=id=>S.products.find(p=>p.id===id);const X=MK().xa;
-  S.sales.forEach(s=>{if(!s.cust||s.refunded)return;const k=custFind(s.cust);const o=by[k]=by[k]||{n:0,dates:[],all:0,allC:0,el:0,elC:0};o.n++;o.dates.push(s.at);
+  S.sales.forEach(s=>{if(!s.cust||s.refunded)return;const k=custFind(s.cust);const o=by[k]=by[k]||{n:0,dates:[],all:0,allC:0,el:0,elC:0,locs:{}};o.n++;o.dates.push(s.at);const lk=s.loc||S.locs[0].id;o.locs[lk]=(o.locs[lk]||0)+1;
     const f=s.sub>0?(s.sub-(s.d||0))/s.sub:1;s.lines.forEach(l=>{if(l.gc)return;const p=P(l.id)||{},net=l.price*l.qty*f,cost=(p.cost||0)*l.qty;o.all+=net;o.allC+=cost;if(!p.nd&&(!X||p.na)){o.el+=net;o.elC+=cost}})});
   Object.values(by).forEach(o=>{o.dates.sort((a,b)=>a-b);o.first=o.dates[0];o.last=o.dates[o.dates.length-1];o.gap=o.n>1?(o.last-o.first)/(o.n-1)/864e5:0;o.since=(now-o.last)/864e5;o.basket=o.all/o.n;o.m=o.all?(o.all-o.allC)/o.all:0;o.eb=o.el/o.n;o.em=o.el?(o.el-o.elC)/o.el:0});
   return by}
@@ -2538,13 +2578,15 @@ async function mktSendOffers(){const M=MK(),sug=mktSuggest().filter(x=>SUGSEL.ha
   SUGSEL.clear();save();render();if(done.length)toast('Sending '+done.join(' and ')+'. Results show under Messages sent.');setTimeout(()=>{if(srvOn())srvLoad(false).then(()=>render())},15000)}
 let MC={ch:'sms',aud:'all',cp:0,v:5,min:20};
 function mktCompose(){const M=MK(),st=custStats(),now=Date.now();
-  const aud={all:'Everyone subscribed',lapsed:"Haven't visited in 30+ days",recent:'Visited in the last 30 days',vip:'Top 20% by spending'};TIERS().forEach(t=>aud['t:'+t.n]=t.n+' members and up');
+  const aud={all:'Everyone subscribed',lapsed:"Haven't visited in 30+ days",recent:'Visited in the last 30 days',vip:'Top 20% by spending'};TIERS().forEach(t=>aud['t:'+t.n]=t.n+' members and up');GRPS().forEach((g,i)=>aud['g:'+i]='Group: '+g.n);aud.custom='Choose who…';MC.f=MC.f||{};
   const spends=Object.values(st).map(o=>o.all).sort((a,b)=>b-a),vip=spends[Math.floor(spends.length*.2)]||0;
   const who=Object.entries(S.cust).filter(([k,c])=>{const ok=MC.ch==='sms'?cOn(c.sms)&&c.ph:cOn(c.eml)&&c.em;if(!ok)return false;const o=st[k];
+    if(MC.aud==='custom')return grpHit(MC.f,c,o);if(MC.aud.startsWith('g:')){const g=GRPS()[+MC.aud.slice(2)];return!!g&&grpHit(g.f,c,o)}
     if(MC.aud.startsWith('t:')){const T=TIERS().find(t=>'t:'+t.n===MC.aud),tc=tierOf(c);return!!(T&&tc&&tc.min>=T.min)}return MC.aud==='all'||(MC.aud==='lapsed'?!o||o.since>30:MC.aud==='recent'?o&&o.since<=30:o&&o.all>=vip&&vip>0)});
   modal(`<b>Send a message</b>
   <div class="two"><button class="${MC.ch==='sms'?'pri':''}" onclick="MC.ch='sms';mktCompose()">Text</button><button class="${MC.ch==='email'?'pri':''}" onclick="MC.ch='email';mktCompose()">Email</button></div>
   <label class="f">Send to</label><select onchange="MC.aud=this.value;mktCompose()">${Object.entries(aud).map(([k,t])=>`<option value="${k}" ${MC.aud===k?'selected':''}>${t}</option>`).join('')}</select>
+  ${MC.aud==='custom'?grpEd():MC.aud.startsWith('g:')?`<div class="row" style="font-size:13px"><span class="mute">${esc(grpTxt((GRPS()[+MC.aud.slice(2)]||{}).f||{}))}</span><a href="#" style="color:var(--warn)" onclick="grpDel(${+MC.aud.slice(2)});return false">Delete group</a></div>`:''}
   <div class="mute" style="font-size:13px"><b>${who.length}</b> ${MC.ch==='sms'?'text':'email'} subscriber${who.length===1?'':'s'}. People who reached their monthly limit are skipped automatically.</div>
   ${MC.ch==='email'?`<label class="f" for="mcs">Subject</label><input id="mcs" value="${esc(MC.subj||'News from {store}')}" oninput="MC.subj=this.value">`:''}
   <label class="f" for="mcb">Message</label><textarea id="mcb" rows="${MC.ch==='sms'?3:6}" style="resize:vertical" oninput="MC.body=this.value;mktCheck()" placeholder="${MC.ch==='sms'?'e.g. {name}, double points this weekend at {store}!':'Write your message'}">${esc(MC.body||'')}</textarea>
@@ -2553,6 +2595,27 @@ function mktCompose(){const M=MK(),st=custStats(),now=Date.now();
   ${MC.cp?`<div class="two"><div><label class="f">$ off</label><input type="number" min="1" step="1" value="${MC.v}" onchange="MC.v=Math.max(1,parseFloat(this.value)||1)"></div><div><label class="f">When they spend at least $</label><input type="number" min="0" step="5" value="${MC.min}" onchange="MC.min=Math.max(0,parseFloat(this.value)||0)"></div></div><span class="mute" style="font-size:12px">Add {offer} and {code} to the message to show it. Valid ${M.days} days, in store only.</span>`:''}
   <span class="mute" style="font-size:12px">You can use {name}, {store}${MC.cp?', {offer}, {code}, {expires}':''}. ${MC.ch==='sms'?'"'+esc(M.name)+':" goes at the start and "Reply STOP to opt out" at the end automatically. Texts go out only between 8am and 8pm.':'Your address and an unsubscribe link are added at the bottom automatically.'}</span>
   <button class="pri big" onclick="mktSendNow()" ${who.length?'':'disabled'}>Send to ${who.length}</button><button onclick="closeM()">Cancel</button>`);mktCheck();window.MCWHO=who.map(([k])=>k)}
+/* ---- customer groups for messages: filters, and saved groups (S.loy.grp) ---- */
+const GRPS=()=>(LOY().grp||[]).filter(g=>g&&g.n&&g.f);
+function grpHit(f,c,o){if(f.loc&&!(o&&o.locs&&o.locs[f.loc]))return false;if(f.tier){const T=TIERS().find(t=>t.n===f.tier),tc=tierOf(c);if(!(T&&tc&&tc.min>=T.min))return false}
+  if(f.minS&&(c.spent||0)<f.minS)return false;if(f.maxS&&(c.spent||0)>f.maxS)return false;if(f.minV&&(c.visits||0)<f.minV)return false;
+  if(f.inD&&!(o&&o.since<=f.inD))return false;if(f.outD&&o&&o.since<f.outD)return false;if(f.bm&&!(c.dob&&+String(c.dob).slice(5,7)===+f.bm))return false;
+  if(f.minP&&ptsOf(c)<f.minP)return false;if(f.pc&&!PCS().some(x=>pcOf(c,x.id)>=+x.need-2))return false;return true}
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function grpTxt(f){const t=[];if(f.loc)t.push('shops at '+locName(f.loc));if(f.tier)t.push(f.tier+' and up');if(f.minS)t.push('spent '+money(f.minS)+'+');if(f.maxS)t.push('spent under '+money(f.maxS));if(f.minV)t.push(f.minV+'+ visits');
+  if(f.inD)t.push('visited in last '+f.inD+' days');if(f.outD)t.push('away '+f.outD+'+ days');if(f.bm)t.push('birthday in '+MONTHS[f.bm-1]);if(f.minP)t.push(f.minP+'+ points');if(f.pc)t.push('close to a free item');return t.join(' · ')||'Everyone subscribed'}
+function grpEd(){const f=MC.f,set=(k,num)=>`MC.f.${k}=${num?'(+this.value||0)':'this.value'};mktCompose()`,box=(k,lab,ph)=>`<div><label class="f">${lab}</label><input type="number" min="0" value="${f[k]||''}" placeholder="${ph||''}" onchange="${set(k,1)}"></div>`;
+  return`<div class="panel" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:14px">
+  <div class="two">${S.locs.length>1?`<div><label class="f">Shops at</label><select onchange="${set('loc')}"><option value="">Any store</option>${S.locs.map(l=>`<option value="${l.id}" ${f.loc===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div>`:''}
+   ${TIERS().length?`<div><label class="f">Member level</label><select onchange="${set('tier')}"><option value="">Any</option>${TIERS().map(t=>`<option ${f.tier===t.n?'selected':''}>${esc(t.n)}</option>`).join('')}</select></div>`:''}</div>
+  <div class="two">${box('minS','Spent at least $')}${box('maxS','Spent less than $')}</div>
+  <div class="two">${box('minV','At least this many visits')}${box('minP','At least this many points')}</div>
+  <div class="two">${box('inD','Visited in the last … days')}${box('outD','Not visited for … days')}</div>
+  <div class="two"><div><label class="f">Birthday month</label><select onchange="MC.f.bm=+this.value||0;mktCompose()"><option value="">Any</option>${MONTHS.map((m,i)=>`<option value="${i+1}" ${+f.bm===i+1?'selected':''}>${m}</option>`).join('')}</select></div>
+   ${PCS().length?`<label class="chk" style="align-self:end"><input type="checkbox" ${f.pc?'checked':''} onchange="MC.f.pc=this.checked?1:0;mktCompose()"> Close to a free item (punch card)</label>`:''}</div>
+  <div class="row"><span class="mute" style="font-size:12px">${esc(grpTxt(f))}</span><button onclick="grpSave()">Save as a group</button></div></div>`}
+function grpSave(){const n=(prompt('Name this group (for example: Morning regulars)')||'').trim().slice(0,40);if(!n)return;S.loy={...(S.loy||{}),grp:[...GRPS().filter(g=>g.n!==n),{n,f:{...MC.f}}]};save();MC.aud='g:'+(GRPS().length-1);mktCompose();toast('Group saved')}
+function grpDel(i){const g=GRPS()[i];if(!g||!confirm('Delete the group "'+g.n+'"?'))return;S.loy={...(S.loy||{}),grp:GRPS().filter((x,j)=>j!==i)};save();MC.aud='all';mktCompose()}
 function mktCheck(){const b=(($('#mcb')||{}).value||''),w=$('#mcw');if(!w)return;const bad=MC.ch==='sms'&&SHAFT_RX.exec(b);
   w.innerHTML=(MC.ch==='sms'?(b.length+MK().name.length+26)+' characters with the name and STOP line'+(b.length>130?' (over 160 sends as 2 texts)':''):'')+(bad?`<div class="low">Remove "${esc(bad[0])}": phone carriers block texts about tobacco, vape and other restricted products, even to subscribers.</div>`:'')}
 async function mktSendNow(){const M=MK(),body=(($('#mcb')||{}).value||'').trim(),subj=(($('#mcs')||{}).value||'').trim();if(!body){toast('Write the message');return}
@@ -2564,7 +2627,7 @@ async function mktSendNow(){const M=MK(),body=(($('#mcb')||{}).value||'').trim()
   const r=await api('POST','/api/mkt/send',{ch:MC.ch,name:body.slice(0,60),subj,body,list}).catch(()=>null);
   if(!r||!r.ok){toast((r&&r.j.error)||'Could not reach the server');list.forEach(x=>{if(x.cpn)delete CP()[x.cpn]});save();return}
   list.forEach(x=>{if(x.cpn)CP()[x.cpn].camp=r.j.id});save();MC.body='';closeM();render();toast('Sending to '+r.j.n+'. Results show under Messages sent.');setTimeout(()=>{if(srvOn())srvLoad(false).then(()=>render())},15000)}
-function mktSettings(){TED=(LOY().tiers||[]).map(t=>({...t}));REVD=JSON.parse(JSON.stringify(REV()));const M=MK(),L=LOY(),join=location.origin+'/join'+(BIZ!=='main'?'?b='+BIZ:'');
+function mktSettings(){TED=(LOY().tiers||[]).map(t=>({...t}));PCED=(LOY().pc||[]).map(x=>({...x}));BXED=(LOY().bx||[]).map(x=>({...x,days:[...(x.days||[])]}));REVD=JSON.parse(JSON.stringify(REV()));const M=MK(),L=LOY(),join=location.origin+'/join'+(BIZ!=='main'?'?b='+BIZ:'');
   modal(`<b>Customers settings</b>
   <label class="f" for="msn">Business name (starts every text)</label><input id="msn" maxlength="40" value="${esc(M.name)}">
   <label class="f" for="msa">Store mailing address (required in marketing emails)</label><input id="msa" value="${esc(M.addr)}" placeholder="Street, city, state, ZIP">
@@ -2579,6 +2642,18 @@ function mktSettings(){TED=(LOY().tiers||[]).map(t=>({...t}));REVD=JSON.parse(JS
   <b style="margin-top:6px">Member levels</b>
   <span class="mute" style="font-size:13px">Customers move up a level by their total spending. Higher levels earn more points per $1 and can get a member discount they can use at the till.</span>
   <div id="tiered">${tierEd()}</div>
+  <b style="margin-top:6px">Punch cards</b>
+  <span class="mute" style="font-size:13px">Buy a number of items from a category and the next one is free. Members see their progress at the register, on receipts, by texting POINTS and on their member page.</span>
+  <div id="pced">${pcEd()}</div>
+  <b style="margin-top:6px">Points boosts</b>
+  <span class="mute" style="font-size:13px">Extra points on a category, on chosen days. For example 2x points on pastries on Tuesdays.</span>
+  <div id="bxed">${bxEd()}</div>
+  <b style="margin-top:6px">Referrals</b>
+  <label class="chk"><input id="rfo" type="checkbox" ${REF().on?'checked':''}> New members can give a member's mobile number when they join</label>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><div><label class="f" for="rfg">Points for the member who referred</label><input id="rfg" type="number" min="0" step="10" value="${REF().give}"></div><div><label class="f" for="rfn">Points for the new member</label><input id="rfn" type="number" min="0" step="10" value="${REF().get}"></div><div><label class="f" for="rfm">After a first purchase of at least $</label><input id="rfm" type="number" min="0" step="1" value="${REF().min}"></div></div>
+  <b style="margin-top:6px">Automatic messages</b>
+  <span class="mute" style="font-size:13px">Sent by themselves, between 10am and 6pm, only to customers who agreed to texts or emails, within the monthly limit.</span>
+  ${amEd()}
   <b style="margin-top:6px">Google review requests</b>
   ${revEd()}
   <b style="margin-top:6px">Offer rules (smart offers)</b>
@@ -2593,7 +2668,32 @@ function mktSave(){const n=v=>parseFloat($(v).value);
   const tiers=TED.map(t=>({n:String(t.n||'').trim().slice(0,20),min:Math.max(0,+t.min||0),x:Math.min(10,Math.max(1,+t.x||1)),pct:Math.min(50,Math.max(0,+t.pct||0)),c:/^#[0-9a-f]{6}$/i.test(t.c)?t.c:'#b08d57'})).filter(t=>t.n&&t.min>0);
   if(new Set(tiers.map(t=>t.n.toLowerCase())).size<tiers.length){toast('Give each member level a different name');return}
   const rv=revRead();if(rv===null)return;
-  const ex=parseInt($('#lex').value)||0,bt=$('#lbt').value,old=LOY();S.loy={...(S.loy||{}),rate:Math.max(0,n('#lr')||0),need:Math.max(10,parseInt($('#ln').value)||100),val:Math.max(1,n('#lv')||5),tiers,exp:ex,...(ex&&!+old.exp?{since:Date.now()}:{}),bd:bt==='off'?{off:1,t:'pts',v:n('#lbv')||100}:{t:bt,v:Math.max(1,n('#lbv')||(bt==='pts'?100:5))}};S.rev=rv;save();closeM();render();toast('Saved')}
+  const pc=pcRead(),bx=bxRead();if(!pc||!bx)return;const ref={on:$('#rfo').checked?1:0,give:Math.max(0,parseInt($('#rfg').value)||0),get:Math.max(0,parseInt($('#rfn').value)||0),min:Math.max(0,n('#rfm')||0)},am=amRead();
+  const ex=parseInt($('#lex').value)||0,bt=$('#lbt').value,old=LOY();S.loy={...(S.loy||{}),pc,bx,ref,am,rate:Math.max(0,n('#lr')||0),need:Math.max(10,parseInt($('#ln').value)||100),val:Math.max(1,n('#lv')||5),tiers,exp:ex,...(ex&&!+old.exp?{since:Date.now()}:{}),bd:bt==='off'?{off:1,t:'pts',v:n('#lbv')||100}:{t:bt,v:Math.max(1,n('#lbv')||(bt==='pts'?100:5))}};S.rev=rv;save();closeM();render();toast('Saved')}
+/* punch cards, boosts and automatic messages editors (working copies while the settings are open) */
+let PCED=[],BXED=[];
+const catSel=(v,on)=>`<select onchange="${on}" aria-label="Category"><option value="*" ${v==='*'?'selected':''}>Any item</option>${catList().map(c=>`<option ${v===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
+function pcEd(){return`${PCED.map((x,i)=>`<div class="row" style="gap:6px;align-items:end;flex-wrap:wrap"><div style="display:flex;flex-direction:column;gap:2px"><label class="f">Name</label><input value="${esc(x.n||'')}" maxlength="30" style="width:150px" onchange="PCED[${i}].n=this.value"></div>
+  <div style="display:flex;flex-direction:column;gap:2px"><label class="f">Category</label>${catSel(x.cat||'*',`PCED[${i}].cat=this.value`)}</div><div style="display:flex;flex-direction:column;gap:2px"><label class="f">Buy</label><input type="number" min="2" max="50" style="width:64px" value="${x.need||10}" onchange="PCED[${i}].need=+this.value"></div>
+  <div style="display:flex;flex-direction:column;gap:2px"><label class="f">Free item worth up to $ (blank = any)</label><input type="number" min="0" step="0.5" style="width:90px" value="${x.max||''}" onchange="PCED[${i}].max=+this.value||0"></div><button class="x" aria-label="Remove punch card" onclick="PCED.splice(${i},1);$('#pced').innerHTML=pcEd()">✕</button></div>`).join('')||'<span class="mute" style="font-size:13px">No punch cards.</span>'}
+  ${PCED.length<3?`<button onclick="PCED.push({id:Date.now().toString(36),n:'Coffee card',cat:catList()[0]||'*',need:10,max:0});$('#pced').innerHTML=pcEd()">+ Add a punch card</button>`:''}`}
+function pcRead(){const out=PCED.map(x=>({id:String(x.id||Date.now().toString(36)),n:String(x.n||'').trim().slice(0,30),cat:x.cat||'*',need:Math.min(50,Math.max(2,parseInt(x.need)||10)),max:Math.max(0,+x.max||0)}));if(out.some(x=>!x.n)){toast('Give each punch card a name');return null}return out}
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function bxEd(){return`${BXED.map((x,i)=>`<div class="panel" style="padding:8px 10px;display:flex;flex-direction:column;gap:6px"><div class="row" style="gap:6px;align-items:end;flex-wrap:wrap"><div style="display:flex;flex-direction:column;gap:2px"><label class="f">Name (optional)</label><input value="${esc(x.n||'')}" maxlength="30" style="width:160px" placeholder="Pastry Tuesday" onchange="BXED[${i}].n=this.value"></div>
+  <div style="display:flex;flex-direction:column;gap:2px"><label class="f">Category</label>${catSel(x.cat||'*',`BXED[${i}].cat=this.value`)}</div><div style="display:flex;flex-direction:column;gap:2px"><label class="f">Points ×</label><select onchange="BXED[${i}].x=+this.value">${[1.5,2,3,4,5].map(v=>`<option value="${v}" ${+x.x===v?'selected':''}>${v}x</option>`).join('')}</select></div>
+  <div style="display:flex;flex-direction:column;gap:2px"><label class="f">From</label><input type="date" value="${esc(x.from||'')}" onchange="BXED[${i}].from=this.value"></div><div style="display:flex;flex-direction:column;gap:2px"><label class="f">To</label><input type="date" value="${esc(x.to||'')}" onchange="BXED[${i}].to=this.value"></div><button class="x" aria-label="Remove boost" onclick="BXED.splice(${i},1);$('#bxed').innerHTML=bxEd()">✕</button></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px">${DAYS.map((d,j)=>`<label class="chk"><input type="checkbox" style="width:auto" ${(x.days||[]).includes(j)?'checked':''} onchange="const a=BXED[${i}].days=BXED[${i}].days||[];if(this.checked)a.push(${j});else a.splice(a.indexOf(${j}),1)"> ${d}</label>`).join('')}<span class="mute">No days ticked = every day</span></div></div>`).join('')||'<span class="mute" style="font-size:13px">No boosts.</span>'}
+  <button onclick="BXED.push({cat:catList()[0]||'*',x:2,days:[]});$('#bxed').innerHTML=bxEd()">+ Add a boost</button>`}
+function bxRead(){const out=BXED.map(x=>({n:String(x.n||'').trim().slice(0,30),cat:x.cat||'*',x:Math.min(5,Math.max(1.5,+x.x||2)),days:(x.days||[]).filter(d=>d>=0&&d<7).sort(),from:x.from||'',to:x.to||''}));if(out.some(x=>x.from&&x.to&&x.from>x.to)){toast('A boost ends before it starts');return null}return out}
+const AUTOM=()=>{const a=LOY().am||{};return{wel:{on:0,t:'pts',v:25,...(a.wel||{})},wb:{on:0,days:30,t:'$',v:2,...(a.wb||{})},near:{on:0,...(a.near||{})},tier:{on:0,...(a.tier||{})}}};
+function amEd(){const A=AUTOM(),off=(id,o)=>`<select id="${id}t">${[['pts','bonus points'],['$','$ off'],['%','% off'],['none','no offer']].map(([v,t])=>`<option value="${v}" ${(o.t||'none')===v?'selected':''}>${t}</option>`).join('')}</select><input id="${id}v" type="number" min="0" step="1" style="width:70px" value="${o.v||0}" aria-label="Offer amount">`;
+  return`<div style="display:flex;flex-direction:column;gap:8px;font-size:14px">
+  <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><label class="chk"><input id="amw" type="checkbox" ${A.wel.on?'checked':''}> <b>Welcome</b>, when someone signs up for texts or emails, with</label>${off('amw',A.wel)}</div>
+  <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><label class="chk"><input id="amb" type="checkbox" ${A.wb.on?'checked':''}> <b>We miss you</b> after</label><input id="amd" type="number" min="7" max="180" style="width:70px" value="${A.wb.days}" aria-label="Days away"><span>days away, with</span>${off('amb',A.wb)}</div>
+  <label class="chk"><input id="amn" type="checkbox" ${A.near.on?'checked':''}> <b>Almost there</b>: when they're close to a reward (within 20 points, or one away on a punch card)</label>
+  <label class="chk"><input id="amt" type="checkbox" ${A.tier.on?'checked':''}> <b>New level</b>: congratulations when they reach a member level</label></div>`}
+function amRead(){const o=id=>{const t=$('#'+id+'t').value,v=Math.max(0,parseFloat($('#'+id+'v').value)||0);return t==='none'||!v?{t:'none',v:0}:{t,v:t==='%'?Math.min(50,v):v}};
+  return{wel:{on:$('#amw').checked?1:0,...o('amw')},wb:{on:$('#amb').checked?1:0,days:Math.min(180,Math.max(7,parseInt($('#amd').value)||30)),...o('amb')},near:{on:$('#amn').checked?1:0},tier:{on:$('#amt').checked?1:0}}}
 /* member levels editor (TED is the working copy while the settings are open) */
 let TED=[];
 function tierEd(){return`${TED.length?`<table style="font-size:14px"><thead><tr><th>Name</th><th>From $ spent</th><th>Points ×</th><th>% off</th><th>Colour</th><th></th></tr></thead><tbody>${TED.map((t,i)=>`<tr>
@@ -2813,12 +2913,12 @@ function rcHead(s,title){const r=RCD(),loc=s.loc||S.locs[0].id,st=rcStore(loc);
   return`<div class="rh">${r.logo?`<img src="${r.logo}" alt="" class="rlogo">`:''}<div class="rname">${esc(r.name)}</div>${S.locs.length>1?`<div>${esc(locName(loc))}</div>`:''}${st.addr?`<div>${esc(st.addr).replace(/\n/g,'<br>')}</div>`:''}${st.phone?`<div>${esc(st.phone)}</div>`:''}${r.web?`<div>${esc(r.web)}</div>`:''}${r.taxid?`<div class="rsm">Tax ID ${esc(r.taxid)}</div>`:''}</div>
   <div class="rmeta"><span>${title||'Receipt #'+s.no}</span><span>${rcDate(s.at)}</span></div>${r.cashier&&s.cashier?`<div class="rmeta"><span>Served by ${esc(s.cashier)}</span>${s.cust?`<span>${esc(fmtPh(s.cust))}</span>`:''}</div>`:''}`}
 function rcFoot(s){const r=RCD(),c=s.cust&&S.cust[s.cust];
-  return`${r.pts&&c?`<div class="rpts">${tierOf(c)?esc(tierOf(c).n)+' member · ':''}Rewards: ${ptsOf(c)} points${ptsExpTxt(c)?' ('+ptsExpTxt(c)+')':''}${ptsOf(c)>=LOY().need?' · enough for '+money(LOY().val)+' off':''}</div>`:''}${r.footer?`<div class="rfoot">${esc(r.footer).replace(/\n/g,'<br>')}</div>`:''}${s.no?rcBarH(s):''}`}
+  return`${r.pts&&c?`<div class="rpts">${tierOf(c)?esc(tierOf(c).n)+' member · ':''}Rewards: ${ptsOf(c)} points${ptsExpTxt(c)?' ('+ptsExpTxt(c)+')':''}${ptsOf(c)>=LOY().need?' · enough for '+money(LOY().val)+' off':''}${PCS().map(x=>'<br>'+esc(x.n)+': '+Math.min(pcOf(c,x.id),+x.need)+' of '+x.need+(pcOf(c,x.id)>=+x.need?' · next one free!':'')).join('')}</div>`:''}${r.footer?`<div class="rfoot">${esc(r.footer).replace(/\n/g,'<br>')}</div>`:''}${s.no?rcBarH(s):''}`}
 // the same header and footer as plain lines for the receipt printer
 function rcLines(s,w,title){const r=RCD(),loc=s.loc||S.locs[0].id,st=rcStore(loc),ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t.slice(0,w)},L=[];
   if(r.lr)L.push({logo:1});L.push(['B',ctr(r.name)]);if(S.locs.length>1)L.push(ctr(locName(loc)));(st.addr||'').split('\n').filter(Boolean).forEach(x=>L.push(ctr(x)));if(st.phone)L.push(ctr(st.phone));if(r.web)L.push(ctr(r.web));if(r.taxid)L.push(ctr('Tax ID '+r.taxid));
   L.push('','  '.slice(2)+asc(title||'Receipt #'+s.no)+' '.repeat(Math.max(1,w-asc(title||'Receipt #'+s.no).length-asc(rcDate(s.at)).length))+asc(rcDate(s.at)));if(r.cashier&&s.cashier)L.push('Served by '+asc(s.cashier));return L}
-function rcFootLines(s,w){const r=RCD(),c=s.cust&&S.cust[s.cust],ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t},L=[];if(r.pts&&c)L.push('',ctr((tierOf(c)?tierOf(c).n+' member - ':'')+'Rewards: '+ptsOf(c)+' points'+(ptsExpTxt(c)?' ('+ptsExpTxt(c)+')':'')));if(r.footer){L.push('');r.footer.split('\n').forEach(x=>L.push(ctr(x)))}return L}
+function rcFootLines(s,w){const r=RCD(),c=s.cust&&S.cust[s.cust],ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t},L=[];if(r.pts&&c){L.push('',ctr((tierOf(c)?tierOf(c).n+' member - ':'')+'Rewards: '+ptsOf(c)+' points'+(ptsExpTxt(c)?' ('+ptsExpTxt(c)+')':'')));PCS().forEach(x=>L.push(ctr(x.n+': '+Math.min(pcOf(c,x.id),+x.need)+' of '+x.need+(pcOf(c,x.id)>=+x.need?' - next one free!':''))))}if(r.footer){L.push('');r.footer.split('\n').forEach(x=>L.push(ctr(x)))}return L}
 let RCE=null;
 function rcModal(){RCE=cp(RCD());rcDraw()}
 function rcPrevH(){const r=RCE,sample=S.sales.slice(-1)[0]||{no:S.receiptNo+1,at:Date.now(),lines:[{name:'Sample item',qty:2,price:4.99},{name:'Another item',qty:1,price:12.5}],sub:22.48,d:0,tax:1.8,total:24.28,method:'card',tendered:24.28,change:0,cashier:me?me.n:'',loc:CUR};
@@ -3813,7 +3913,7 @@ function sellV2(){
   return`<div class="reg">
   <section class="rp">
     <div class="rhead"><h2>Register</h2><span class="who-chip"><i>${esc(ini(cashier||'?'))}</i>${esc(cashier)} ·${S.locs.length>1&&canLoc()?` <select aria-label="Store" onchange="setLoc(this.value)">${S.locs.map(l=>`<option value="${l.id}" ${l.id===CUR?'selected':''}>${esc(l.name)}</option>`).join('')}</select>`:' '+esc(locName())}</span>
-      <div class="sbox">${IK.search}<input id="search" placeholder="Search items or scan a barcode" aria-label="Search items or scan a barcode" value="${esc(q)}" onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();if(rcScan(this.value)){q='';render()}else if(byBC(this.value)){scan(this.value);q='';render()}else if(list.length===1&&!list[0].nt&&list[0].stock<=0){toast(list[0].name+' is sold out')}else noBC(this.value)}" oninput="q=this.value;render();const e=document.getElementById('search');e.focus();e.setSelectionRange(e.value.length,e.value.length)"><kbd>${IK.scan}Scan ready</kbd></div></div>
+      <div class="sbox">${IK.search}<input id="search" placeholder="Search items or scan a barcode" aria-label="Search items or scan a barcode" value="${esc(q)}" onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();if(rcScan(this.value)||memScan(this.value)){q='';render()}else if(byBC(this.value)){scan(this.value);q='';render()}else if(list.length===1&&!list[0].nt&&list[0].stock<=0){toast(list[0].name+' is sold out')}else noBC(this.value)}" oninput="q=this.value;render();const e=document.getElementById('search');e.focus();e.setSelectionRange(e.value.length,e.value.length)"><kbd>${IK.scan}Scan ready</kbd></div></div>
     <div class="qkbar">${qq?`<b>${found.length} item${found.length===1?'':'s'} found</b>${found.length>48?'<span class="mute">Showing the first 48. Keep typing to narrow it down.</span>':''}<button onclick="q='';render()">Back to quick keys</button>`:`<b>★ Quick keys</b><span class="mute">Scan an item or search to sell anything else.</span>${isAdmin()?`<button onclick="qkModal()">✎ ${QK().length?'Edit':'Add'} quick keys</button>`:''}`}</div>
     <div class="pgrid">${qq?vlist(list).map(x=>x.g?gtile(x):tile(x)).join(''):list.map(x=>qkTile(tile(x),x)).join('')}${!qq&&isAdmin()?`<button class="pc qkadd" onclick="qkModal()"><div class="pb"><span class="pn">${QK().length?'✎ Edit quick keys':'+ Add quick keys'}</span><span class="tgs">Choose the items you want as buttons, with your own colours and labels</span></div></button>`:''}${qq&&!found.length?`<div class="empty" style="grid-column:1/-1">No items match “${esc(q)}”.</div>`:''}${!qq&&!list.length&&!isAdmin()?`<div class="empty" style="grid-column:1/-1">Scan an item or search to start a sale. An admin can add quick keys here.</div>`:''}</div>
     <div class="paybar">${charge}</div>
