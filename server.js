@@ -172,7 +172,7 @@ function empXfer(who, cur, q) {
 // Employees ticked "Add and edit items" (pos_g.rset.ed) may add items and change item details.
 // They cannot delete items, change pictures, or touch stock (stock lives in pos_L_ and is not changed here).
 // Unit costs: kept as they are unless the employee may also see costs. New items without a cost get 55% of price.
-const ITEM_KEYS = ['name', 'cat', 'base', 'sup', 'tags', 'bc', 'pk', 'nt', 'nd', 'na', 'tx', 'ebt', 'web', 'ch', 'wp', 'desc', 'meta', 'vg', 'vn', 'min', 'sn'];
+const ITEM_KEYS = ['name', 'cat', 'base', 'sup', 'tags', 'bc', 'pk', 'nt', 'nd', 'na', 'tx', 'ebt', 'web', 'ch', 'wp', 'desc', 'meta', 'vg', 'vn', 'min', 'sn', 'bu'];
 function empItems(who, cur, list) {
   if (!rsHas(cur, 'ed', who.n) || !Array.isArray(list)) return null;
   const old = (Array.isArray(cur.products) ? cur.products : []).filter(isObj), byId = new Map(old.map(p => [p.id, p])), costOk = rsHas(cur, 'cs', who.n);
