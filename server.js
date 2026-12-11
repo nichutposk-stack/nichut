@@ -1297,21 +1297,47 @@ async function stripeHook(req, res) {
 // ---------- public pages: sign up a new business ----------
 const signHits = new Map();
 function bizPage(title, body) { return page(title, body).replace('<main>', '<main style="max-width:520px">'); }
+const BB_LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#FF5A1F"/><path d="M20 15h14.5a9 9 0 0 1 6.3 15.5A10 10 0 0 1 36 49H20Z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg>';
+function signShell(title, body, wide) { // the trial sign-up pages, in the website's look
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esch(title)} · Bill Bex</title><meta name="theme-color" content="#0B2545"><link rel="icon" href="/icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>:root{--cooler:#0B2545;--tag:#FFD60A;--bex:#FF5A1F;--ink:#121826;--ink2:#4B5567;--line:#D9DFE8}*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--cooler);color:var(--ink);font:400 17px/1.55 'Archivo',system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
+:focus-visible{outline:3px solid var(--bex);outline-offset:3px;border-radius:6px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 28px;color:#fff}
+header a{color:#fff;text-decoration:none}.brand{display:flex;align-items:center;gap:10px;font:800 22px/1 'Archivo',sans-serif;font-stretch:85%}.brand svg{width:34px;height:34px}
+header .lg{font-weight:600;font-size:15px;border:2px solid #fff;border-radius:10px;padding:9px 16px}header .lg:hover{background:#fff;color:var(--cooler)}
+main{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:24px 20px 64px}
+.card{background:#fff;border-radius:16px;width:100%;max-width:${wide ? 980 : 520}px;padding:34px 34px 30px;box-shadow:0 40px 80px -40px rgba(0,0,0,.6);border-top:10px solid var(--tag)}
+h1{margin:0 0 10px;font-weight:850;font-stretch:68%;font-size:clamp(40px,6vw,56px);line-height:.95}
+p{margin:0 0 14px;color:var(--ink2)}a{color:var(--ink)}
+form{display:flex;flex-direction:column;gap:16px;margin-top:22px}
+label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:15px}
+input{font:400 17px/1.3 'Archivo',sans-serif;padding:13px 14px;border:1.5px solid var(--line);border-radius:10px;width:100%;color:var(--ink)}input:focus{border-color:var(--ink);outline:none}
+.ck{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;color:var(--ink2)}.ck input{width:20px;height:20px;margin-top:2px;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;font:700 17px/1 'Archivo',sans-serif;padding:17px 26px;border-radius:12px;border:2px solid transparent;cursor:pointer;text-decoration:none;background:var(--bex);color:#fff}.btn:hover{background:#E24510}
+.btn.line{background:#fff;color:var(--ink);border-color:var(--ink)}.btn.line:hover{background:var(--ink);color:#fff}
+small{color:var(--ink2);font-size:14px}.perks{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 0;padding:0;list-style:none}.perks li{background:#FFF6C2;border-radius:6px;padding:5px 10px;font-size:14px;font-weight:600}
+.vid{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:16/9;margin:18px 0}.vid video{width:100%;height:100%;display:block}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}</style></head>
+<body><header><a class="brand" href="/">${BB_LOGO}Bill Bex</a><a class="lg" href="/pos">Login</a></header><main><div class="card">${body}</div></main></body></html>`;
+}
 async function signupPage(req, res, url) {
   const H = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' };
-  if (req.method === 'GET') return send(res, 200, bizPage('Start your free trial', `<h1>Start your Bill Bex free trial</h1><p>14 days free, no card needed. Then ${esch(process.env.PRICE_TEXT || 'a monthly price per store')}.</p>
-<form class="c" method="post" action="/signup" id="f"><label>Business name<br><input name="biz" maxlength="60" required style="width:100%;box-sizing:border-box"></label>
-<label>First store name<br><input name="store" maxlength="40" placeholder="e.g. Main Street" required style="width:100%;box-sizing:border-box"></label>
-<label>Your name<br><input name="nm" maxlength="40" required style="width:100%;box-sizing:border-box"></label>
-<label>Email (for your account and billing)<br><input name="em" type="email" required style="width:100%;box-sizing:border-box"></label>
+  if (req.method === 'GET') return send(res, 200, signShell('Start your free trial', `<h1>Start your free trial</h1><p>14 days free, no card needed. Then ${esch(process.env.PRICE_TEXT || 'a monthly price per store')}.</p>
+<ul class="perks"><li>Every feature</li><li>Up to ${TRIAL_STORES} stores</li><li>Cancel any time</li></ul>
+<form method="post" action="/signup" id="f"><label>Business name<input name="biz" maxlength="60" required autocomplete="organization"></label>
+<label>First store name<input name="store" maxlength="40" placeholder="e.g. Main Street" required></label>
+<label>Your name<input name="nm" maxlength="40" required autocomplete="name"></label>
+<label>Email, for your account and billing<input name="em" type="email" required autocomplete="email"></label>
 <label class="ck"><input type="checkbox" name="ok" value="1" required><span>I agree to the <a href="/terms">terms of service</a> and <a href="/privacy">privacy policy</a>.</span></label>
-<input name="hp" style="display:none" tabindex="-1" autocomplete="off"><button>Create my account</button><small>Next you'll choose your owner PIN on this device. This device becomes your first till.</small></form>
-<p style="font-size:14px">Already have Bill Bex? <a href="/pos#link">Link a till</a> and enter a link code from Settings &gt; Devices.</p>`), H);
+<input name="hp" style="display:none" tabindex="-1" autocomplete="off"><button class="btn">Start my free trial</button><small>Next you'll watch a short tour, then choose your owner PIN. This device becomes your first till.</small></form>
+<p style="font-size:14px;margin-top:22px">Already use Bill Bex? <a href="/pos">Login</a>, or <a href="/pos#link">link this device as a till</a> with a code from Settings &gt; Devices.</p>`), H);
   const raw = await new Promise((ok, bad) => { let n = 0; const ch = []; req.on('data', c => { n += c.length; if (n > 8192) { req.destroy(); bad(new Error('big')) } else ch.push(c) }); req.on('end', () => ok(Buffer.concat(ch).toString())); req.on('error', bad); });
   const f = Object.fromEntries(new URLSearchParams(raw)), ip = ipOf(req), t = Date.now(), hh = (signHits.get(ip) || []).filter(x => t - x < 36e5); hh.push(t); signHits.set(ip, hh);
-  if (hh.length > 4 || f.hp) return send(res, 429, bizPage('Try later', '<h1>Please try again later</h1>'), H);
+  if (hh.length > 4 || f.hp) return send(res, 429, signShell('Try later', '<h1>Too many sign-ups from here</h1><p>Wait an hour, then try again.</p>'), H);
   const name = String(f.biz || '').trim().slice(0, 60), store = String(f.store || '').trim().slice(0, 40) || 'Main store', nm = String(f.nm || '').trim().slice(0, 40), em = String(f.em || '').trim().toLowerCase().slice(0, 120);
-  if (!name || !nm || !okEmail(em) || !f.ok) return send(res, 400, bizPage('Check your details', '<h1>Please fill in every field</h1><p><a href="/signup">Go back</a></p>'), H);
+  if (!name || !nm || !okEmail(em) || !f.ok) return send(res, 400, signShell('Check your details', '<h1>Some details are missing</h1><p>Fill in every field with a valid email, and tick the terms box.</p><a class="btn line" href="/signup">Back to the form</a>'), H);
   let id; do { id = crypto.randomBytes(6).toString('base64').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8); } while (id.length < 8 || await bizRow(id, 1));
   await rawPool.query(`CREATE SCHEMA t_${id}`);
   await bctx.run({ b: id }, async () => {
@@ -1322,8 +1348,11 @@ async function signupPage(req, res, url) {
   bizCache.delete(id);
   const dev = await newDevice(id, 'main', 'First till', req);
   await bctx.run({ b: id }, () => audit('signup', nm, ip, name));
-  return send(res, 200, bizPage('Welcome', `<h1>Welcome to Bill Bex, ${esch(nm.split(' ')[0])}!</h1><p>Your business is ready. Opening your till…</p>
-<script>try{localStorage.setItem('bb-dev','${dev}');localStorage.setItem('bb-biz','${id}');localStorage.setItem('bb-owner',${JSON.stringify(nm).replace(/</g,'\\u003c')});localStorage.setItem('bb-email',${JSON.stringify(em).replace(/</g,'\\u003c')})}catch(e){}location.replace('/pos')</script>`), H);
+  return send(res, 200, signShell('Welcome', `<h1>Welcome to Bill Bex, ${esch(nm.split(' ')[0])}.</h1><p>${esch(name)} is ready, and your 14-day trial has started. Here's a 3-minute tour of what Bill Bex does.</p>
+<div class="vid"><video id="tour" src="/site/intro.mp4" poster="/site/intro.jpg" controls playsinline preload="metadata"></video></div>
+<div class="row"><a class="btn" href="/pos" id="go">Open my till</a><small>Skip the tour any time. Next you'll choose your owner PIN.</small></div>
+<script>try{localStorage.setItem('bb-dev','${dev}');localStorage.setItem('bb-biz','${id}');localStorage.setItem('bb-owner',${JSON.stringify(nm).replace(/</g,'\\u003c')});localStorage.setItem('bb-email',${JSON.stringify(em).replace(/</g,'\\u003c')})}catch(e){}
+const v=document.getElementById('tour');v.play().catch(()=>{});v.addEventListener('ended',()=>location.replace('/pos'));</script>`, true), H);
 }
 // ---------- platform console (for you, the owner of Bill Bex) ----------
 // Render > Environment: PLATFORM_USER and PLATFORM_PASS. Open https://<your site>/platform
@@ -2551,6 +2580,15 @@ async function handleReq(req, res) {
       if (!fs.existsSync(fp)) return send(res, 404, 'Not found');
       res.writeHead(200, { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=86400' });
       return res.end(fs.readFileSync(fp));
+    }
+    if (req.method === 'GET' && url.pathname === '/site/intro.jpg') { res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' }); return res.end(fs.readFileSync(path.join(__dirname, 'public', 'site', 'intro.jpg'))); }
+    if (req.method === 'GET' && url.pathname === '/site/intro.mp4') { // the tour video shown after signing up
+      const fp = path.join(__dirname, 'public', 'site', 'intro.mp4'), size = fs.statSync(fp).size, m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+      const base = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400' };
+      if (!m) { res.writeHead(200, { ...base, 'Content-Length': size }); return fs.createReadStream(fp).pipe(res); }
+      let a = m[1] === '' ? size - parseInt(m[2] || '0') : parseInt(m[1]), b = m[1] !== '' && m[2] !== '' ? parseInt(m[2]) : size - 1; a = Math.max(0, a); b = Math.min(b, size - 1);
+      if (!(a <= b)) { res.writeHead(416, { 'Content-Range': 'bytes */' + size }); return res.end(); }
+      res.writeHead(206, { ...base, 'Content-Range': `bytes ${a}-${b}/${size}`, 'Content-Length': b - a + 1 }); return fs.createReadStream(fp, { start: a, end: b }).pipe(res);
     }
     if (req.method === 'GET' && url.pathname === '/healthz') return send(res, 200, 'ok');
     // Phone app (installable web app) files
