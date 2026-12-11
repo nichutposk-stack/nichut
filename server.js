@@ -1435,9 +1435,10 @@ async function aiBriefData() {
   return { business: cfg.name, date: y, weekday: new Date(y + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), stores, lowStock: { count: out.length, items: out.slice(0, 15).map(x => ({ store: x.loc, item: x.name, left: x.n })) }, waitingForAdmin: waiting, today };
 }
 const AI_BRIEF = 'Write a morning summary for the owner about yesterday. Start with one line on how yesterday went across all stores compared with the same day last week. Then one short line per store. Then what needs attention today: low stock (name the most important items) and anything waiting for admin approval. End with one practical suggestion. Under 180 words.';
-async function aiBrief(force) {
+async function aiBrief(force, peek) {
   const D = await aiBriefData(), have = (await rawPool.query('SELECT text,at FROM bb_ai_brief WHERE biz=$1 AND day=$2', [biz(), D.today])).rows[0];
   if (have && !force) return { text: have.text, at: +have.at, day: D.date };
+  if (peek) return { none: 1 }; // only show a summary already written today: opening Insights never costs AI money
   const text = await aiAsk(AI_BRIEF, 'Data:\n' + JSON.stringify(D), 700);
   await rawPool.query(`INSERT INTO bb_ai_brief (biz,day,text,at) VALUES ($1,$2,$3,$4) ON CONFLICT (biz,day) DO UPDATE SET text=$3, at=$4`, [biz(), D.today, text, Date.now()]);
   return { text, at: Date.now(), day: D.date };
@@ -2387,7 +2388,7 @@ const routes = {
   },
   'POST /api/ai/brief': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
-    try { return { ok: true, ...(await aiBrief(!!b.force)) }; } catch (e) { return [400, { error: e.message }]; }
+    try { return { ok: true, ...(await aiBrief(!!b.force, !!b.peek && !b.force)) }; } catch (e) { return [400, { error: e.message }]; }
   },
   'POST /api/ai/weekly': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
