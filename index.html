@@ -231,6 +231,16 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 .vz .hit{fill:transparent}.vz .hit:hover{fill:var(--ink);opacity:.06}
 #vtip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surf);padding:7px 10px;border-radius:9px;font-size:12px;z-index:60;max-width:260px;display:none;line-height:1.45;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:14px}
+/* Insights: AI first */
+.insai{display:grid;grid-template-columns:3fr 2fr;gap:12px;margin-bottom:14px}@media(max-width:900px){.insai{grid-template-columns:1fr}}
+.insai .panel{display:flex;flex-direction:column;gap:10px}.aihero{background:linear-gradient(135deg,var(--soft),var(--card,#fff))}
+.aiout{border-top:1px solid var(--line);padding-top:8px;margin-top:4px;font-size:14px;line-height:1.5}.aiout ul{margin:4px 0 6px;padding-left:20px}.aiout p{margin:4px 0}
+.aix{font-size:13px;padding:6px 10px;white-space:nowrap}
+.chipb{font-size:13px;padding:6px 10px;border-radius:999px;background:var(--soft);border:1px solid var(--line)}
+.insh{margin:18px 0 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.acts{display:flex;flex-direction:column;padding:4px 14px}.act{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}.act:last-child{border-bottom:0}
+.aic{font-size:22px;line-height:1.2}.atx{display:flex;flex-direction:column;gap:2px;min-width:0}.abt{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}@media(max-width:700px){.act{grid-template-columns:28px 1fr}.abt{grid-column:2;justify-content:flex-start}}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:6px}.lgrid>div{display:flex;flex-direction:column;background:var(--soft);border-radius:10px;padding:8px 10px}.lgrid b{font-size:20px}.lgrid .mute{font-size:12px}
 .kpi{display:flex;flex-direction:column;gap:4px;padding-bottom:10px}.kpi>b{font-size:26px;letter-spacing:-.02em;line-height:1.15}.kpi .sp{width:100%;height:34px;margin-top:4px}
 .dl{font-size:12px;font-weight:700;padding:2px 7px;border-radius:99px;white-space:nowrap}.dl.g{color:var(--good);background:color-mix(in srgb,var(--good) 13%,transparent)}.dl.b{color:var(--bad);background:color-mix(in srgb,var(--bad) 13%,transparent)}.dl.n{color:var(--mute);background:var(--bg)}
 .vgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.vgrid .span2{grid-column:span 2}.vgrid .span3{grid-column:1/-1}@media (max-width:1100px){.vgrid{grid-template-columns:minmax(0,1fr)}.vgrid .span2{grid-column:auto}}
@@ -3504,7 +3514,6 @@ async function rpClear2(){if($('#rcy').value.trim()!=='DELETE'){toast('Type DELE
 
 const pts=c=>ptsOf(S.cust[c]);
 const li=(a,b,c)=>`<div class='row'><span>${a}</span><span class='${c||'mute'}'>${b}</span></div>`;
-let ans='';
 function velocity(days){const since=Date.now()-days*864e5,v={};LS().filter(s=>!s.refunded&&s.at>=since).forEach(s=>s.lines.forEach(l=>v[l.id]=(v[l.id]||0)+l.qty));return v}
 function refund(no){const s=S.sales.find(x=>x.no==no);if(!s||s.refunded||!confirm('Refund '+money(s.total)+(s.pays?' ('+s.pays.map(p=>money(p.a)+' '+p.m).join(' + ')+(s.ebt?' + '+money(s.ebt)+' EBT':'')+')':'')+'?'))return;
   const parts=s.pays?s.pays.filter(p=>p.m==='card'):s.method==='card'?[{a:r2(s.total-(s.ebt||0)+(s.tip||0)),card:s.card}]:[];
@@ -3512,7 +3521,6 @@ function refund(no){const s=S.sales.find(x=>x.no==no);if(!s||s.refunded||!confir
   doRefund(s)}
 function doRefund(s){loyUndo(s,1,true);(s.pays||[]).forEach(p=>{if(p.m==='credit')gcGive(p.gc,p.a,'Refund of #'+s.no)});s.lines.forEach(l=>{if(l.gc&&GC()[l.gc])gcGive(l.gc,-R2(l.price*l.qty),'Refund of #'+s.no)});s.refunded=true;s.refBy=cashier;s.refAt=Date.now();s.lines.forEach(l=>{if(!l.gc)stockMove(l.id,l.qty)});save();closeM();render()}
 function addExp(){const n=$('#en').value.trim(),a=parseFloat($('#ea').value);if(!n||isNaN(a)){toast('Enter a name and amount');return}S.exp.push({n,a,at:Date.now()});save();render()}
-function askIt(){ans=window.ASK($('#ask').value);render()}
 function demo(){
   const now=Date.now(),P=S.products,pick=()=>P[Math.floor(Math.pow(Math.random(),2)*(P.length-2))];
   for(let d=34;d>=0;d--)for(let k=0,n=8+Math.floor(Math.random()*10);k<n;k++){
@@ -3612,7 +3620,7 @@ let AIS=null,AIR={},AIB=0,AIMAP={};
 const aiName=n=>{n=n||'unknown';if(!AIMAP[n])AIMAP[n]='Employee '+(Object.keys(AIMAP).length+1);return AIMAP[n]};
 const aiUnname=(t,map)=>{const rev=Object.fromEntries(Object.entries(map).map(([n,a])=>[a,n]));return String(t||'').replace(/\bEmployee \d+\b/g,m=>rev[m]||m)};
 const aiMd=t=>esc(t||'').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split('\n').map(l=>/^\s*[-•]\s+/.test(l)?'<li>'+l.replace(/^\s*[-•]\s+/,'')+'</li>':/^\s*\d+[.)]\s+/.test(l)?'<li>'+l.replace(/^\s*\d+[.)]\s+/,'')+'</li>':l.trim()?'<p style="margin:4px 0">'+l+'</p>':'').join('').replace(/(<li>.*?<\/li>)+/g,m=>'<ul style="margin:4px 0 6px;padding-left:20px">'+m+'</ul>');
-async function aiLoad(){const r=await api('GET','/api/ai').catch(()=>null);AIS=r&&r.ok?r.j:{err:(r&&r.j&&r.j.error)||'Cannot reach Bill Bex'};if(view==='assistant')render()}
+async function aiLoad(){const r=await api('GET','/api/ai').catch(()=>null);AIS=r&&r.ok?r.j:{err:(r&&r.j&&r.j.error)||'Cannot reach Bill Bex'};if(view==='assistant'||view==='insights')render();if(view==='insights'&&insAiOn())insBrief(0)}
 const AIC=[
  ['brief','Morning summary','How yesterday went at every store, what is low and what is waiting for you.'],
  ['ask','Ask about your business','Ask in plain English, for example "Which store sold the most disposables last month?"'],
@@ -3805,7 +3813,7 @@ function aiInvBox(){if(!AIS_ON())return'';const M=RC.aiMsg;
   return`<div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><button class="pri" onclick="aiInvoice()" ${RC.ai===1?'disabled':''}>${RC.ai===1?'Reading the invoice…':'✨ Read items with AI'}</button><span class="mute" style="font-size:13px">Fills in items, quantities${seeCost()?' and costs':''}. Check every line before saving.</span></div>
   ${M?M.err?`<div class="low">${esc(M.err)}</div>`:`<div class="panel" style="padding:8px 12px;font-size:14px">Added <b>${M.n}</b> line${M.n===1?'':'s'}${M.sup?' from '+esc(M.sup):''}${M.no?' (invoice '+esc(M.no)+')':''}.${M.miss.length?`<div class="low" style="margin-top:6px">Not found in Bill Bex (add these items first, then scan them): ${M.miss.map(l=>esc(l.name)+(l.code?' ['+esc(l.code)+']':'')+' × '+l.qty).join('; ')}</div>`:''}${M.notes?`<div class="mute" style="margin-top:6px">AI note: ${esc(M.notes)}</div>`:''}</div>`:''}`}
 const AIS_ON=()=>!!(SRV&&SRV.ai);
-function insightsV(){
+function insightsV(){if(isAdmin()&&!AIS)aiLoad();
   if(!LS().length)return`<div class='top'><h2>Insights</h2></div><div class='panel empty'>Insights learn from your sales. Complete some orders, or load sample history to see how they work.<br><br><button class='pri' onclick='demo()'>Load 5 weeks of sample sales</button></div>`;
   const P=insP,D=864e5,now=Date.now(),t0=new Date().setHours(0,0,0,0)-(P-1)*D,p0=t0-P*D,SCo=seeCost();
   const v=velocity(14),v30=velocity(30),since=Date.now()-30*864e5,s30=LS().filter(s=>s.at>=since&&!s.refunded);
@@ -3840,48 +3848,79 @@ function insightsV(){
   flags.sort((a,b)=>b[0]-a[0]);
   const rev=s30.reduce((a,s)=>a+s.sub-s.d,0),cogs=s30.reduce((a,s)=>a+s.lines.reduce((b,l)=>b+(l.gc?0:l.qty*lcost(l,s)),0),0),tax=s30.reduce((a,s)=>a+s.tax,0),exp=S.exp.filter(e=>e.at>=since).reduce((a,e)=>a+e.a,0);
   const top=Object.entries(v30).sort((a,b)=>b[1]-a[1]),custs=Object.entries(S.cust).sort((a,b)=>b[1].spent-a[1].spent).slice(0,5);
-  window.REO=reorder.filter(r=>r.qty>0);window.ASK=t=>{t=t.toLowerCase();
-    if(/best|top|popular/.test(t))return 'Best seller in the last 30 days: '+(top[0]?nm(top[0][0])+' ('+top[0][1]+' sold).':'none yet.');
-    if(/profit|margin/.test(t))return 'Gross profit over 30 days is '+money(rev-cogs)+' on '+money(rev)+' of sales'+(Number.isNaN(cogs)?'.':', a '+Math.round((rev-cogs)/(rev||1)*100)+'% margin.');
-    if(/order|stock|run out/.test(t))return reorder.length?'Reorder soon: '+reorder.slice(0,4).map(r=>r.p.name+' ('+r.qty+')').join(', ')+'.':'Nothing is close to running out.';
-    if(/dead|slow|stuck/.test(t))return dead.length?dead.length+' items have not sold in 30 days and tie up '+money(deadCap)+': '+dead.slice(0,4).map(p=>p.name).join(', ')+'.':'Every item sold in the last 30 days.';
-    if(/refund|fraud|theft|suspic/.test(t))return flags.length+' transactions flagged, including '+LS().filter(s=>s.refunded).length+' refunds.';
-    if(/revenue|sales|sold|made/.test(t))return 'Last 30 days: '+money(rev)+' before tax from '+s30.length+' orders.';
-    if(/staff|employee|cashier|who/.test(t)){const b=Object.values(st).sort((a,c)=>c.r-a.r)[0];return b?b.n+' leads with '+money(b.r)+' across '+b.o+' orders.':'No staff sales yet.'}
-    if(/customer|loyal|reward/.test(t))return custs[0]?'Top customer '+custs[0][0]+' has spent '+money(custs[0][1].spent)+' over '+custs[0][1].visits+' visits.':'No customers yet. Enter a phone number at checkout.';
-    return 'Try asking about best sellers, profit, what to reorder, dead stock, refunds, staff or customers.'};
-  const vs=`vs previous ${P} days`,mg=K.net?K.g/K.net:NaN,mgp=Kp.net?Kp.g/Kp.net:NaN,stf=Object.values(st).filter(a=>a.o||a.ref).sort((a,b)=>b.r-a.r),stMax=Math.max(1,...stf.map(a=>a.r));
-  const coverCol=c=>c<4?'var(--bad)':c<7?'var(--s4)':'var(--good)';
+  window.REO=reorder.filter(r=>r.qty>0);
+  const vs=`vs previous ${P} days`,mg=K.net?K.g/K.net:NaN,stf=Object.values(st).filter(a=>a.o||a.ref).sort((a,b)=>b.r-a.r),stMax=Math.max(1,...stf.map(a=>a.r));
+  const coverCol=c=>c<4?'var(--bad)':c<7?'var(--s4)':'var(--good)',AI=insAiOn();
+  // loyalty at a glance
+  const L=LOY(),CU=Object.values(S.cust),CS=custStats(),act=Object.keys(S.cust).filter(k=>CS[k]&&CS[k].since<=30).length,ptsOut=CU.reduce((a,c)=>a+ptsOf(c),0),ready=CU.filter(c=>ptsOf(c)>=L.need).length,
+    pcReady=CU.filter(c=>PCS().some(x=>pcOf(c,x.id)>=+x.need)).length,bm=String(new Date().getMonth()+1).padStart(2,'0'),bdays=CU.filter(c=>c.dob&&String(c.dob).slice(5,7)===bm).length,
+    away=Object.entries(S.cust).filter(([k,c])=>{const o=CS[k];return o&&o.since>30&&o.since<180&&o.n>1}),subs=CU.filter(c=>cOn(c.sms)||cOn(c.eml)).length;
+  const idStats=(()=>{const a=cur.filter(s=>s.idChecked!==undefined&&s.idChecked!==null);return{n:a.filter(s=>s.idChecked).length,typed:a.filter(s=>s.idChecked==='typed').length}})();
+  // what needs attention: instant checks (no AI cost); "Explain" asks the AI about the same thing
+  const acts=[];
+  if(reorder.length)acts.push({k:'reorder',ic:'📦',t:`<b>${reorder.length} item${reorder.length>1?'s':''}</b> will run out within 10 days`,d:reorder.slice(0,3).map(r=>esc(r.p.name)+' ('+(isFinite(r.cover)?r.cover.toFixed(0)+'d':'–')+')').join(', '),b:window.REO.length?`<button class='pri' onclick='makePOs()'>Create purchase orders</button>`:''});
+  if(dead.length)acts.push({k:'dead',ic:'🧊',t:`<b>${money(deadCap)}</b> is tied up in ${dead.length} item${dead.length>1?'s':''} that didn't sell in 30 days`,d:dead.slice().sort((a,b)=>b.stock*b.cost-a.stock*a.cost).slice(0,3).map(p=>esc(p.name)).join(', ')});
+  if(SCo&&price.length)acts.push({k:'margin',ic:'🏷️',t:`<b>${price.length} price${price.length>1?'s':''}</b> worth a look`,d:price.slice(0,3).map(x=>esc(x.p.name)+': '+x.t[0]+' ('+x.t[1]+')').join(' · ')});
+  if(flags.length)acts.push({k:'money',ic:'🔎',t:`<b>${flags.length}</b> refund${flags.length>1?'s':''} or big discount${flags.length>1?'s':''} to check`,d:flags.slice(0,2).map(f=>esc(f[1])).join(' · ')});
+  if(away.length)acts.push({k:'winback',ic:'💌',t:`<b>${away.length} regular${away.length>1?'s':''}</b> haven't been back in 30+ days`,d:subs?'Send them an offer from Customers, or let automatic "we miss you" messages do it.':'',b:`<button onclick="setView('customers')">Customers</button>`});
+  if(idStats.typed)acts.push({k:'id',ic:'🪪',t:`<b>${idStats.typed}</b> age check${idStats.typed>1?'s':''} typed in instead of scanned`,d:'Last '+P+' days. Check who is typing birth dates in.'});
+  acts.push({k:'staff',ic:'🕒',t:'Busy and quiet hours',d:'When to add or cut staff, from when customers actually shop.'});
+  acts.push({k:'promo',ic:'💡',t:'Promotion ideas',d:'Bundles from items bought together, slow hours and slow stock.'});
+  const explain=(k,label)=>AI?`<button class='aix' onclick="insRun('${k}')" ${AIB?'disabled':''}>${AIB===k?'Thinking…':(AIR[k]&&AIR[k].text?'✨ Ask again':'✨ '+(label||'Explain'))}</button>`:'';
+  const aiOut=k=>{const r=AIR[k];return r?(r.err?`<div class='low' style='font-size:13px'>${esc(r.err)}</div>`:r.text?`<div class='aiout'>${aiMd(r.text)}<div class='mute' style='font-size:12px;margin-top:4px'>Written by AI${r.at?' · '+new Date(r.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}. Check before acting.</div></div>`:''):''};
+  const panel=(k,title,sub,body,cls)=>`<div class='panel ${cls||''}'><div class='row' style='align-items:center;gap:8px'><div><h3 style='margin:0'>${title}</h3>${sub?`<span class='mute' style='font-size:12px'>${sub}</span>`:''}</div>${explain(k)}</div>${body}${aiOut(k)}</div>`;
+  const Q=[['Why did sales change '+(P===7?'this week':'this month')+'?','Explain why net sales changed in the last '+P+' days compared with the '+P+' days before, and what drove it.'],['What should I do this week?','Give me the 3 most important things to do this week to grow sales or profit, with numbers.'],['Which items make the most profit?','Which items and categories make the most gross profit, and which sell a lot but make little?'],['When should I run a deal?','Which days and hours are slowest, and what deal could bring people in then?']];
   return`<div class='top'><div><div class='mute'>${esc(locName())} · ${new Date(t0).toLocaleDateString([],{month:'short',day:'numeric'})} – today</div><h2>Insights</h2></div>
-   <div class='seg' role='group' aria-label='Period'>${[7,30,90].map(n=>`<button class='${P===n?'on':''}' onclick='insP=${n};render()'>${n} days</button>`).join('')}</div></div>
-  ${dealPanel(0)}
+   <div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'><div class='seg' role='group' aria-label='Period'>${[7,30,90].map(n=>`<button class='${P===n?'on':''}' onclick='insP=${n};render()'>${n} days</button>`).join('')}</div><button onclick="setView('assistant')">All AI tools</button></div></div>
+  <div class='insai'>
+   <div class='panel aihero'><div class='row' style='align-items:center'><h3 style='margin:0'>✨ Today's summary</h3>${AI?`<button class='aix' onclick='insBrief(1)' ${AIB?'disabled':''}>${AIB==='brief'?'Thinking…':AIR.brief&&AIR.brief.text?'Refresh':'Write it now'}</button>`:''}</div>
+    ${!AIS?'<div class="mute">Loading…</div>':!AI?`<div class='mute'>Turn on AI to get a written summary of how your stores are doing every morning, and answers to any question about your business. <a href="#" style="color:var(--acc)" onclick="setView('assistant');return false">Set up AI</a></div>`:AIR.brief&&AIR.brief.text?aiOut('brief'):AIR.brief&&AIR.brief.err?aiOut('brief'):`<div class='mute'>No summary yet today. Tap <b>Write it now</b>, or turn on the 7am email in All AI tools.</div>`}</div>
+   <div class='panel aiask'><h3 style='margin:0'>Ask about your business</h3>
+    ${AI?`<div style='display:grid;grid-template-columns:1fr auto;gap:8px'><input id='insq' placeholder='e.g. Which store sold the most lattes last month?' value='${esc((AIR.insq||{}).q||'')}' onkeydown="if(event.key==='Enter')insAsk()"><button class='pri' onclick='insAsk()' ${AIB?'disabled':''}>${AIB==='insq'?'Thinking…':'Ask'}</button></div>
+    <div style='display:flex;gap:6px;flex-wrap:wrap'>${Q.map(([l,q])=>`<button class='chipb' onclick='insAsk(${esc(JSON.stringify(q))},${esc(JSON.stringify(l))})'>${esc(l)}</button>`).join('')}</div>${aiOut('insq')}`:`<span class='mute'>Available once AI is set up.</span>`}</div></div>
   <div class='kpis'>
    ${kpi('Net sales',money(K.net),delta(K.net,Kp.net)+`<span class='mute' style='font-size:12px'>${vs}</span>`,dN,'var(--s1)')}
    ${kpi('Gross profit',SCo?money(K.g):'–',SCo?delta(K.g,Kp.g)+`<span class='mute' style='font-size:12px'>${isFinite(mg)?Math.round(mg*100)+'% margin':''}</span>`:'<span class="mute">Costs hidden</span>',SCo?dG:null,'var(--s3)')}
    ${kpi('Orders',K.o,delta(K.o,Kp.o),dO,'var(--s1)')}
    ${kpi('Average sale',money(K.o?K.net/K.o:0),delta(K.o?K.net/K.o:0,Kp.o?Kp.net/Kp.o:0),dN.map((v,i)=>dO[i]?v/dO[i]:0),'var(--s1)')}
    ${kpi('Units sold',K.u,delta(K.u,Kp.u),dU,'var(--s1)')}</div>
+  <h3 class='insh'>Needs your attention</h3>
+  <div class='panel acts'>${acts.map(a=>`<div class='act'><span class='aic' aria-hidden='true'>${a.ic}</span><div class='atx'><div>${a.t}</div>${a.d?`<div class='mute' style='font-size:13px'>${a.d}</div>`:''}${aiOut(a.k)}</div><div class='abt'>${a.b||''}${explain(a.k,a.k==='staff'||a.k==='promo'?'Ask AI':'Explain')}</div></div>`).join('')}</div>
+  ${dealPanel(3)}
+  <h3 class='insh'>Your numbers</h3>
   <div class='vgrid'>
-   <div class='panel span2'><div class='row'><h3 style='margin:0'>Revenue trend</h3><span class='mute' style='font-size:13px'>Net sales per day</span></div>
-    ${vLine({labels:dN.map((_,i)=>lab(i)),tips:dN.map((_,i)=>tip(i)),series:[{name:'This period',vals:dN,c:'var(--s1)',area:1},{name:'Previous '+P+' days',vals:dNp,c:'var(--mute)',dash:1}],aria:'Net sales per day, this period and the previous one'})}</div>
-   <div class='panel'><h3>Profit breakdown</h3>${SCo?vWater([{name:'Sales',v:K.net,total:1},{name:'Cost of goods',v:-(K.net-K.g)},{name:'Gross profit',v:K.g,total:1},{name:'Expenses',v:-S.exp.filter(e=>e.at>=t0).reduce((a,e)=>a+e.a,0)},{name:'Net profit',v:K.g-S.exp.filter(e=>e.at>=t0).reduce((a,e)=>a+e.a,0),total:1}])+`<span class='mute' style='font-size:12px'>Sales before tax, last ${P} days. Add expenses under Bookkeeping.</span>`:'<div class="empty">Costs are hidden for your account.</div>'}</div>
-   <div class='panel'><h3>Sales by category</h3>${cats.length?vBars(cats.slice(0,7).map(([c,v],i)=>({label:c,v,note:Math.round(v/catT*100)+'%'})),{c:'var(--s1)'}):'<div class="empty">No sales.</div>'}
-    <h3 style='margin:16px 0 8px'>Payment mix</h3>${vMix([{name:'Card',v:pay.card,c:'var(--s1)'},{name:'Cash',v:pay.cash,c:'var(--s3)'},...(pay.ebt?[{name:'EBT',v:pay.ebt,c:'var(--s4)'}]:[])])}</div>
-   <div class='panel span2'><div class='row'><h3 style='margin:0'>When customers shop</h3><span class='mute' style='font-size:13px'>Net sales by weekday and hour</span></div>${vHeat(hm)}</div>
-   <div class='panel span2'><div class='row'><h3 style='margin:0'>Product matrix</h3><span class='mute' style='font-size:13px'>Units sold vs margin, last ${P} days</span></div>${SCo?(pts.length>2?vScatter(pts,{xl:'Units sold'}):'<div class="empty">Needs at least 3 items with sales.</div>'):'<div class="empty">Costs are hidden for your account.</div>'}</div>
-   <div class='panel'><div class='row'><h3 style='margin:0'>Purchasing assistant</h3><span class='mute' style='font-size:12px'>days of stock left</span></div>
-    ${reorder.length?`<div class='hbl'>${reorder.slice(0,7).map(r=>{const c=isFinite(r.cover)?r.cover:10;return`<div class='hb' data-tip="${ea(`<b>${esc(r.p.name)}</b><div>${r.p.stock} in stock · ${isFinite(r.cover)?r.cover.toFixed(1)+' days left':'no recent sales'}${r.qty?' · order '+r.qty:''}</div>`)}"><span class='hbn'>${esc(r.p.name)}${r.qty?`<small class='mute'> order ${r.qty}</small>`:''}</span><span class='hbt'><i style='width:${Math.max(3,Math.min(100,c/10*100))}%;background:${coverCol(c)}'></i></span><b class='num'>${isFinite(r.cover)?r.cover.toFixed(0)+'d':'–'}</b></div>`}).join('')}</div>
-     <div class='leg'><span>${sw('var(--bad)')}Under 4 days</span><span>${sw('var(--s4)')}4–7 days</span><span>${sw('var(--good)')}7+ days</span></div><button class='pri' onclick='makePOs()'>Create purchase orders</button>`:'<div class="empty">Nothing close to running out.</div>'}</div>
+   ${panel('i:trend','Revenue trend','Net sales per day, this period and the one before',vLine({labels:dN.map((_,i)=>lab(i)),tips:dN.map((_,i)=>tip(i)),series:[{name:'This period',vals:dN,c:'var(--s1)',area:1},{name:'Previous '+P+' days',vals:dNp,c:'var(--mute)',dash:1}],aria:'Net sales per day, this period and the previous one'}),'span2')}
+   ${panel('i:profit','Profit breakdown','Sales before tax, last '+P+' days',SCo?vWater([{name:'Sales',v:K.net,total:1},{name:'Cost of goods',v:-(K.net-K.g)},{name:'Gross profit',v:K.g,total:1},{name:'Expenses',v:-S.exp.filter(e=>e.at>=t0).reduce((a,e)=>a+e.a,0)},{name:'Net profit',v:K.g-S.exp.filter(e=>e.at>=t0).reduce((a,e)=>a+e.a,0),total:1}]):'<div class="empty">Costs are hidden for your account.</div>')}
+   ${panel('i:cat','Sales by category','',(cats.length?vBars(cats.slice(0,7).map(([c,v])=>({label:c,v,note:Math.round(v/catT*100)+'%'})),{c:'var(--s1)'}):'<div class="empty">No sales.</div>')+`<h3 style='margin:16px 0 8px'>Payment mix</h3>${vMix([{name:'Card',v:pay.card,c:'var(--s1)'},{name:'Cash',v:pay.cash,c:'var(--s3)'},...(pay.ebt?[{name:'EBT',v:pay.ebt,c:'var(--s4)'}]:[])])}`)}
+   ${panel('i:heat','When customers shop','Net sales by weekday and hour',vHeat(hm),'span2')}
+   ${panel('i:matrix','Product matrix','Units sold vs margin, last '+P+' days',SCo?(pts.length>2?vScatter(pts,{xl:'Units sold'}):'<div class="empty">Needs at least 3 items with sales.</div>'):'<div class="empty">Costs are hidden for your account.</div>','span2')}
+   ${panel('reorder2','Stock left','Days of stock at today\'s sales speed',reorder.length?`<div class='hbl'>${reorder.slice(0,7).map(r=>{const c=isFinite(r.cover)?r.cover:10;return`<div class='hb' data-tip="${ea(`<b>${esc(r.p.name)}</b><div>${r.p.stock} in stock · ${isFinite(r.cover)?r.cover.toFixed(1)+' days left':'no recent sales'}${r.qty?' · order '+r.qty:''}</div>`)}"><span class='hbn'>${esc(r.p.name)}${r.qty?`<small class='mute'> order ${r.qty}</small>`:''}</span><span class='hbt'><i style='width:${Math.max(3,Math.min(100,c/10*100))}%;background:${coverCol(c)}'></i></span><b class='num'>${isFinite(r.cover)?r.cover.toFixed(0)+'d':'–'}</b></div>`}).join('')}</div>
+     <div class='leg'><span>${sw('var(--bad)')}Under 4 days</span><span>${sw('var(--s4)')}4–7 days</span><span>${sw('var(--good)')}7+ days</span></div>`:'<div class="empty">Nothing close to running out.</div>')}
   </div>
+  <h3 class='insh'>Customers and team</h3>
   <div class='ins'>
-  <div class='panel'><div class='row'><h3 style='margin:0'>Dead inventory</h3><span class='low'><b>${money(deadCap)}</b> tied up</span></div>${dead.length?vBars(dead.slice().sort((a,b)=>b.stock*b.cost-a.stock*a.cost).slice(0,7).map(p=>({label:p.name,v:p.stock*p.cost,note:p.stock+' in stock'})),{c:'var(--s8)'}):'<div class=empty>No dead stock. Every item sold in 30 days.</div>'}</div>
-  <div class='panel'><h3>Smart pricing</h3>${price.length?price.slice(0,6).map(x=>`<div class='row' style='align-items:center;padding:6px 0;border-bottom:1px solid var(--line)'><span>${esc(x.p.name)}<div class='mute' style='font-size:12px'>${x.t[1]}</div></span><span class='chip'>${x.t[0]}</span></div>`).join(''):'<div class=empty>Prices look healthy.</div>'}</div>
-  <div class='panel'><h3>Loss prevention</h3>${flags.length?flags.slice(0,6).map(f=>`<div class='row' style='align-items:center;padding:6px 0;border-bottom:1px solid var(--line)'><span><span class='chip ${f[2]==='Refund'?'cw':f[2]==='Pattern'?'cb':''}'>${f[2]}</span> ${esc(f[1])}</span><span class='mute' style='font-size:12px'>${new Date(f[0]).toLocaleDateString([],{month:'short',day:'numeric'})}</span></div>`).join(''):'<div class=empty>No suspicious activity.</div>'}<span class='mute' style='font-size:12px'>Flags refunds, discounts of 20% or more, and staff with 3 or more refunds.</span></div>
-  <div class='panel scroll'><h3>Employee performance</h3><span class='mute' style='font-size:12px'>Last ${P} days</span><table><thead><tr><th>Staff</th><th class='num'>Orders</th><th>Sales</th><th class='num'>Avg</th><th class='num'>Refunds</th></tr></thead><tbody>${stf.map((a,i)=>`<tr><td>${i===0?'🏆 ':''}${esc(a.n)}</td><td class='num'>${a.o}</td><td><div style='display:flex;align-items:center;gap:8px'><span class='hbt' style='flex:1;min-width:60px'><i style='width:${a.r/stMax*100}%;background:var(--s1)'></i></span><span class='num'>${money(a.r)}</span></div></td><td class='num'>${money(a.o?a.r/a.o:0)}</td><td class='num ${a.ref>=3?'low':''}'>${a.ref}</td></tr>`).join('')||'<tr><td colspan=5 class=empty>No sales yet.</td></tr>'}</tbody></table></div>
-  <div class='panel'><h3>Loyalty program</h3>${custs.length?vBars(custs.map(([k,c])=>({label:k,v:c.spent,note:c.visits+' visits · '+ptsOf(c)+' pts'})),{c:'var(--s7)'}):'<div class=empty>Enter a customer phone at checkout to start earning.</div>'}<span class='mute' style='font-size:12px'>1 point per $1 spent. 100 points = $5 off.</span></div>
+  ${panel('i:loy','Loyalty',L.rate+' point'+(L.rate==1?'':'s')+' per $1 · '+L.need+' points = '+money(L.val)+' off',`<div class='lgrid'>
+     <div><b>${CU.length}</b><span class='mute'>members</span></div><div><b>${act}</b><span class='mute'>came in, last 30 days</span></div>
+     <div><b>${subs}</b><span class='mute'>get offers</span></div><div><b>${money(ptsOut/L.need*L.val)}</b><span class='mute'>in unused points</span></div>
+     <div><b>${ready}</b><span class='mute'>can use ${money(L.val)} off now</span></div>${PCS().length?`<div><b>${pcReady}</b><span class='mute'>have a free item ready</span></div>`:''}<div><b>${bdays}</b><span class='mute'>birthdays this month</span></div><div><b>${away.length}</b><span class='mute'>regulars away 30+ days</span></div></div>
+    ${custs.length?`<div class='mute' style='font-size:12px;margin-top:10px'>Top customers</div>`+vBars(custs.map(([k,c])=>({label:c.nm||fmtPh(k),v:c.spent,note:c.visits+' visits · '+ptsOf(c)+' pts'})),{c:'var(--s7)'}):''}`)}
+  ${panel('i:staff','Employee performance','Last '+P+' days',`<div class='scroll'><table><thead><tr><th>Staff</th><th class='num'>Orders</th><th>Sales</th><th class='num'>Avg</th><th class='num'>Refunds</th></tr></thead><tbody>${stf.map((a,i)=>`<tr><td>${i===0?'🏆 ':''}${esc(a.n)}</td><td class='num'>${a.o}</td><td><div style='display:flex;align-items:center;gap:8px'><span class='hbt' style='flex:1;min-width:60px'><i style='width:${a.r/stMax*100}%;background:var(--s1)'></i></span><span class='num'>${money(a.r)}</span></div></td><td class='num'>${money(a.o?a.r/a.o:0)}</td><td class='num ${a.ref>=3?'low':''}'>${a.ref}</td></tr>`).join('')||'<tr><td colspan=5 class=empty>No sales yet.</td></tr>'}</tbody></table></div>`)}
+  ${panel('money2','Loss prevention','Refunds, discounts of 20% or more, staff with 3+ refunds',flags.length?flags.slice(0,6).map(f=>`<div class='row' style='align-items:center;padding:6px 0;border-bottom:1px solid var(--line)'><span><span class='chip ${f[2]==='Refund'?'cw':f[2]==='Pattern'?'cb':''}'>${f[2]}</span> ${esc(f[1])}</span><span class='mute' style='font-size:12px'>${new Date(f[0]).toLocaleDateString([],{month:'short',day:'numeric'})}</span></div>`).join(''):'<div class=empty>No suspicious activity.</div>')}
   <div class='panel'><h3>Bookkeeping</h3><span class='mute' style='font-size:12px'>Last 30 days</span>${li('Sales before tax',money(rev),'')}${li('Cost of goods',money(cogs))}${li('Gross profit',money(rev-cogs),'')}${li('Expenses',money(exp))}${li('Net profit',money(rev-cogs-exp),'')}${li('Sales tax to remit',money(tax))}<div class='two'><input id='en' placeholder='Expense, e.g. rent'><input id='ea' type='number' step='0.01' placeholder='Amount'></div><button onclick='addExp()'>Add expense</button></div>
-  <div class='panel'><h3>Business assistant</h3><input id='ask' placeholder='e.g. What should I reorder?'><button class='pri' onclick='askIt()'>Ask</button>${ans?`<div class='panel' style='background:var(--soft)'>${esc(ans)}</div>`:''}<span class='mute' style='font-size:12px'>Answers come from your sales data using keyword matching.</span></div>
   </div>`}
+/* ---- Insights AI: the morning summary (only shown if already written today, so opening the page costs nothing),
+   questions, and "Explain" on each finding and chart. Uses the same AI as the Assistant page. ---- */
+const insAiOn=()=>!!(AIS&&AIS.on&&AIS.key&&isAdmin());
+let insBriefPeeked=0;
+async function insBrief(force){if(AIB)return;if(!force){if(insBriefPeeked)return;insBriefPeeked=1}else AIB='brief';if(force)render();
+  const r=await api('POST','/api/ai/brief',{force:!!force,peek:!force}).catch(()=>null);AIB=0;
+  if(r&&r.ok&&r.j.text)AIR.brief={text:r.j.text,at:r.j.at};else if(force)AIR.brief={err:(r&&r.j&&r.j.error)||'Cannot reach Bill Bex'};if(view==='insights')render();if(force)aiLoad()}
+const INS_Q={'i:trend':'Explain my revenue trend over the last {P} days compared with the {P} days before: what changed, on which days, and why.','i:profit':'Explain my profit over the last {P} days: margins, cost of goods and expenses, and how to improve profit.','i:cat':'Explain my sales by category and payment mix over the last {P} days: what is growing, what is shrinking.','i:heat':'Explain when customers shop over the last {P} days: busiest and quietest days and hours, and what to do about it.','i:matrix':'Which items sell a lot but have a low margin, and which have a high margin but sell little, over the last {P} days? What should I change?','i:loy':'How is my loyalty program doing: members coming back, rewards used, and how to get more repeat visits?','i:staff':'Compare employee sales, average sale and refunds over the last {P} days. Anything unusual?'};
+async function insAsk(q,label){if(AIB)return;q=(q||($('#insq')||{}).value||'').trim();if(!q){toast('Type a question');return}await insGo('insq','ask',q,label||q)}
+function insRun(k){const kind=k==='reorder2'?'reorder':k==='money2'?'money':k;if(INS_Q[k])return insGo(k,'ask',INS_Q[k].replace(/\{P\}/g,insP));return insGo(k,kind,'')}
+async function insGo(slot,kind,q,label){let data;try{data=aiData(kind)}catch(e){AIR[slot]={err:'Could not prepare the numbers: '+e.message};render();return}
+  const map={...AIMAP};AIB=slot;render();const r=await api('POST','/api/ai/ask',{kind,q,data}).catch(()=>null);AIB=0;
+  AIR[slot]=r&&r.ok?{text:aiUnname(r.j.text,map),at:Date.now(),q:slot==='insq'?q:undefined}:{err:(r&&r.j&&r.j.error)||'Cannot reach Bill Bex',q:slot==='insq'?q:undefined};if(view==='insights')render();aiLoad()}
 let sel=null,buf='';
 function rm(id){cart=cart.filter(x=>x.id!==id);if(sel===id)sel=null;render()}
 function key(d){const l=cart.find(x=>x.id===sel);if(!l){toast('Tap a line on the receipt first');return}const p=S.products.find(x=>x.id===l.id);buf=d==='<'?buf.slice(0,-1):d==='C'?'':(buf+d).slice(0,3);let n=parseInt(buf)||1;if(p&&!p.nt&&n>p.stock){n=p.stock;buf=String(n);toast('Only '+p.stock+' in stock')}l.qty=n;render()}
