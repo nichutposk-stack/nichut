@@ -2776,8 +2776,9 @@ function rcLines(s,w,title){const r=RCD(),loc=s.loc||S.locs[0].id,st=rcStore(loc
 function rcFootLines(s,w){const r=RCD(),c=s.cust&&S.cust[s.cust],ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t},L=[];if(r.pts&&c)L.push('',ctr((tierOf(c)?tierOf(c).n+' member - ':'')+'Rewards: '+(c.pts||0)+' points'));if(r.footer){L.push('');r.footer.split('\n').forEach(x=>L.push(ctr(x)))}return L}
 let RCE=null;
 function rcModal(){RCE=cp(RCD());rcDraw()}
-function rcDraw(){const r=RCE,sample=S.sales.slice(-1)[0]||{no:S.receiptNo+1,at:Date.now(),lines:[{name:'Sample item',qty:2,price:4.99},{name:'Another item',qty:1,price:12.5}],sub:22.48,d:0,tax:1.8,total:24.28,method:'card',tendered:24.28,change:0,cashier:me?me.n:'',loc:CUR};
-  const saved=S.rcpt;S.rcpt=r;const prev=`<div class="receipt" style="max-width:320px;margin:0 auto;background:#fff;color:#111;padding:16px;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.15)">${rcHead(sample)}<hr>${sample.lines.map(l=>`<div class="row"><span>${l.qty} × ${esc(l.name)}</span><span>${money(l.qty*l.price)}</span></div>`).join('')}<hr><div class="row"><span>Subtotal</span><span>${money(sample.sub)}</span></div><div class="row"><span>Tax</span><span>${money(sample.tax)}</span></div><div class="row rtot"><b>Total</b><b>${money(sample.total)}</b></div>${rcFoot(sample)}</div>`;S.rcpt=saved;
+function rcPrevH(){const r=RCE,sample=S.sales.slice(-1)[0]||{no:S.receiptNo+1,at:Date.now(),lines:[{name:'Sample item',qty:2,price:4.99},{name:'Another item',qty:1,price:12.5}],sub:22.48,d:0,tax:1.8,total:24.28,method:'card',tendered:24.28,change:0,cashier:me?me.n:'',loc:CUR};
+  const saved=S.rcpt;S.rcpt=r;const prev=`<div class="receipt" style="max-width:320px;margin:0 auto;background:#fff;color:#111;padding:16px;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.15)">${rcHead(sample)}<hr>${sample.lines.map(l=>`<div class="row"><span>${l.qty} × ${esc(l.name)}</span><span>${money(l.qty*l.price)}</span></div>`).join('')}<hr><div class="row"><span>Subtotal</span><span>${money(sample.sub)}</span></div><div class="row"><span>Tax</span><span>${money(sample.tax)}</span></div><div class="row rtot"><b>Total</b><b>${money(sample.total)}</b></div>${rcFoot(sample)}</div>`;S.rcpt=saved;return prev}
+function rcDraw(){const r=RCE,prev=rcPrevH();
   const f=(k,label,ph,ta)=>`<label class="f" for="rc_${k}">${label}</label>${ta?`<textarea id="rc_${k}" rows="2" style="resize:vertical" placeholder="${ph}" oninput="RCE.${k}=this.value;rcPrev()">${esc(r[k]||'')}</textarea>`:`<input id="rc_${k}" value="${esc(r[k]||'')}" placeholder="${ph}" oninput="RCE.${k}=this.value;rcPrev()">`}`;
   $('#layer').innerHTML=`<div class="ipage" role="dialog" aria-label="Receipt design"><div class="in"><div class="hd"><button onclick="closeM()">← Back</button><h2>Receipt design</h2></div>
   <div style="display:grid;grid-template-columns:minmax(280px,1fr) minmax(280px,360px);gap:20px;align-items:start">
@@ -2793,7 +2794,8 @@ function rcDraw(){const r=RCE,sample=S.sales.slice(-1)[0]||{no:S.receiptNo+1,at:
    <label class="chk"><input type="checkbox" ${r.pts?'checked':''} onchange="RCE.pts=this.checked?1:0;rcPrev()"> Show the customer's reward points</label>
    <button class="pri big" onclick="rdSave()">Save receipt design</button></div>
   <div><div class="mute" style="font-size:13px;margin-bottom:6px;text-align:center">Preview</div><div id="rcprev">${prev}</div></div></div></div></div>`}
-function rcPrev(){const el=$('#rcprev');if(!el)return;const y=window.scrollY,a=document.activeElement,id=a&&a.id;rcDraw();const b=id&&document.getElementById(id);if(b){b.focus();try{b.setSelectionRange(b.value.length,b.value.length)}catch(e){}}window.scrollTo(0,y)}
+// Update only the preview while typing, so the box keeps the cursor and the window doesn't redraw.
+function rcPrev(){const el=$('#rcprev');if(el)el.innerHTML=rcPrevH()}
 function rcLogo(inp){const f=inp.files&&inp.files[0];if(!f)return;if(!/^image\//.test(f.type)){toast('Choose a picture file');return}
   const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{
     // screen logo: up to 360 x 160, PNG
