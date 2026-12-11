@@ -1048,10 +1048,10 @@ function calc(e){
   const promos=promoCalc(ln),pd=ln.reduce((a,x)=>a+x.pd,0); // promotions first
   const sub=ln.reduce((a,x)=>a+x.a,0),dsub=ln.reduce((a,x)=>a+(x.nd?0:x.a-x.pd),0); // discounts only apply to discountable items
   let md=disc.type==='%'?dsub*Math.min(disc.val,100)/100:Math.min(disc.val,dsub);const cshort=disc.cpn&&disc.min&&dsub<disc.min-.004?r2(disc.min-dsub):0;if(cshort)md=0;
-  const sh=dsub?md/dsub:0;ln.forEach(x=>x.n=x.a-x.pd-(x.nd?0:(x.a-x.pd)*sh));const d=md+pd;
+  const sh=dsub?md/dsub:0;ln.forEach(x=>x.n=x.a-x.pd-(x.nd?0:(x.a-x.pd)*sh));const d=r2(md+pd); // cents, as charged
   const taxable=ln.reduce((a,x)=>a+(x.tx?0:x.n),0),elig=r2(ln.reduce((a,x)=>a+(x.ebt?x.n:0),0)),eT=ln.reduce((a,x)=>a+(x.ebt&&!x.tx?x.n:0),0);
-  const ebt=e==null?0:Math.max(0,Math.min(r2(e),elig)),tb=Math.max(0,taxable-Math.min(ebt,eT)),tax=tb*TR()/100;
-  return{sub,d,tax,total:sub-d+tax,tb,elig,ebt,pd:r2(pd),promos,cshort};
+  const ebt=e==null?0:Math.max(0,Math.min(r2(e),elig)),tb=r2(Math.max(0,taxable-Math.min(ebt,eT))),tax=r2(tb*TR()/100);
+  return{sub:r2(sub),d,tax,total:r2(sub-d+tax),tb,elig,ebt,pd:r2(pd),promos,cshort,nets:ln.map(x=>x.n)};
 }
 let selScroll=0; // scroll the newly added line into view
 function add(id,n){
@@ -1325,7 +1325,7 @@ function tipSet(){if(!isAdmin()){toast('Admin access needed');return}const T=TIP
   <button class="pri big" onclick="const ps=$('#tpp').value.split(/[ ,;]+/).map(Number).filter(n=>n>0&&n<=100).slice(0,4);const who=$('#tpall').checked?null:[...document.querySelectorAll('.tpw:checked')].map(e=>e.value);if($('#tpon').checked&&who&&!who.length){toast('Tick at least one person, or Everyone');return}S.tip={on:$('#tpon').checked?1:0,pcts:ps.length?ps:[15,18,20],...(who?{who}:{})};closeM();stage();render()">Done</button><button onclick="closeM()">Cancel</button>`)}
 function finish(){
   if(needId()&&!idValid()){idOk=null;toast("Scan the customer's ID first");return}
-  const c=calc(curEbt()),{elig,...cs}=c,rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004;
+  const c=calc(curEbt()),{elig,nets,...cs}=c,rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004;
   if(SP&&Math.abs(rest-spPaid())>.004){toast('The payments must add up to '+money(rest));return}
   const cardNow=!SP&&(method==='card'||(method==='ebt'&&rest>.004&&ebtRest==='card'))?rest:0;
   if(paxOn()&&cardNow>.004&&!(tCard&&Math.abs(tCard.a-cardNow)<.005)){payTerm(cardNow,tipA);return}
@@ -1333,7 +1333,7 @@ function finish(){
   const due=cashDueNow(),pays=SP?splits.map(p=>({...p})):null;
   const m=SP?(pays.every(p=>p.m===pays[0].m)?pays[0].m:'split'):method==='ebt'?(rest>.004?ebtRest:'ebt'):method;
   const tendered=SP?r2(pays.reduce((a,p)=>a+(p.t||p.a),0)):due?+$('#tend').value:rest,change=SP?r2(tendered-rest):Math.max(0,tendered-(due||rest));
-  const lines=cart.map(l0=>{const{snSkip,...l}=l0,p=S.products.find(x=>x.id===l.id)||{};if(l.sns&&!l.sns.filter(Boolean).length)delete l.sns;return{...l,...(!l.gc&&Number.isFinite(p.cost)?{cost:p.cost}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{})}});
+  const lines=cart.map((l0,i)=>{const{snSkip,...l}=l0,p=S.products.find(x=>x.id===l.id)||{};if(l.sns&&!l.sns.filter(Boolean).length)delete l.sns;return{...l,...(!l.gc&&nets[i]!=null?{n:r2(nets[i])}:{}),...(!l.gc&&Number.isFinite(p.cost)?{cost:p.cost}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{})}});
   if(!cs.ebt)delete cs.ebt;if(method==='ebt'){method='cash';if(ebtRest==='split')ebtRest='cash'}if(method==='split')method='cash';ebtAmt=null;
   const tipV=m==='card'?R2((tc&&tc.tip!=null)?tc.tip:tipA):0;tipA=0;
   const sale={no:++S.receiptNo,at:Date.now(),...(tipV>.004?{tip:tipV}:{}),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines,...cs,method:m,...(pays?{pays}:{}),...(tc&&tc.card?{card:tc.card}:{}),tendered,change,cashier,cust,redeemed:!!disc.r,idChecked:needId()?(idOk&&idOk.man?'typed':'scan'):false,...(needId()?{idAge:idOk.age}:{}),loc:CUR};
@@ -2327,7 +2327,7 @@ function gtile(x){const ps=x.ps,allNt=ps.every(p=>p.nt),st=ps.reduce((a,p)=>a+(p
    <div class="pb"><div class="ntop"><span class="pn">${esc(x.g)}</span></div><span class="tgs">${ps.length} choices</span><div class="pft"><span class="pr">${lo===hi?money(lo):'from '+money(lo)}</span>${n?`<span class="inq">×${n}</span>`:''}${allNt?'':`<span class="st ${out?'out':st<=5?'lo':''}">${out?'Sold out':st+' left'}</span>`}</div></div></button>`}
 /* returns and cash in/out in the daily figures */
 function dayStats(k){const t=dayStats0(k),cost=id=>(S.products.find(p=>p.id===id)||{cost:0}).cost||0;
-  LS().forEach(s=>(s.returns||[]).forEach(x=>{if(dkey(x.at)!==k)return;t.refN++;t.refT+=x.amt;t.refNet+=x.amt-x.tax;t.refTax+=x.tax;t.refTb+=x.amt-x.tax;if(x.m==='cash')t.cashRef+=x.amt;else if(x.m==='card')t.cardRef+=x.amt;if(x.restock)t.cogs-=x.lines.reduce((a,l)=>a+l.qty*lcost(l,s),0)}));
+  LS().forEach(s=>(s.returns||[]).forEach(x=>{if(dkey(x.at)!==k)return;t.refN++;t.refT+=x.amt;t.refNet+=x.amt-x.tax;t.refTax+=x.tax;t.refTb+=(x.amt-x.tax)*tbShare(s);if(x.m==='cash')t.cashRef+=x.amt;else if(x.m==='card')t.cardRef+=x.amt;else if(x.m==='credit')t.creditRef+=x.amt;if(x.restock)t.cogs-=x.lines.reduce((a,l)=>a+l.qty*lcost(l,s),0)}));
   const io=(DY()[k]||{}).cio||[];t.cin=io.filter(x=>x.t==='in').reduce((a,x)=>a+x.a,0);t.cout=io.filter(x=>x.t==='out').reduce((a,x)=>a+x.a,0);return t}
 function tillRows(k){const rows=tillRows0(k),d=DY()[k]||{},tl=d.tills||{},R=[];LS().forEach(s=>(s.returns||[]).forEach(x=>{if(x.m==='cash'&&dkey(x.at)===k)R.push(x)}));
   new Set([...R.map(x=>x.by),...(d.cio||[]).map(x=>x.by)].filter(Boolean)).forEach(n=>{if(!rows.some(r=>r.n===n))rows.push({n,sales:0,ref:0,fl:(tl[n]||{}).float||0,counted:(tl[n]||{}).counted})});
@@ -3197,24 +3197,24 @@ const pcost=id=>(pById(id)||{cost:0}).cost||0;
 const lcost=(l,s)=>{if(l.cost!=null)return l.cost;const o=s&&s.lines.find(y=>y.id===l.id&&y.cost!=null);return o?o.cost:pcost(l.id)}; // cost saved on the sale, else today's cost
 const csvs=v=>{v=String(v??'');if(/^[=+@\t\r]/.test(v)||/^-[^\d.]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 function rpCalc(a0,a1){
-  const R={gross:0,disc:0,pd:0,ret:0,tax:0,tot:0,gcs:0,orders:0,units:0,cogs:0,pay:{cash:0,card:0,ebt:0,credit:0},items:{},staff:{},refs:[],discs:[],cpn:{},list:[],day:{}};
+  const R={gross:0,disc:0,pd:0,ret:0,tax:0,tot:0,gcs:0,tip:0,orders:0,units:0,cogs:0,pay:{cash:0,card:0,ebt:0,credit:0},items:{},staff:{},refs:[],discs:[],cpn:{},list:[],day:{}};
   const st=n=>{n=n||'Unknown';return R.staff[n]=R.staff[n]||{orders:0,net:0,units:0,disc:0,refN:0,refA:0}};
   const it=l=>R.items[l.id]=R.items[l.id]||{id:l.id,name:l.name,u:0,rev:0,cost:0};
   const dy=(t,v)=>{const k=dkey(t);R.day[k]=(R.day[k]||0)+v};
   const inR=t=>t>=a0&&t<a1;
-  S.sales.forEach(s=>{if(!rpIn(s))return;const k=s.sub>0?Math.max(0,1-s.d/s.sub):1,gcs=s.lines.filter(l=>l.gc).reduce((a,l)=>a+l.price*l.qty,0);
+  S.sales.forEach(s=>{if(!rpIn(s))return;const gcs=gcsOf(s);
     if(inR(s.at)){R.orders++;R.gross+=s.sub-gcs;R.gcs+=gcs;R.disc+=s.d||0;R.pd+=s.pd||0;R.tax+=s.tax||0;R.tot+=s.total;dy(s.at,s.sub-gcs-(s.d||0));
-      R.pay.cash+=payAmt(s,'cash');R.pay.card+=payAmt(s,'card');R.pay.ebt+=s.ebt||0;R.pay.credit+=payAmt(s,'credit');
+      R.pay.cash+=payAmt(s,'cash');R.pay.card+=payAmt(s,'card');R.pay.ebt+=s.ebt||0;R.pay.credit+=payAmt(s,'credit');R.tip+=s.tip||0;
       const t=st(s.cashier);t.orders++;t.disc+=s.d||0;
-      s.lines.forEach(l=>{if(l.gc)return;const r=l.price*l.qty*k,c=l.qty*lcost(l,s),i=it(l);i.u+=l.qty;i.rev+=r;i.cost+=c;R.units+=l.qty;R.cogs+=c;t.units+=l.qty;t.net+=r});
+      s.lines.forEach(l=>{if(l.gc)return;const r=lnNet(l,s),c=l.qty*lcost(l,s),i=it(l);i.u+=l.qty;i.rev+=r;i.cost+=c;R.units+=l.qty;R.cogs+=c;t.units+=l.qty;t.net+=r});
       if((s.d||0)>.004)R.discs.push(s);if(s.cpn)R.cpn[s.cpn]=(R.cpn[s.cpn]||0)+1;R.list.push(s)}
     const ra=s.refAt||s.at;
-    if(s.refunded&&inR(ra)){R.ret+=s.total-(s.tax||0);R.tax-=s.tax||0;R.tot-=s.total;dy(ra,-(s.total-(s.tax||0)));
-      R.pay.cash-=payAmt(s,'cash');R.pay.card-=payAmt(s,'card');R.pay.ebt-=s.ebt||0;R.pay.credit-=payAmt(s,'credit');
-      s.lines.forEach(l=>{if(l.gc)return;const c=l.qty*lcost(l,s),i=it(l);i.u-=l.qty;i.rev-=l.price*l.qty*k;i.cost-=c;R.units-=l.qty;R.cogs-=c});
+    if(s.refunded&&inR(ra)){R.ret+=s.total-(s.tax||0)-gcs;R.gcs-=gcs;R.tax-=s.tax||0;R.tot-=s.total;dy(ra,-(s.total-(s.tax||0)-gcs));
+      R.pay.cash-=payAmt(s,'cash');R.pay.card-=payAmt(s,'card');R.pay.ebt-=s.ebt||0;R.pay.credit-=payAmt(s,'credit');R.tip-=s.tip||0;
+      s.lines.forEach(l=>{if(l.gc)return;const c=l.qty*lcost(l,s),i=it(l);i.u-=l.qty;i.rev-=lnNet(l,s);i.cost-=c;R.units-=l.qty;R.cogs-=c});
       const t=st(s.refBy);t.refN++;t.refA+=s.total;R.refs.push({at:ra,s,kind:'Full refund',by:s.refBy,amt:s.total,m:s.method,lines:s.lines.filter(l=>!l.gc)})}
     (s.returns||[]).forEach(x=>{if(!inR(x.at))return;R.ret+=x.amt-(x.tax||0);R.tax-=x.tax||0;R.tot-=x.amt;dy(x.at,-(x.amt-(x.tax||0)));if(R.pay[x.m]!=null)R.pay[x.m]-=x.amt;
-      x.lines.forEach(l=>{const i=it(l),c=l.qty*lcost(l,s);i.u-=l.qty;i.rev-=l.price*l.qty*k;R.units-=l.qty;if(x.restock){i.cost-=c;R.cogs-=c}});
+      x.lines.forEach(l=>{const i=it(l),c=l.qty*lcost(l,s);i.u-=l.qty;i.rev-=retNet(l,s);R.units-=l.qty;if(x.restock){i.cost-=c;R.cogs-=c}});
       const t=st(x.by);t.refN++;t.refA+=x.amt;R.refs.push({at:x.at,s,kind:'Return'+(x.restock?'':' (not restocked)'),by:x.by,amt:x.amt,m:x.m,lines:x.lines})})});
   R.net=R.gross-R.disc-R.ret;R.profit=R.net-R.cogs;R.avg=R.orders?R.net/R.orders:0;R.refs.sort((a,b)=>b.at-a.at);R.list.sort((a,b)=>b.at-a.at);return R}
 const rpRange=()=>{const a0=dms(rFrom),a1=dms(rTo)+864e5;return[a0,a1,a0-(a1-a0),a0]};
@@ -3300,7 +3300,14 @@ function rpStock(){const locs=rpLoc()==='all'?S.locs:S.locs.filter(l=>l.id===rpL
   <span class="mute" style="font-size:12px">Stock as it is right now. The date range doesn't change it.</span>`}
 // ---- More reports: time of day, payments, tax, customers, suppliers, stores, stock alerts. Each tab can be downloaded as CSV.
 function rpSold(a0,a1){const out=[];S.sales.forEach(s=>{if(rpIn(s)&&s.at>=a0&&s.at<a1)out.push(s)});return out}
-const rpNet=s=>{const gcs=s.lines.filter(l=>l.gc).reduce((a,l)=>a+l.price*l.qty,0);return(s.sub||0)-gcs-(s.d||0)};
+const gcsOf=s=>s.lines.reduce((a,l)=>a+(l.gc?l.price*l.qty:0),0); // gift cards sold on a sale: owed to the customer, not sales
+const rpNet=s=>(s.sub||0)-gcsOf(s)-(s.d||0);
+// a line's sales after discounts and promotions: saved on the sale (l.n); older sales spread the discount over the discountable items
+function lnNet(l,s){if(l.gc)return 0;if(l.n!=null)return l.n;const P=id=>pById(id)||{},base=s.lines.reduce((a,y)=>a+(y.gc||P(y.id).nd?0:y.price*y.qty),0),k=base>0?Math.max(0,1-(s.d||0)/base):1;return l.price*l.qty*(P(l.id).nd?1:k)}
+// returned lines: the same price per unit as on the original sale
+const retNet=(l,s)=>{const o=s.lines.find(y=>y.id===l.id&&!y.gc);return o&&o.qty?lnNet(o,s)/o.qty*l.qty:l.price*l.qty};
+// share of a sale's net that was taxable (for taxable refunds on partial returns)
+const tbShare=s=>{const n=rpNet(s);return s.tb!=null&&n>0?Math.min(1,s.tb/n):1};
 function rpTime(){const [a0,a1]=rpRange(),L=rpSold(a0,a1),H=Array.from({length:24},()=>({n:0,v:0})),W=Array.from({length:7},()=>({n:0,v:0}));
   L.forEach(s=>{const d=new Date(s.at),v=rpNet(s);H[d.getHours()].n++;H[d.getHours()].v+=v;W[d.getDay()].n++;W[d.getDay()].v+=v});
   const mh=Math.max(1,...H.map(h=>h.v)),mw=Math.max(1,...W.map(w=>w.v)),hl=h=>(h%12||12)+(h<12?' am':' pm'),wd=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -3314,11 +3321,11 @@ function rpTime(){const [a0,a1]=rpRange(),L=rpSold(a0,a1),H=Array.from({length:2
   <span class="mute" style="font-size:12px">Net sales after discounts, before tax and before refunds.</span>`}
 function rpPay(R){const [a0,a1]=rpRange(),L=rpSold(a0,a1),M={};
   L.forEach(s=>{const m=s.method||'other',x=M[m]=M[m]||{n:0,t:0};x.n++;x.t+=s.total});
-  const P=[['Cash',R.pay.cash],['Card',R.pay.card],['EBT',R.pay.ebt],['Gift card / store credit',R.pay.credit]],tot=P.reduce((a,x)=>a+x[1],0)||1,split=L.filter(s=>(s.pays||s.splits||[]).length>1).length;
+  const P=[['Cash',R.pay.cash],['Card',R.pay.card],['EBT',R.pay.ebt],['Gift card / store credit',R.pay.credit]],tipRow=Math.abs(R.tip)>.004?`<tr><td>Card tips (not sales)</td><td class="num">${money(R.tip)}</td></tr><tr><td>Card total incl. tips</td><td class="num">${money(R.pay.card+R.tip)}</td></tr>`:'',tot=P.reduce((a,x)=>a+x[1],0)||1,split=L.filter(s=>(s.pays||s.splits||[]).length>1).length;
   return`<div class="kpis">${P.map(([n,v])=>`<div class="panel kpi"><span class="mute">${n}</span><b>${money(v)}</b><span class="mute" style="font-size:12px">${(v/tot*100).toFixed(0)}% of money taken</span></div>`).join('')}</div>
   <div class="vgrid"><div class="panel span2 scroll"><b>Orders by how they were paid</b><table><thead><tr><th>Paid by</th><th class="num">Orders</th><th class="num">Total</th><th class="num">Average</th></tr></thead><tbody>
    ${Object.entries(M).sort((a,b)=>b[1].t-a[1].t).map(([m,x])=>`<tr><td>${esc(m)}</td><td class="num">${x.n}</td><td class="num">${money(x.t)}</td><td class="num">${money(x.t/x.n)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No sales in this period.</td></tr>'}</tbody></table></div>
-  <div class="panel"><b>Money taken</b><table><tbody>${P.map(([n,v])=>`<tr><td>${n}</td><td class="num">${money(v)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="num"><b>${money(tot===1&&!P.some(x=>x[1])?0:P.reduce((a,x)=>a+x[1],0))}</b></td></tr></tbody></table>${split?`<span class="mute" style="font-size:12px">${split} split payment${split===1?'':'s'}</span>`:''}<span class="mute" style="font-size:12px">After refunds and returns.</span></div></div>`}
+  <div class="panel"><b>Money taken</b><table><tbody>${P.map(([n,v])=>`<tr><td>${n}</td><td class="num">${money(v)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="num"><b>${money(tot===1&&!P.some(x=>x[1])?0:P.reduce((a,x)=>a+x[1],0))}</b></td></tr>${tipRow}</tbody></table>${split?`<span class="mute" style="font-size:12px">${split} split payment${split===1?'':'s'}</span>`:''}<span class="mute" style="font-size:12px">After refunds and returns.</span></div></div>`}
 function rpTax(R){const [a0,a1]=rpRange(),L=rpSold(a0,a1),B={};
   L.forEach(s=>{const k=locName(s.loc),x=B[k]=B[k]||{n:0,tb:0,ex:0,tax:0,ebt:0},net=rpNet(s),tb=s.tb??net;x.n++;x.tb+=tb;x.ex+=Math.max(0,net-tb);x.tax+=s.tax||0;x.ebt+=s.ebt||0});
   const T=Object.values(B).reduce((a,x)=>({tb:a.tb+x.tb,ex:a.ex+x.ex,tax:a.tax+x.tax,ebt:a.ebt+x.ebt}),{tb:0,ex:0,tax:0,ebt:0});
@@ -3937,9 +3944,10 @@ function dayStats0(k){
   const g=LS().filter(s=>dkey(s.at)===k),r=LS().filter(s=>s.refunded&&dkey(s.refAt||s.at)===k);
   const sum=(a,f)=>a.reduce((x,s)=>x+f(s),0),cost=id=>(S.products.find(p=>p.id===id)||{cost:0}).cost,m=(a,mt)=>a.filter(s=>s.method===mt);
   const cg=a=>sum(a,s=>s.lines.reduce((b,l)=>b+(l.gc?0:l.qty*lcost(l,s)),0));
-  return{orders:g.length,sub:sum(g,s=>s.sub),disc:sum(g,s=>s.d),tax:sum(g,s=>s.tax),total:sum(g,s=>s.total),refN:r.length,refT:sum(r,s=>s.total),refNet:sum(r,s=>s.sub-s.d),refTax:sum(r,s=>s.tax),
+  return{orders:g.length,sub:sum(g,s=>s.sub-gcsOf(s)),disc:sum(g,s=>s.d),tax:sum(g,s=>s.tax),total:sum(g,s=>s.total),gcs:sum(g,gcsOf)-sum(r,gcsOf),refN:r.length,refT:sum(r,s=>s.total),refNet:sum(r,s=>s.sub-gcsOf(s)-s.d),refTax:sum(r,s=>s.tax),
+   credit:sum(g,s=>payAmt(s,'credit')),creditRef:sum(r,s=>payAmt(s,'credit')),
    cash:sum(g,s=>payAmt(s,'cash')),card:sum(g,s=>payAmt(s,'card')),cashRef:sum(r,s=>payAmt(s,'cash')),cardRef:sum(r,s=>payAmt(s,'card')),
-   ebt:sum(g,s=>s.ebt||0),ebtRef:sum(r,s=>s.ebt||0),tb:sum(g,s=>s.tb??(s.sub-s.d)),refTb:sum(r,s=>s.tb??(s.sub-s.d)),cogs:cg(g)-cg(r),exp:sum(S.exp.filter(e=>dkey(e.at)===k),e=>e.a),tips:sum(g,s=>s.tip||0),tipRef:sum(r,s=>s.tip||0)}}
+   ebt:sum(g,s=>s.ebt||0),ebtRef:sum(r,s=>s.ebt||0),tb:sum(g,s=>s.tb??rpNet(s)),refTb:sum(r,s=>s.tb??rpNet(s)),cogs:cg(g)-cg(r),exp:sum(S.exp.filter(e=>dkey(e.at)===k),e=>e.a),tips:sum(g,s=>s.tip||0),tipRef:sum(r,s=>s.tip||0)}}
 function dset(f,v){DY()[dayK]=DY()[dayK]||{};DY()[dayK][f]=v===''?null:parseFloat(v);stage();render()}
 function dclose(){const d=DY()[dayK]=DY()[dayK]||{};if(!d.closed&&!Object.values(d.tills||{}).some(c=>c.counted!=null)){toast('Enter the counted cash first');return}
   if(!d.closed&&zNeeds(dayK).length){if(!isAdmin()){toast('This day needs an admin to approve it before it can be closed');return}if(!confirm('Drawer counts are off by more than '+money(EAP().lim)+'. Approve this Z report and close the day?'))return;d.ap={by:me.n,at:Date.now()}}d.closed=!d.closed;d.closedAt=Date.now();save();render();if(d.closed)eod(dayK)}
@@ -3983,12 +3991,12 @@ function balPanel(){
 function eod(k){
   if(!canEod()){toast('Only an admin can see the end of day statement');return}
   dayK=k;const t=dayStats(k),cl=DY()[k]||{},netS=t.sub-t.disc-t.refNet,gp=netS-t.cogs,rows=tillRows(k).filter(r=>r.counted!=null||r.sales||r.ref),cnt=rows.filter(r=>r.diff!=null),sumD=cnt.reduce((a,r)=>a+r.diff,0);
-  const items={};LS().filter(s=>dkey(s.at)===k).forEach(s=>s.lines.forEach(l=>{const o=items[l.name]=items[l.name]||{q:0,r:0};o.q+=l.qty;o.r+=l.qty*l.price}));
+  const items={};LS().filter(s=>dkey(s.at)===k&&!s.refunded).forEach(s=>s.lines.forEach(l=>{if(l.gc)return;const o=items[l.name]=items[l.name]||{q:0,r:0};o.q+=l.qty;o.r+=l.qty*l.price}));
   const top=Object.entries(items).sort((a,b)=>b[1].r-a[1].r).slice(0,5),refs=LS().filter(s=>s.refunded&&dkey(s.refAt||s.at)===k);
   const L=(a,b,c)=>`<div class='row'><span>${a}</span><b class='${c||''}'>${b}</b></div>`,H=x=>`<div style='margin:14px 0 4px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;font-size:12px'>${x}</div>`;
   modal(`<div class='eod'><div style='text-align:center'><b style='font-size:18px'>BILL BEX</b><br>${esc(locName())}<br>End of day statement<br>${new Date(k+'T12:00').toLocaleDateString([],{weekday:'long',year:'numeric',month:'long',day:'numeric'})}<br><span class='mute'>${cl.closed?'Day closed at '+new Date(cl.closedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'Day not closed yet'}</span></div>
-  ${H('Sales')}${L('Orders',t.orders)}${L('Gross sales',money(t.sub))}${L('Discounts','−'+money(t.disc))}${L('Refunds ('+t.refN+')','−'+money(t.refNet))}${L('Net sales',money(netS))}${L('Sales tax collected',money(t.tax-t.refTax))}${L('Total takings',money(t.total-t.refT))}
-  ${H('Payments')}${L('Cash',money(t.cash-t.cashRef))}${L('Card',money(t.card-t.cardRef))}${t.tips||t.tipRef?L('Card tips (not sales)',money(t.tips-t.tipRef))+L('Card total incl. tips',money(t.card-t.cardRef+t.tips-t.tipRef))+(()=>{const by={};LS().filter(x=>dkey(x.at)===k&&x.tip&&!x.refunded).forEach(x=>by[x.cashier||'?']=(by[x.cashier||'?']||0)+x.tip);return Object.entries(by).map(([n,a])=>L('&nbsp;&nbsp;Tips: '+esc(n),money(a))).join('')})():''}${t.ebt||t.ebtRef?L('EBT',money(t.ebt-t.ebtRef)):''}${t.cin||t.cout?L('Cash in',money(t.cin))+L('Cash out','−'+money(t.cout)):''}
+  ${H('Sales')}${L('Orders',t.orders)}${L('Gross sales',money(t.sub))}${L('Discounts','−'+money(t.disc))}${L('Refunds ('+t.refN+')','−'+money(t.refNet))}${L('Net sales',money(netS))}${L('Sales tax collected',money(t.tax-t.refTax))}${Math.abs(t.gcs)>.004?L('Gift cards sold (not sales)',money(t.gcs)):''}${L('Total takings',money(t.total-t.refT))}
+  ${H('Payments')}${L('Cash',money(t.cash-t.cashRef))}${L('Card',money(t.card-t.cardRef))}${t.tips||t.tipRef?L('Card tips (not sales)',money(t.tips-t.tipRef))+L('Card total incl. tips',money(t.card-t.cardRef+t.tips-t.tipRef))+(()=>{const by={};LS().filter(x=>dkey(x.at)===k&&x.tip&&!x.refunded).forEach(x=>by[x.cashier||'?']=(by[x.cashier||'?']||0)+x.tip);return Object.entries(by).map(([n,a])=>L('&nbsp;&nbsp;Tips: '+esc(n),money(a))).join('')})():''}${t.ebt||t.ebtRef?L('EBT',money(t.ebt-t.ebtRef)):''}${t.credit||t.creditRef?L('Gift card / store credit',money(t.credit-t.creditRef)):''}${t.cin||t.cout?L('Cash in',money(t.cin))+L('Cash out','−'+money(t.cout)):''}
   ${H('Cash balance by cashier')}${rows.length?`<table><thead><tr><th>Cashier</th><th class='num'>Expected</th><th class='num'>Counted</th><th class='num'>Difference</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.n)}</td><td class='num'>${money(r.exp)}</td><td class='num'>${r.counted==null?'-':money(r.counted)}</td><td class='num ${dcls(r.diff)}'>${dtxt(r.diff)}</td></tr>`).join('')}</tbody></table>${cnt.length?L('Total over / short',dtxt(sumD),dcls(sumD)):''}`:'<div class=mute>No cash sales or counts for this day.</div>'}
   ${EAP().on&&cnt.length?H('Approval')+(cl.ap?L('Approved by '+esc(cl.ap.by),new Date(cl.ap.at).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}),'up'):zOff(k).length?`<div class='low' style='font-weight:700'>Needs admin approval: ${zOff(k).map(r=>esc(r.n)+' '+dtxt(r.diff)).join(', ')} (more than ${money(EAP().lim)} off)</div>${isAdmin()?`<button class='pri' style='margin-top:6px' onclick='zApprove("${k}")'>Approve Z report</button>`:''}`:L('Within '+money(EAP().lim),'No approval needed')):''}
   ${top.length?H('Top items')+top.map(([n,o])=>L(esc(n)+' × '+o.q,money(o.r))).join(''):''}
@@ -4030,7 +4038,7 @@ function rpDraw(){const multi=S.locs.length>1;
   <button class='pri big' onclick='rpGo("dl")'>Download PDF</button><div class='two'><button onclick='rpGo("print")'>Print</button><button onclick='rpGo("send")'>Send</button></div><button onclick='closeM()'>Close</button>`)}
 function rpData(a,b){
   const ids=rpAll?S.locs.map(l=>l.id):[CUR],per=ids.map(id=>withLoc(id,()=>{const t=rangeStats(a,b),items={};
-    LS().filter(s=>!s.refunded&&dkey(s.at)>=a&&dkey(s.at)<=b).forEach(s=>s.lines.forEach(l=>{const o=items[l.name]=items[l.name]||{q:0,r:0};o.q+=l.qty;o.r+=l.qty*l.price}));
+    LS().filter(s=>!s.refunded&&dkey(s.at)>=a&&dkey(s.at)<=b).forEach(s=>s.lines.forEach(l=>{if(l.gc)return;const o=items[l.name]=items[l.name]||{q:0,r:0};o.q+=l.qty;o.r+=l.qty*l.price}));
     return{id,name:locName(id),rate:TR(id),t,items}}));
   const T={},days={},items={};
   per.forEach(p=>{for(const f in p.t)if(f!=='days')T[f]=(T[f]||0)+p.t[f];p.t.days.forEach(([k,s])=>{const o=days[k]=days[k]||{};for(const f in s)o[f]=(o[f]||0)+s[f]});
@@ -4069,10 +4077,10 @@ function rpBuild(){
     const n=net(T),hc=!seeCost(),gp=n-(T.cogs||0);
     head('Summary');
     kv([['Orders',T.orders||0],['Average order',m(T.orders?n/T.orders:0)],['Gross sales',m(T.sub||0)],['Discounts','-'+m(T.disc||0)],['Refunds ('+(T.refN||0)+')','-'+m(T.refNet||0)],['Net sales',m(n),1],
-      ['Sales tax collected',m(ntax(T))],['Total takings',m((T.total||0)-(T.refT||0)),1],...(hc?[]:[['Cost of goods',m(T.cogs||0)],['Gross profit',m(gp)+(n?' ('+Math.round(gp/n*100)+'%)':'')]])]);
+      ['Sales tax collected',m(ntax(T))],...(Math.abs(T.gcs||0)>.004?[['Gift cards sold (not sales)',m(T.gcs)]]:[]),...(Math.abs((T.tips||0)-(T.tipRef||0))>.004?[['Card tips (not sales)',m((T.tips||0)-(T.tipRef||0))]]:[]),['Total takings',m((T.total||0)-(T.refT||0)),1],...(hc?[]:[['Cost of goods',m(T.cogs||0)],['Gross profit',m(gp)+(n?' ('+Math.round(gp/n*100)+'%)':'')]])]);
     head('Payments');
-    table([['Method',.4],['Sales',.2,1],['Refunds',.2,1],['Net',.2,1]],[['Cash',m(T.cash||0),m(T.cashRef||0),m((T.cash||0)-(T.cashRef||0))],['Card',m(T.card||0),m(T.cardRef||0),m((T.card||0)-(T.cardRef||0))],...(T.ebt||T.ebtRef?[['EBT',m(T.ebt||0),m(T.ebtRef||0),m((T.ebt||0)-(T.ebtRef||0))]]:[])],
-      ['Total',m((T.cash||0)+(T.card||0)),m((T.cashRef||0)+(T.cardRef||0)),m((T.total||0)-(T.refT||0))]);
+    table([['Method',.4],['Sales',.2,1],['Refunds',.2,1],['Net',.2,1]],[['Cash',m(T.cash||0),m(T.cashRef||0),m((T.cash||0)-(T.cashRef||0))],['Card',m(T.card||0),m(T.cardRef||0),m((T.card||0)-(T.cardRef||0))],...(T.ebt||T.ebtRef?[['EBT',m(T.ebt||0),m(T.ebtRef||0),m((T.ebt||0)-(T.ebtRef||0))]]:[]),...(T.credit||T.creditRef?[['Gift card / store credit',m(T.credit||0),m(T.creditRef||0),m((T.credit||0)-(T.creditRef||0))]]:[])],
+      ['Total',m((T.cash||0)+(T.card||0)+(T.ebt||0)+(T.credit||0)),m((T.cashRef||0)+(T.cardRef||0)+(T.ebtRef||0)+(T.creditRef||0)),m((T.total||0)-(T.refT||0))]);
     if(rpAll){head('By store');table([['Store',.4],['Orders',.15,1],['Net sales',.225,1],['Total takings',.225,1]],D.per.map(x=>[x.name,x.t.orders,m(net(x.t)),m(x.t.total-x.t.refT)]),['Total',T.orders||0,m(n),m((T.total||0)-(T.refT||0))])}
     head('Day by day');
     table([['Date',.17],['Orders',.09,1],['Gross sales',.15,1],['Discounts',.13,1],['Refunds',.13,1],['Net sales',.15,1],['Tax',.18,1]],
