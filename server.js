@@ -975,7 +975,38 @@ async function mktTwilio(req, res) {
     const ok = await custEdit(key, x => { if (ageOf(x.dob) < 21 || !isObj(x.sms) || !(x.sms.rq || x.sms.at)) return false; x.sms = { ...x.sms, on: 1, at: Date.now(), ev: 'Replied ' + word, ph: from }; x.ph = from; delete x.sms.off; return true; });
     if (ok) return twiml(cfg.name + ": You're in! Offers & rewards by text, up to " + cfg.cap + ' msgs/mo. Msg & data rates may apply. Reply HELP for help, STOP to cancel.');
   }
+  if (word === 'JOIN') { // couldn't join by text: no birthday on file (offers are 21+ only) or not a member yet
+    const c = key && ((await getDoc((s, a) => pool.query(s, a), 'pos_cust')) || {}).cust[key];
+    if (isObj(c) && ageOf(c.dob) >= 0 && ageOf(c.dob) < 21) return twiml(cfg.name + ': Sorry, our offers are only for customers 21 and over.');
+    return twiml(cfg.name + ': To get offers and your birthday reward, sign up here (21+): ' + base() + '/join' + bq());
+  }
+  if (['POINTS', 'POINT', 'BALANCE', 'BAL', 'REWARDS', 'REWARD'].includes(word)) return twiml(await ptsReply(key, from, cfg));
   return twiml('');
+}
+// The reply to POINTS: the member's balance, expiry, tier and rewards. Sent only to the phone that asked.
+// Members not yet signed up for texts get one optional line inviting them to reply JOIN (never required to see points).
+async function ptsReply(key, from, cfg) {
+  const q = (s, a) => pool.query(s, a), nm = cfg.name;
+  if (!key) return nm + ": We couldn't find rewards for this number. Ask us at the counter to join, or sign up here: " + base() + '/join' + bq();
+  const g = (await getDoc(q, 'pos_g')) || {}, L = isObj(g.loy) ? g.loy : {}, c = (((await getDoc(q, 'pos_cust')) || {}).cust || {})[key] || {}, cps = ((await getDoc(q, 'pos_cpn')) || {}).c || {};
+  const need = Number(L.need) || 100, val = Number(L.val) || 5, months = L.exp == null ? 12 : Number(L.exp) || 0, since = Number(L.since) || Date.parse('2026-12-11T08:00:00Z');
+  let expAt = 0; if (months && c.last) { const d = new Date(Math.max(Number(c.last), since)); d.setMonth(d.getMonth() + months); expAt = d.getTime(); }
+  const pts = expAt && Date.now() > expAt ? 0 : Math.max(0, Math.round(Number(c.pts) || 0)), spent = Number(c.spent) || 0;
+  const tiers = (Array.isArray(L.tiers) ? L.tiers : []).filter(t => isObj(t) && t.n && t.min > 0).sort((a, b) => a.min - b.min);
+  let tier = null; tiers.forEach(t => { if (spent >= t.min - .004) tier = t; });
+  const today = ymOf(cfg.tz, new Date()), tk = today ? today.year + '-' + today.month + '-' + today.day : '', digits = x => String(x || '').replace(/\D/g, '').slice(-10), raw = (() => { try { return decodeURIComponent(key); } catch (e) { return key; } })();
+  const mine = Object.values(cps).filter(x => isObj(x) && !x.used && !(x.exp && x.exp < tk) && digits(x.k) && digits(x.k) === digits(raw)), bd = mine.some(x => x.bd);
+  const fmt = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: cfg.tz });
+  const money = v => '$' + (Math.round(v * 100) / 100).toFixed(2).replace(/\.00$/, '');
+  let m = nm + ': ' + (c.nm ? String(c.nm).split(' ')[0] + ', you' : 'You') + ' have ' + pts + ' point' + (pts === 1 ? '' : 's') + (pts >= need ? ' - enough for ' + money(val) + ' off!' : ' (' + (need - pts) + ' more for ' + money(val) + ' off).');
+  if (tier) m += ' ' + tier.n + ' member.';
+  if (expAt && pts) m += ' Points expire ' + fmt(expAt) + '.';
+  if (bd) m += ' Your birthday reward is waiting this month!'; else if (mine.length) m += ' You have ' + mine.length + ' reward' + (mine.length > 1 ? 's' : '') + ' to use in store.';
+  if (!consentOn(c.sms) && !(isObj(c.sms) && c.sms.off) && ageOf(c.dob) >= 21) {
+    await custEdit(key, x => { x.sms = { ...(isObj(x.sms) ? x.sms : {}), rq: x.sms && x.sms.rq || Date.now(), via: 'POINTS reply' }; x.ph = x.ph || from; });
+    m += ' Want ' + (bd ? 'offers' : 'your birthday reward & offers') + ' by text? Reply JOIN (up to ' + cfg.cap + ' msgs/mo, msg & data rates may apply, not required to buy).';
+  } else if (!consentOn(c.sms) && !(isObj(c.sms) && c.sms.off) && ageOf(c.dob) < 0) m += ' Get offers & your birthday reward: ' + base() + '/join' + bq();
+  return m;
 }
 
 // =====================================================================================================

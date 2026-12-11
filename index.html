@@ -2344,7 +2344,7 @@ const LOY=()=>({rate:1,need:100,val:5,exp:12,bd:{t:'pts',v:100},...(S.loy||{})})
 /* ---- points: earned on what was paid for goods (not sales tax, not gift cards); expire LOY().exp months after the
    customer's last purchase (0 = never). The clock starts no earlier than when expiry began (L.since), so nobody
    loses points the day expiry is turned on. ---- */
-const EXP_START=Date.parse('2026-12-11T00:00:00');
+const EXP_START=Date.parse('2026-12-11T08:00:00Z');
 const ptsExpAt=c=>{const L=LOY(),m=+L.exp;if(!m||!c||!c.last)return 0;const d=new Date(Math.max(c.last,L.since||EXP_START));d.setMonth(d.getMonth()+m);return d.getTime()};
 const ptsOf=c=>{if(!c)return 0;const e=ptsExpAt(c);return e&&Date.now()>e?0:Math.max(0,c.pts||0)};
 const ptsExpTxt=c=>{const e=ptsExpAt(c);return e&&ptsOf(c)>0?'expire '+new Date(e).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'}):''};
