@@ -100,6 +100,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 .modal>div{background:var(--surf);border-radius:16px;padding:20px;width:100%;max-width:400px;max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
 .quick{display:flex;gap:6px;flex-wrap:wrap}.quick button{flex:1}
 .receipt{font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.45}
+.receipt .rbc{display:flex;flex-direction:column;align-items:center;margin-top:10px;font-size:12px;letter-spacing:.1em}.receipt .rbc svg{max-width:100%;fill:#000;background:#fff}
 .receipt hr{border:0;border-top:1px dashed currentColor;opacity:.35;margin:10px 0}
 .receipt .rh{display:flex;flex-direction:column;align-items:center;text-align:center;gap:1px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:12px}
 .receipt .rlogo{max-width:65%;max-height:72px;object-fit:contain;margin-bottom:6px}
@@ -1343,7 +1344,7 @@ function giftRcpt(no){const s=S.sales.find(x=>x.no==no);if(!s)return;
   <div class="two"><button onclick="${prnOn()?`prnLines(giftLines(S.sales.find(x=>x.no==${s.no}),PRN.w||48))`:'window.print()'}">Print gift receipt</button><button class="pri" onclick="receipt(S.sales.find(x=>x.no==${s.no}))">Back</button></div>`)}
 function giftLines(s,w){const ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t},hr='-'.repeat(w),L=[...rcLines(s,w),hr,['B',ctr('GIFT RECEIPT')],hr];
   s.lines.filter(l=>!l.gc).forEach(l=>L.push(asc(l.qty+' x '+l.name).slice(0,w)));
-  L.push(hr,ctr('Receipt #'+s.no+'  '+new Date(s.at).toLocaleDateString()),ctr('Bring this receipt to return'),ctr('or exchange these items.'),...rcFootLines({...s,cust:''},w));return L}
+  L.push(hr,ctr('Receipt #'+s.no+'  '+new Date(s.at).toLocaleDateString()),ctr('Bring this receipt to return'),ctr('or exchange these items.'),...rcFootLines({...s,cust:''},w),{bc:rcBC(s)});return L}
 function receipt(s,isNew){
   modal(`<div class="receipt">${rcHead(s)}<hr>
   ${s.lines.map(l=>`<div class="row"><span>${l.qty} × ${esc(l.name)}</span><span>${money(l.qty*l.price)}${l.ebt||l.tx?' '+(l.ebt?'F':'')+(l.tx?'N':''):''}</span></div>${(l.sns||[]).filter(Boolean).length?`<div class="mute" style="font-size:12px;margin:-2px 0 4px">S/N: ${esc(l.sns.filter(Boolean).join(', '))}</div>`:''}`).join('')}<hr>
@@ -1375,7 +1376,7 @@ const bcOwner=(c,id)=>{const r=byBC(c);return r&&r.p.id!==id?r.p:null};
 const pkRow=(c,n)=>`<div class="pkr" style="display:flex;gap:6px;align-items:center"><input class="pkc" placeholder="Pack barcode" aria-label="Pack barcode" style="flex:1" value="${esc(c||'')}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.nextElementSibling.focus()}"><input class="pkn" type="number" min="2" step="1" placeholder="Qty" aria-label="Quantity in this pack" style="width:90px" value="${n||''}" onkeydown="if(event.key==='Enter'){event.preventDefault();pkAdd()}"><button type="button" class="x" aria-label="Remove this pack barcode" onclick="this.parentNode.remove()">✕</button></div>`;
 function pkAdd(){const w=$('#pkrows');w.insertAdjacentHTML('beforeend',pkRow());w.lastElementChild.querySelector('.pkc').focus()}
 const readPk=()=>{const o=[],bad=[];document.querySelectorAll('#pkrows .pkr').forEach(r=>{const c=r.querySelector('.pkc').value.trim(),v=r.querySelector('.pkn').value.trim(),n=parseInt(v);if(!c&&!v)return;if(!c)bad.push('Enter a barcode for the pack of '+v);else if(!(n>1)||String(n)!==v)bad.push('Enter a quantity of 2 or more for barcode '+c);else if(!o.some(y=>y.c===c))o.push({c,n})});return{o,bad}};
-function scan(c){const r=byBC(c);if(!r){noBC(c);return false}if(view!=='sell')setView('sell');add(r.p.id,r.n);return true}
+function scan(c){if(rcScan(c))return true;const r=byBC(c);if(!r){noBC(c);return false}if(view!=='sell')setView('sell');add(r.p.id,r.n);return true}
 const splitTags=s=>{const o=[];String(s||'').split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!o.some(y=>y.toLowerCase()===x.toLowerCase()))o.push(x)});return o};
 const fActive=()=>Object.keys(FB).some(k=>F[k]);
 const sameF=f=>Object.keys(FB).every(k=>(f[k]||'')===(F[k]||''));
@@ -1432,7 +1433,7 @@ const C128='212222 222122 222221 121223 121322 131222 122213 122312 132212 22121
 function c128svg(t){t=String(t);let v;
   if(/^(\d\d)+$/.test(t)&&t.length>=4){v=[105];for(let i=0;i<t.length;i+=2)v.push(+t.slice(i,i+2))}
   else{if(!/^[\x20-\x7e]+$/.test(t))return'';v=[104];for(const ch of t)v.push(ch.charCodeAt(0)-32)}
-  v.push(v.reduce((a,x,i)=>a+(i?x*i:x),0)%107);v.push(106);
+  v.push(v.reduce((a,x,i)=>a+(i?x*i:x),0)%103);v.push(106); // Code 128 check symbol is mod 103
   let x=10,r='';v.forEach(c=>{const w=C128[c];for(let i=0;i<w.length;i++){if(i%2===0)r+=`<rect x="${x}" width="${w[i]}" height="1"/>`;x+=+w[i]}});
   return`<svg class="bc" viewBox="0 0 ${x+10} 1" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${r}</svg>`}
 const LSIZES=[['z1',"Zebra 2.25 × 1.25 in",57,32],['z2',"Zebra 2 × 1 in",51,25],['z3',"Zebra 4 × 2 in (shelf)",102,51],['z4',"Zebra 4 × 6 in",102,152],
@@ -2147,7 +2148,7 @@ function rLines(s,w){const L=[],pad=(a,b)=>{a=asc(a);b=asc(b);const sp=w-a.lengt
   if(s.pays)s.pays.forEach(p=>L.push(pad('Paid by '+(p.m==='credit'?gcName(p.gc):p.m)+(p.card&&p.card.l4?' *'+p.card.l4:''),money(p.t||p.a))));else if(s.method!=='ebt')L.push(pad('Paid by '+s.method+(s.card&&s.card.l4?' *'+s.card.l4:''),money(s.tendered)));
   if(s.tip)L.push(pad('Tip',money(s.tip)),['B',pad('CARD TOTAL',money(s.total-(s.ebt||0)+s.tip))]);if(s.change)L.push(pad('Change',money(s.change)));if(s.card&&s.card.auth)L.push('Auth '+asc(s.card.auth));
   (s.lines||[]).filter(l=>l.gc).forEach(l=>{const g=GC()[l.gc];L.push(pad('Gift card '+l.gc,'bal '+money(g?g.bal:l.price)))});
-  if(s.idChecked==='scan')L.push('Age verified by ID scan');L.push(...rcFootLines(s,w));return L}
+  if(s.idChecked==='scan')L.push('Age verified by ID scan');L.push(...rcFootLines(s,w),{bc:rcBC(s)});return L}
 /* ---- Receipt printers. A receipt is a list of lines L (strings; ['B',text] = bold; {logo:1}) turned into the
    printer's own language, then sent the chosen way:
    lang  escpos = Epson TM and most other brands (Bixolon, Citizen, Rongta, Xprinter, Munbyn, HPRT, SNBC...)
@@ -2160,15 +2161,15 @@ const b64=a=>{let o='';for(let i=0;i<a.length;i+=8192)o+=String.fromCharCode.app
 const cp1252=t=>{const o=[];for(const ch of String(t)){const c=ch.charCodeAt(0);o.push(c<256?c:0x3f)}return o};
 function escpos(L,kick){return b64(escposB(L,kick))}
 function escposB(L,kick){const b=[0x1b,0x40,0x1b,0x74,16];
-  L.forEach(x=>{if(x&&x.logo){const lr=RCD().lr;if(lr){const d=atob(lr.d);b.push(0x1b,0x61,1,0x1d,0x76,0x30,0,lr.w&255,lr.w>>8,lr.h&255,lr.h>>8);for(let i=0;i<d.length;i++)b.push(d.charCodeAt(i));b.push(0x0a,0x1b,0x61,0)}return}if(Array.isArray(x)){b.push(0x1b,0x45,1,...cp1252(x[1]),0x1b,0x45,0)}else b.push(...cp1252(x));b.push(0x0a)});
+  L.forEach(x=>{if(x&&x.bc){const d=[0x7b,0x42,...cp1252(x.bc)];b.push(0x0a,0x1b,0x61,1,0x1d,0x48,2,0x1d,0x66,0,0x1d,0x68,80,0x1d,0x77,2,0x1d,0x6b,73,d.length,...d,0x0a,0x1b,0x61,0);return}if(x&&x.logo){const lr=RCD().lr;if(lr){const d=atob(lr.d);b.push(0x1b,0x61,1,0x1d,0x76,0x30,0,lr.w&255,lr.w>>8,lr.h&255,lr.h>>8);for(let i=0;i<d.length;i++)b.push(d.charCodeAt(i));b.push(0x0a,0x1b,0x61,0)}return}if(Array.isArray(x)){b.push(0x1b,0x45,1,...cp1252(x[1]),0x1b,0x45,0)}else b.push(...cp1252(x));b.push(0x0a)});
   b.push(0x0a,0x0a,0x0a,0x1d,0x56,0x42,0x00);if(kick)b.push(0x1b,0x70,PRN.pin==5?1:0,0x19,0xfa);return b}
 function starB(L,kick){const b=[0x1b,0x40,0x1b,0x1d,0x74,32];
-  L.forEach(x=>{if(x&&x.logo)return;if(Array.isArray(x))b.push(0x1b,0x45,...cp1252(x[1]),0x1b,0x46);else b.push(...cp1252(x));b.push(0x0a)});
+  L.forEach(x=>{if(x&&x.bc){b.push(0x0a,0x1b,0x1d,0x61,1,0x1b,0x62,0x36,0x32,0x32,80,...cp1252(x.bc),0x1e,0x0a,0x1b,0x1d,0x61,0);return}if(x&&x.logo)return;if(Array.isArray(x))b.push(0x1b,0x45,...cp1252(x[1]),0x1b,0x46);else b.push(...cp1252(x));b.push(0x0a)});
   b.push(0x0a,0x1b,0x64,0x03);if(kick)b.push(PRN.pin==5?0x1a:0x07);return b}
 // draw the receipt on a canvas the width of the paper, then 1-bit raster rows
 function prnCanvas(L){const W=(PRN.w||48)>=48?576:384,cols=PRN.w||48,fs=Math.floor(W/cols*1.66),lh=Math.round(fs*1.25),lr=RCD().lr;
-  const c=document.createElement('canvas'),x=c.getContext('2d');let h=24+L.length*lh+(lr?lr.h+10:0);c.width=W;c.height=h;x.fillStyle='#fff';x.fillRect(0,0,W,h);x.fillStyle='#000';x.textBaseline='top';let y=8;
-  L.forEach(r=>{if(r&&r.logo){if(lr){const d=atob(lr.d),bw=lr.w;for(let yy=0;yy<lr.h;yy++)for(let xx=0;xx<bw*8;xx++)if(d.charCodeAt(yy*bw+(xx>>3))&(128>>(xx&7)))x.fillRect(((W-bw*8)>>1)+xx,y+yy,1,1);y+=lr.h+10}return}
+  const c=document.createElement('canvas'),x=c.getContext('2d');const bcM=W>=576?3:2,bcH=80;let h=24+L.length*lh+(lr?lr.h+10:0)+L.filter(r=>r&&r.bc).length*(bcH+lh+16);c.width=W;c.height=h;x.fillStyle='#fff';x.fillRect(0,0,W,h);x.fillStyle='#000';x.textBaseline='top';let y=8;
+  L.forEach(r=>{if(r&&r.bc){const m=c128(r.bc),bw=m.reduce((a,b)=>a+b,0)*bcM;let xx=(W-bw)>>1;y+=8;m.forEach((w,i)=>{if(!(i&1))x.fillRect(xx,y,w*bcM,bcH);xx+=w*bcM});y+=bcH+4;x.font=fs+'px "Courier New",monospace';x.textAlign='center';x.fillText(r.bc,W/2,y);x.textAlign='left';y+=lh+4;return}if(r&&r.logo){if(lr){const d=atob(lr.d),bw=lr.w;for(let yy=0;yy<lr.h;yy++)for(let xx=0;xx<bw*8;xx++)if(d.charCodeAt(yy*bw+(xx>>3))&(128>>(xx&7)))x.fillRect(((W-bw*8)>>1)+xx,y+yy,1,1);y+=lr.h+10}return}
     const bold=Array.isArray(r),t=bold?r[1]:r;x.font=(bold?'bold ':'')+fs+'px "Courier New",monospace';const cw=W/cols;[...String(t)].forEach((ch,i)=>x.fillText(ch,i*cw,y));y+=lh});
   h=Math.min(h,y+8);const o=document.createElement('canvas');o.width=W;o.height=h;o.getContext('2d').drawImage(c,0,0);return o}
 function prnBitmap(L){const c=prnCanvas(L),W=c.width,h=c.height,px=c.getContext('2d').getImageData(0,0,W,h).data,bw=W>>3,rows=[];
@@ -2181,7 +2182,7 @@ function stargB(L,kick){const{bw,rows}=prnBitmap(L),b=[];if(kick)b.push(PRN.pin=
   rows.forEach(r=>b.push(0x62,bw&255,bw>>8,...r));b.push(0x1b,0x0c,0x00,0x1b,0x2a,0x72,0x42);return b}
 const prnBytes=(L,kick)=>PRN.lang==='star'?starB(L,kick):PRN.lang==='img'?imgB(L,kick):PRN.lang==='starg'?stargB(L,kick):escposB(L,kick);
 // Epson Server Direct Print takes ePOS-Print XML
-const eposXml=(L,kick)=>'<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">'+L.filter(x=>!(x&&x.logo)).map(x=>{const t=String(Array.isArray(x)?x[1]:x).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));return Array.isArray(x)?`<text em="true">${t}&#10;</text><text em="false"/>`:`<text>${t}&#10;</text>`}).join('')+'<feed line="3"/><cut type="feed"/>'+(kick?`<pulse drawer="${PRN.pin==5?'drawer_2':'drawer_1'}" time="pulse_200"/>`:'')+'</epos-print>';
+const eposXml=(L,kick)=>'<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">'+L.filter(x=>!(x&&x.logo)).map(x=>{if(x&&x.bc)return`<text align="center"/><barcode type="code128" hri="below" width="2" height="80">{B${x.bc}</barcode><feed/><text align="left"/>`;const t=String(Array.isArray(x)?x[1]:x).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));return Array.isArray(x)?`<text em="true">${t}&#10;</text><text em="false"/>`:`<text>${t}&#10;</text>`}).join('')+'<feed line="3"/><cut type="feed"/>'+(kick?`<pulse drawer="${PRN.pin==5?'drawer_2':'drawer_1'}" time="pulse_200"/>`:'')+'</epos-print>';
 async function prnSend(bytes,xml,L,kick){
   if(PRN.cx==='cloud'){await api('POST','/api/print/queue',{pk:PRN.cid,png:L?prnCanvas(L).toDataURL('image/png').split(',')[1]:'',xml,kick:!!kick});return}
   if(PRN.cx==='ip'){await br('/print',{ip:PRN.ip,port:+PRN.port||9100,data:b64(bytes)});return}
@@ -2229,7 +2230,7 @@ function sendRcpt(no,via){const s=S.sales.find(x=>x.no==no);if(!s)return;
   modal(`<b>${via==='sms'?'Text':'Email'} the receipt</b><input id="rto" ${via==='sms'?`type="tel" inputmode="tel" placeholder="Mobile number" value="${esc(s.cust||'')}"`:'type="email" inputmode="email" placeholder="Email address"'} onkeydown="if(event.key==='Enter')sendRcpt2(${no},'${via}')">
   <button class="pri big" onclick="sendRcpt2(${no},'${via}')">Send</button><button onclick="receipt(S.sales.find(x=>x.no==${no}))">Back</button>`);$('#rto').focus()}
 async function sendRcpt2(no,via){const s=S.sales.find(x=>x.no==no),to=($('#rto').value||'').trim();if(!to){toast('Enter where to send it');return}
-  const text=rLines(s,40).map(x=>Array.isArray(x)?x[1]:x).join('\n');
+  const text=rLines(s,40).filter(x=>!(x&&x.bc)).map(x=>Array.isArray(x)?x[1]:x).join('\n');
   const r=await api('POST','/api/receipt',{via,to,no:s.no,text}).catch(()=>null);
   if(!r){toast('Cannot reach the server');return}if(!r.ok){toast(r.j.error||'Could not send');return}
   toast('Receipt sent');receipt(s)}
@@ -2764,11 +2765,21 @@ function invApply(){const I=IMP;let next=Math.max(0,...S.products.map(q=>q.id))+
 const RCD=()=>({name:'Bill Bex',addr:'',phone:'',web:'',taxid:'',footer:'Thank you for shopping with us!',logo:'',cashier:1,pts:1,st:{},...(S.rcpt||{})});
 const rcStore=loc=>{const r=RCD(),o=(r.st||{})[loc]||{};return{addr:o.addr||r.addr,phone:o.phone||r.phone}};
 const rcDate=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+/* ---- Receipt barcode: Code 128 of "R" + the receipt number (R1042). Scanning it on the Register opens that sale,
+   and the Return / Reports receipt boxes accept it too. The R keeps it from ever matching an item barcode. ---- */
+const rcBC=s=>'R'+s.no;
+// module widths (bar, space, bar, ...) for Code 128 set B, using the C128 table above
+function c128(t){const v=[...String(t)].map(c=>c.charCodeAt(0)-32);let ck=104;v.forEach((x,i)=>ck+=x*(i+1));return[104,...v,ck%103,106].map(i=>C128[i]).join('').split('').map(Number)}
+function rcBarH(s){const m=c128(rcBC(s)),q=10,W=m.reduce((a,b)=>a+b,0)+2*q;let x=q,r='';m.forEach((w,i)=>{if(!(i&1))r+=`<rect x="${x}" y="0" width="${w}" height="40"/>`;x+=w});
+  return`<div class="rbc"><svg viewBox="0 0 ${W} 40" width="${W*2}" height="56" preserveAspectRatio="none" role="img" aria-label="Receipt barcode ${rcBC(s)}">${r}</svg><div>${rcBC(s)}</div></div>`}
+// a scanned receipt barcode: open the sale. True if it was one.
+function rcScan(c){const m=/^R(\d+)$/i.exec(String(c||'').trim());if(!m||byBC(c))return false;const s=S.sales.find(x=>x.no===+m[1]);
+  if(!s){toast('No sale #'+m[1]+' on this till');return true}if(view!=='sell')setView('sell');receipt(s);return true}
 function rcHead(s,title){const r=RCD(),loc=s.loc||S.locs[0].id,st=rcStore(loc);
   return`<div class="rh">${r.logo?`<img src="${r.logo}" alt="" class="rlogo">`:''}<div class="rname">${esc(r.name)}</div>${S.locs.length>1?`<div>${esc(locName(loc))}</div>`:''}${st.addr?`<div>${esc(st.addr).replace(/\n/g,'<br>')}</div>`:''}${st.phone?`<div>${esc(st.phone)}</div>`:''}${r.web?`<div>${esc(r.web)}</div>`:''}${r.taxid?`<div class="rsm">Tax ID ${esc(r.taxid)}</div>`:''}</div>
   <div class="rmeta"><span>${title||'Receipt #'+s.no}</span><span>${rcDate(s.at)}</span></div>${r.cashier&&s.cashier?`<div class="rmeta"><span>Served by ${esc(s.cashier)}</span>${s.cust?`<span>${esc(fmtPh(s.cust))}</span>`:''}</div>`:''}`}
 function rcFoot(s){const r=RCD(),c=s.cust&&S.cust[s.cust];
-  return`${r.pts&&c?`<div class="rpts">${tierOf(c)?esc(tierOf(c).n)+' member · ':''}Rewards: ${c.pts||0} points${(c.pts||0)>=LOY().need?' · enough for '+money(LOY().val)+' off':''}</div>`:''}${r.footer?`<div class="rfoot">${esc(r.footer).replace(/\n/g,'<br>')}</div>`:''}`}
+  return`${r.pts&&c?`<div class="rpts">${tierOf(c)?esc(tierOf(c).n)+' member · ':''}Rewards: ${c.pts||0} points${(c.pts||0)>=LOY().need?' · enough for '+money(LOY().val)+' off':''}</div>`:''}${r.footer?`<div class="rfoot">${esc(r.footer).replace(/\n/g,'<br>')}</div>`:''}${s.no?rcBarH(s):''}`}
 // the same header and footer as plain lines for the receipt printer
 function rcLines(s,w,title){const r=RCD(),loc=s.loc||S.locs[0].id,st=rcStore(loc),ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t.slice(0,w)},L=[];
   if(r.lr)L.push({logo:1});L.push(['B',ctr(r.name)]);if(S.locs.length>1)L.push(ctr(locName(loc)));(st.addr||'').split('\n').filter(Boolean).forEach(x=>L.push(ctr(x)));if(st.phone)L.push(ctr(st.phone));if(r.web)L.push(ctr(r.web));if(r.taxid)L.push(ctr('Tax ID '+r.taxid));
@@ -3761,7 +3772,7 @@ function sellV2(){
   return`<div class="reg">
   <section class="rp">
     <div class="rhead"><h2>Register</h2><span class="who-chip"><i>${esc(ini(cashier||'?'))}</i>${esc(cashier)} ·${S.locs.length>1&&canLoc()?` <select aria-label="Store" onchange="setLoc(this.value)">${S.locs.map(l=>`<option value="${l.id}" ${l.id===CUR?'selected':''}>${esc(l.name)}</option>`).join('')}</select>`:' '+esc(locName())}</span>
-      <div class="sbox">${IK.search}<input id="search" placeholder="Search items or scan a barcode" aria-label="Search items or scan a barcode" value="${esc(q)}" onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();if(byBC(this.value)){scan(this.value);q='';render()}else if(list.length===1&&!list[0].nt&&list[0].stock<=0){toast(list[0].name+' is sold out')}else noBC(this.value)}" oninput="q=this.value;render();const e=document.getElementById('search');e.focus();e.setSelectionRange(e.value.length,e.value.length)"><kbd>${IK.scan}Scan ready</kbd></div></div>
+      <div class="sbox">${IK.search}<input id="search" placeholder="Search items or scan a barcode" aria-label="Search items or scan a barcode" value="${esc(q)}" onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();if(rcScan(this.value)){q='';render()}else if(byBC(this.value)){scan(this.value);q='';render()}else if(list.length===1&&!list[0].nt&&list[0].stock<=0){toast(list[0].name+' is sold out')}else noBC(this.value)}" oninput="q=this.value;render();const e=document.getElementById('search');e.focus();e.setSelectionRange(e.value.length,e.value.length)"><kbd>${IK.scan}Scan ready</kbd></div></div>
     <div class="qkbar">${qq?`<b>${found.length} item${found.length===1?'':'s'} found</b>${found.length>48?'<span class="mute">Showing the first 48. Keep typing to narrow it down.</span>':''}<button onclick="q='';render()">Back to quick keys</button>`:`<b>★ Quick keys</b><span class="mute">Scan an item or search to sell anything else.</span>${isAdmin()?`<button onclick="qkModal()">✎ ${QK().length?'Edit':'Add'} quick keys</button>`:''}`}</div>
     <div class="pgrid">${qq?vlist(list).map(x=>x.g?gtile(x):tile(x)).join(''):list.map(x=>qkTile(tile(x),x)).join('')}${!qq&&isAdmin()?`<button class="pc qkadd" onclick="qkModal()"><div class="pb"><span class="pn">${QK().length?'✎ Edit quick keys':'+ Add quick keys'}</span><span class="tgs">Choose the items you want as buttons, with your own colours and labels</span></div></button>`:''}${qq&&!found.length?`<div class="empty" style="grid-column:1/-1">No items match “${esc(q)}”.</div>`:''}${!qq&&!list.length&&!isAdmin()?`<div class="empty" style="grid-column:1/-1">Scan an item or search to start a sale. An admin can add quick keys here.</div>`:''}</div>
     <div class="paybar">${charge}</div>
