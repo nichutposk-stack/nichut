@@ -1022,6 +1022,9 @@ async function srvPush(){
     for(const id in P){const a=last[id]||{},b=P[id],op={id};
       if(id.startsWith('pos_L_')){const sa=a.stock||{},sb=b.stock||{},inc={};new Set([...Object.keys(sa),...Object.keys(sb)]).forEach(k=>{const d=(sb[k]||0)-(sa[k]||0);if(d)inc[k]=d});
         if(Object.keys(inc).length)op.inc={stock:inc};const m=ddiff({...a,stock:0},{...b,stock:0});if(m)op.merge=m}
+      else if(id==='pos_cust'){const ca=a.cust||{},cb=b.cust||{},inc={},NUM=['pts','spent','visits'],strip=o=>{const x={};for(const k in o){const v={...(o[k]||{})};NUM.forEach(f=>delete v[f]);x[k]=v}return x};
+        for(const k in cb){const A=ca[k]||{},B=cb[k]||{},d={};NUM.forEach(f=>{const v=(+B[f]||0)-(+A[f]||0);if(Math.abs(v)>1e-9)d[f]=f==='spent'?r2(v):v});if(Object.keys(d).length)inc[k]=d}
+        if(Object.keys(inc).length)op.inc={cust:inc};const m=ddiff({cust:strip(ca)},{cust:strip(cb)});if(m)op.merge=m}
       else{const m=ddiff(a,b);if(m)op.merge=m}
       if(op.merge||op.inc)ops.push(op)}
     if(ops.length){const r=await api('POST','/api/push',{ops});if(!r.ok)throw new Error(r.status)}
@@ -1339,7 +1342,8 @@ function finish(){
   const sale={no:++S.receiptNo,at:Date.now(),...(tipV>.004?{tip:tipV}:{}),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines,...cs,method:m,...(pays?{pays}:{}),...(tc&&tc.card?{card:tc.card}:{}),tendered,change,cashier,cust,redeemed:!!disc.r,idChecked:needId()?(idOk&&idOk.man?'typed':'scan'):false,...(needId()?{idAge:idOk.age}:{}),loc:CUR};
   splits=[];idOk=null;idErr='';tendV='';
   cart.forEach(l=>{if(!l.gc)stockMove(l.id,-l.qty)});
-  cpnUse(sale,c);let tierUp=null;if(cust){const L=LOY(),cu=S.cust[cust]=S.cust[cust]||{pts:0,spent:0,visits:0},gcs=sale.lines.filter(l=>l.gc).reduce((a,l)=>a+l.price*l.qty,0),t0=tierOf(cu);if(disc.r)cu.pts-=L.need;cu.pts+=Math.floor(Math.max(0,c.total-gcs)*L.rate*((t0&&t0.x)||1))+(sale.bonus||0);if(t0)sale.tier=t0.n;cu.spent+=c.total;cu.visits++;cu.last=Date.now();const t1=tierOf(cu);if(t1&&(!t0||t1.min>t0.min))tierUp=t1}
+  cpnUse(sale,c);let tierUp=null;if(cust){const L=LOY(),cu=S.cust[cust]=S.cust[cust]||{pts:0,spent:0,visits:0},gcs=gcsOf(sale),t0=tierOf(cu);cu.pts=ptsOf(cu); // expired points go now
+    const red=disc.r?L.need:0,base=ptsBase(c.total,c.tax,gcs),earn=Math.floor(base*L.rate*((t0&&t0.x)||1))+(sale.bonus||0);cu.pts+=earn-red;sale.ptsE=earn;if(red)sale.ptsR=red;sale.spentA=r2(base);if(t0)sale.tier=t0.n;cu.spent=r2((cu.spent||0)+base);cu.visits++;cu.last=Date.now();const t1=tierOf(cu);if(t1&&(!t0||t1.min>t0.min))tierUp=t1}
   gcApply(sale);S.sales.push(sale);save();cart=[];disc={type:'%',val:0};cust='';
   receipt(sale,true);render();if(tierUp)setTimeout(()=>toast('🎉 Customer reached '+tierUp.n+' member level!'),400);revAsk(sale);
   const cashIn=payAmt(sale,'cash')>0||sale.change>0;if(prnOn()&&PRN.auto)prnSale(sale,PRN.drawer&&cashIn);else if(cashIn)drawerOpen();
@@ -2074,6 +2078,7 @@ function retDo(){const s=S.sales.find(x=>x.no==RT.no);if(!s)return;const a=retAm
   retSave(s,a,null)}
 function retSave(s,a,card){const lines=Object.entries(RT.q).filter(([i,q])=>q>0).map(([i,q])=>{const l=s.lines[i];return{id:l.id,name:l.name,price:l.price,qty:q}});
   const m=RT.m==='ex'?'credit':RT.m,r={at:Date.now(),by:cashier,lines,amt:a,tax:R2(s.total?a*s.tax/s.total:0),m,restock:RT.rs?1:0,...(card?{card}:{})};
+  {const n=rpNet(s),u=loyUndo(s,n>0?Math.min(1,Math.max(0,(a-r.tax)/n)):0,false);if(u.p)r.pts=u.p;if(u.sp)r.spentB=u.sp}
   if(m==='credit'){r.gc=gcMake('SC');gcGive(r.gc,a,'Return from #'+s.no,'credit')}
   if(RT.rs)lines.forEach(l=>stockMove(l.id,l.qty));
   (s.returns=s.returns||[]).push(r);save();
@@ -2335,7 +2340,21 @@ function tillRows(k){const rows=tillRows0(k),d=DY()[k]||{},tl=d.tills||{},R=[];L
 /* =====================================================================================================
    Loyalty and marketing: members, consent (confirmed by the customer), coupons, smart offers, campaigns
    ===================================================================================================== */
-const LOY=()=>({rate:1,need:100,val:5,...(S.loy||{})});
+const LOY=()=>({rate:1,need:100,val:5,exp:12,bd:{t:'pts',v:100},...(S.loy||{})});
+/* ---- points: earned on what was paid for goods (not sales tax, not gift cards); expire LOY().exp months after the
+   customer's last purchase (0 = never). The clock starts no earlier than when expiry began (L.since), so nobody
+   loses points the day expiry is turned on. ---- */
+const EXP_START=Date.parse('2026-12-11T00:00:00');
+const ptsExpAt=c=>{const L=LOY(),m=+L.exp;if(!m||!c||!c.last)return 0;const d=new Date(Math.max(c.last,L.since||EXP_START));d.setMonth(d.getMonth()+m);return d.getTime()};
+const ptsOf=c=>{if(!c)return 0;const e=ptsExpAt(c);return e&&Date.now()>e?0:Math.max(0,c.pts||0)};
+const ptsExpTxt=c=>{const e=ptsExpAt(c);return e&&ptsOf(c)>0?'expire '+new Date(e).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'}):''};
+const ptsBase=(total,tax,gcs)=>Math.max(0,(total||0)-(tax||0)-(gcs||0));
+// a refund or return takes back the points the sale earned and its tier spending; a full refund gives back points it used
+function loyUndo(s,frac,full){const cu=s.cust&&S.cust[s.cust];if(!cu)return{p:0,sp:0};const L=LOY(),gcs=gcsOf(s),tx=(TIERS().find(t=>t.n===s.tier)||{}).x||1;
+  const earned=s.ptsE!=null?s.ptsE:Math.floor(Math.max(0,s.total-gcs)*L.rate*tx)+(s.bonus||0),spent=s.spentA!=null?s.spentA:Math.max(0,s.total-gcs);
+  const R=s.returns||[],dP=R.reduce((a,x)=>a+(x.pts||0),0),dS=R.reduce((a,x)=>a+(x.spentB||0),0);
+  const p=Math.max(0,full?earned-dP:Math.floor(earned*frac)),sp=Math.max(0,full?r2(spent-dS):r2(spent*frac)),back=full?(s.ptsR!=null?s.ptsR:(s.redeemed?L.need:0)):0;
+  cu.pts=Math.max(0,ptsOf(cu)-p+back);cu.spent=Math.max(0,r2((cu.spent||0)-sp));return{p,sp}}
 /* ---- member tiers (S.loy.tiers): reached by lifetime spend; each tier earns more points and can have a member % off ---- */
 const TIERS=()=>(LOY().tiers||[]).filter(t=>t&&t.n&&t.min>0).slice().sort((a,b)=>a.min-b.min);
 const tierOf=c=>{const sp=(c&&c.spent)||0;let r=null;TIERS().forEach(t=>{if(sp>=t.min-.004)r=t});return r};
@@ -2375,8 +2394,8 @@ function tierLine(c){const t=tierOf(c),nx=tierNext(c);if(!TIERS().length)return'
 function custMini(){const c=S.cust[cust],L=LOY(),cps=cpnFor(cust);
   if(!c)return`<div class="row" style="font-size:14px"><span>New customer: they earn points on this sale.</span><a href="#" style="color:var(--acc);font-weight:600" onclick="custForm(cust);return false">Sign up</a></div>`;
   return`<div style="display:flex;flex-direction:column;gap:4px;font-size:14px"><div class="row"><b>${esc(c.nm||fmtPh(cust))} ${tierBadge(tierOf(c))}</b><a href="#" style="color:var(--acc)" onclick="custForm(cust);return false">${c.nm?'Edit':'Add details'}</a></div>${tierLine(c)}
-   <div class="row"><span>${c.pts||0} points</span>${(c.pts||0)>=L.need&&!disc.r&&!disc.cpn?`<a href="#" style="color:var(--acc);font-weight:600" onclick="disc={type:'$',val:${L.val},r:1};sxOpen='';render();return false">Use ${L.need} pts for ${money(L.val)} off</a>`:''}</div>
-   ${cps.map(([code,x])=>`<div class="row"><span>🎟 ${esc(cpnTxt(x))}</span>${disc.cpn===code||cpnB===code?'<span class="mute">applied</span>':`<a href="#" style="color:var(--acc);font-weight:600" onclick="cpnApply('${code}');return false">Apply</a>`}</div>`).join('')}
+   <div class="row"><span>${ptsOf(c)} points${ptsExpTxt(c)?` <span class="mute" style="font-size:12px">(${ptsExpTxt(c)})</span>`:''}</span>${ptsOf(c)>=L.need&&!disc.r&&!disc.cpn?`<a href="#" style="color:var(--acc);font-weight:600" onclick="disc={type:'$',val:${L.val},r:1};sxOpen='';render();return false">Use ${L.need} pts for ${money(L.val)} off</a>`:''}</div>
+   ${cps.map(([code,x])=>`<div class="row"><span>${x.bd?'🎂 Birthday: ':'🎟 '}${esc(cpnTxt(x))}</span>${disc.cpn===code||cpnB===code?'<span class="mute">applied</span>':`<a href="#" style="color:var(--acc);font-weight:600" onclick="cpnApply('${code}');return false">Apply</a>`}</div>`).join('')}
    <div>${cBadge(c.sms,'Texts')} ${cBadge(c.eml,'Email')}</div></div>`}
 function custForm(k){k=k||'';const c=S.cust[k]||{},isNew=!S.cust[k],sms=c.sms||{},eml=c.eml||{},M=MK(),lk=f=>!isNew&&!canCustEd()&&!!c[f]?'disabled':'';
   modal(`<b>${isNew?'Rewards sign-up':esc(c.nm||fmtPh(k))}</b>
@@ -2389,7 +2408,7 @@ function custForm(k){k=k||'';const c=S.cust[k]||{},isNew=!S.cust[k],sms=c.sms||{
    ${cOn(eml)?`<div class="row" style="font-size:14px"><span>${cBadge(eml,'Email')} since ${new Date(eml.at).toLocaleDateString()}</span><a href="#" style="color:var(--warn)" onclick="custOff('${esc(k)}','eml');return false">Stop emails</a></div>`
     :`<label class="chk"><input id="cfm" type="checkbox" ${eml.rq&&!(eml.off>eml.rq)?'checked':''}> <span style="font-size:13px"><b>Email me offers.</b> Unsubscribe any time.</span></label>`}
    <span class="mute" style="font-size:12px">Let the customer read this and tick the boxes themselves. They get a text (reply YES) and an email (tap confirm). Nothing is sent until they confirm.</span></div>
-  ${isNew?'':`<div class="mute" style="font-size:13px">${tierBadge(tierOf(c))} ${c.visits||0} visits · ${money(c.spent||0)} spent · ${c.pts||0} points${tierNext(c)?' · '+money(tierNext(c).min-(c.spent||0))+' more to '+esc(tierNext(c).n):''}</div>`}
+  ${isNew?'':`<div class="mute" style="font-size:13px">${tierBadge(tierOf(c))} ${c.visits||0} visits · ${money(c.spent||0)} spent · ${ptsOf(c)} points${tierNext(c)?' · '+money(tierNext(c).min-(c.spent||0))+' more to '+esc(tierNext(c).n):''}</div>`}
   <button class="pri big" onclick="custSave(${esc(JSON.stringify(k))})">Save</button><button onclick="${view==='sell'?'closeM()':'closeM();render()'}">Cancel</button>`);if(isNew)(k?$('#cfn'):$('#cfp')).focus()}
 async function custSave(k){const nm=$('#cfn').value.trim(),em=$('#cfe').value.trim(),dob=$('#cfd').value,ws=$('#cfs')&&$('#cfs').checked,we=$('#cfm')&&$('#cfm').checked;
   if(!k){k=ckey($('#cfp').value);if(k.length<10){toast('Enter the 10-digit mobile number');return}k=custFind(k)}
@@ -2485,7 +2504,7 @@ const csvQ=v=>{v=String(v??'');return/[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+
 function csvDown(name,rows){const b=new Blob(['﻿'+rows.map(r=>r.map(csvQ).join(',')).join('\r\n')],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 function custTemplate(){csvDown('customers-template.csv',[['phone','name','email','date_of_birth','points','total_spent','visits','last_visit'],['(555) 123-4567','Jane Doe','jane@example.com','1990-04-21','250','812.40','17','2026-11-30']])}
 function custExport(){const rows=[['phone','name','email','date_of_birth','points','total_spent','visits','last_visit','level','texts','emails']];
-  Object.entries(S.cust).sort((a,b)=>(b[1].spent||0)-(a[1].spent||0)).forEach(([k,c])=>rows.push([fmtPh(k),c.nm||'',c.em||'',c.dob||'',c.pts||0,(c.spent||0).toFixed(2),c.visits||0,c.last?dkey(c.last):'',(tierOf(c)||{}).n||'',cOn(c.sms)?'yes':'no',cOn(c.eml)?'yes':'no']));
+  Object.entries(S.cust).sort((a,b)=>(b[1].spent||0)-(a[1].spent||0)).forEach(([k,c])=>rows.push([fmtPh(k),c.nm||'',c.em||'',c.dob||'',ptsOf(c),(c.spent||0).toFixed(2),c.visits||0,c.last?dkey(c.last):'',(tierOf(c)||{}).n||'',cOn(c.sms)?'yes':'no',cOn(c.eml)?'yes':'no']));
   csvDown('customers-'+dkey(Date.now())+'.csv',rows);toast(rows.length-1+' customers downloaded')}
 function custV(){const M=MK(),all=Object.entries(S.cust),sub=all.filter(([k,c])=>cOn(c.sms)||cOn(c.eml)),sms=all.filter(([k,c])=>cOn(c.sms)).length,eml=all.filter(([k,c])=>cOn(c.eml)).length;
   const sug=mktSuggest(),st=custStats(),since30=Date.now()-30*864e5;
@@ -2501,7 +2520,7 @@ function custV(){const M=MK(),all=Object.entries(S.cust),sub=all.filter(([k,c])=
     <td><a href="#" onclick="custForm(${esc(JSON.stringify(x.k))});return false" style="color:inherit"><b>${esc(x.c.nm||fmtPh(x.k))}</b></a><div class="mute" style="font-size:12px">${x.o.n} visits · ${money(x.o.all)}</div></td><td><span class="tg">${x.seg}</span> <span style="font-size:13px">${esc(x.why)}</span></td><td><b>${esc(cpnTxt(x.offer))}</b></td>
     <td class="num">${money(x.keep)}<div class="mute" style="font-size:12px">${Math.round(x.keepPct*100)}% margin</div></td><td>${x.ch==='sms'?'Text':x.ch==='email'?'Email':'<span class="mute" style="font-size:12px">Not subscribed: offer it at the counter</span>'}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No one is due an offer right now. Suggestions appear as customers build up visits.</div>'}</div>
   <div class="panel scroll" style="margin-bottom:12px"><div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><b>Members</b>${TIERS().length?`<select style="width:auto" aria-label="Filter by member level" onchange="CTF=this.value;render()"><option value="">All levels</option>${TIERS().map(t=>`<option ${CTF===t.n?'selected':''}>${esc(t.n)}</option>`).join('')}<option value="-" ${CTF==='-'?'selected':''}>No level yet</option></select>`:''}<input placeholder="Search name, phone or email" value="${esc(CQ2)}" style="max-width:260px" oninput="CQ2=this.value;render();const e=$('#cq2');e.focus();e.setSelectionRange(e.value.length,e.value.length)" id="cq2"></div>
-   <table style="margin-top:8px"><thead><tr><th>Customer</th><th>Contact</th><th class="num">Visits</th><th class="num">Spent</th><th class="num">Points</th><th>Last visit</th></tr></thead><tbody>${list.map(([k,c])=>{const o=st[k];return`<tr style="cursor:pointer" onclick="custForm(${esc(JSON.stringify(k))})"><td><b>${esc(c.nm||'')}</b> ${tierBadge(tierOf(c))}<div class="mute" style="font-size:12px">${esc(fmtPh(k))}</div></td><td>${cBadge(c.sms,'Texts')} ${cBadge(c.eml,'Email')}</td><td class="num">${c.visits||0}</td><td class="num">${money(c.spent||0)}</td><td class="num">${c.pts||0}</td><td>${o?new Date(o.last).toLocaleDateString():'–'}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">No customers yet. They are added when a phone number is entered at the Register.</td></tr>'}</tbody></table></div>
+   <table style="margin-top:8px"><thead><tr><th>Customer</th><th>Contact</th><th class="num">Visits</th><th class="num">Spent</th><th class="num">Points</th><th>Last visit</th></tr></thead><tbody>${list.map(([k,c])=>{const o=st[k];return`<tr style="cursor:pointer" onclick="custForm(${esc(JSON.stringify(k))})"><td><b>${esc(c.nm||'')}</b> ${tierBadge(tierOf(c))}<div class="mute" style="font-size:12px">${esc(fmtPh(k))}</div></td><td>${cBadge(c.sms,'Texts')} ${cBadge(c.eml,'Email')}</td><td class="num">${c.visits||0}</td><td class="num">${money(c.spent||0)}</td><td class="num">${ptsOf(c)}</td><td>${o?new Date(o.last).toLocaleDateString():'–'}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">No customers yet. They are added when a phone number is entered at the Register.</td></tr>'}</tbody></table></div>
   <div class="panel scroll"><b>Messages sent</b>${camps.length?`<table style="margin-top:8px"><thead><tr><th>When</th><th>Message</th><th class="num">Sent</th><th class="num">Not sent</th><th class="num">Came back</th><th class="num">Their sales</th></tr></thead><tbody>${camps.map(([id,x])=>{const cs=Object.entries(CP()).filter(([c,v])=>v.camp===id),u=cs.filter(([c,v])=>v.used),rev=S.sales.filter(s=>s.cpn&&u.some(([c])=>c===s.cpn)).reduce((a,s)=>a+s.total,0);
     return`<tr><td>${new Date(x.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}<div class="mute" style="font-size:12px">${x.ch==='sms'?'Text':'Email'} · by ${esc(x.by||'')}</div></td><td style="max-width:320px">${esc(x.name||x.body||'').slice(0,90)}</td><td class="num">${x.done?x.sent:'sending…'}</td><td class="num" title="${esc(Object.entries(x.why||{}).map(([w,n])=>n+' '+w).join(', '))}">${x.done?(x.skip||0)+(x.fail||0):''}</td><td class="num">${cs.length?u.length+' of '+cs.length:'–'}</td><td class="num">${cs.length?money(rev):'–'}</td></tr>`}).join('')}</tbody></table><span class="mute" style="font-size:12px">Hover "Not sent" to see why (not subscribed, monthly limit, quiet hours).</span>`:'<div class="empty">Nothing sent yet.</div>'}</div>`}
 function sug4All(n){mktSuggest().forEach(x=>{if(x.ch)SUGSEL.add(x.k)});render()}
@@ -2553,6 +2572,10 @@ function mktSettings(){TED=(LOY().tiers||[]).map(t=>({...t}));REVD=JSON.parse(JS
   <div class="two"><div><label class="f" for="mst">Store time zone</label><select id="mst">${[['America/Los_Angeles','Pacific'],['America/Denver','Mountain'],['America/Phoenix','Arizona'],['America/Chicago','Central'],['America/New_York','Eastern'],['America/Anchorage','Alaska'],['Pacific/Honolulu','Hawaii']].map(([v,t])=>`<option value="${v}" ${M.tz===v?'selected':''}>${t}</option>`).join('')}</select></div><div><label class="f" for="msc">Most texts per person per month</label><input id="msc" type="number" min="1" max="10" value="${M.cap}"></div></div>
   <b style="margin-top:6px">Rewards</b>
   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><div><label class="f" for="lr">Points per $1</label><input id="lr" type="number" min="0" step="0.5" value="${L.rate}"></div><div><label class="f" for="ln">Points needed</label><input id="ln" type="number" min="10" step="10" value="${L.need}"></div><div><label class="f" for="lv">Worth $</label><input id="lv" type="number" min="1" step="1" value="${L.val}"></div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><div><label class="f" for="lex">Points expire</label><select id="lex">${[[0,'Never'],[6,'6 months after last purchase'],[12,'12 months after last purchase'],[24,'24 months after last purchase']].map(([v,t])=>`<option value="${v}" ${+L.exp===v?'selected':''}>${t}</option>`).join('')}</select></div>
+   <div><label class="f" for="lbt">Birthday reward</label><select id="lbt">${[['pts','Bonus points'],['$','$ off'],['%','% off'],['off','No birthday reward']].map(([v,t])=>`<option value="${v}" ${(L.bd&&L.bd.off?'off':(L.bd||{}).t)===v?'selected':''}>${t}</option>`).join('')}</select></div>
+   <div><label class="f" for="lbv">Amount</label><input id="lbv" type="number" min="1" step="1" value="${(L.bd||{}).v||100}"></div></div>
+  <span class="mute" style="font-size:12px">Points are earned on what customers pay for items, not on sales tax or gift cards. Members with a birthday on file get the birthday reward as a coupon for their birthday month: it shows at the register, and customers who agreed to texts or emails are sent it.</span>
   <b style="margin-top:6px">Member levels</b>
   <span class="mute" style="font-size:13px">Customers move up a level by their total spending. Higher levels earn more points per $1 and can get a member discount they can use at the till.</span>
   <div id="tiered">${tierEd()}</div>
@@ -2570,7 +2593,7 @@ function mktSave(){const n=v=>parseFloat($(v).value);
   const tiers=TED.map(t=>({n:String(t.n||'').trim().slice(0,20),min:Math.max(0,+t.min||0),x:Math.min(10,Math.max(1,+t.x||1)),pct:Math.min(50,Math.max(0,+t.pct||0)),c:/^#[0-9a-f]{6}$/i.test(t.c)?t.c:'#b08d57'})).filter(t=>t.n&&t.min>0);
   if(new Set(tiers.map(t=>t.n.toLowerCase())).size<tiers.length){toast('Give each member level a different name');return}
   const rv=revRead();if(rv===null)return;
-  S.loy={rate:Math.max(0,n('#lr')||0),need:Math.max(10,parseInt($('#ln').value)||100),val:Math.max(1,n('#lv')||5),tiers};S.rev=rv;save();closeM();render();toast('Saved')}
+  const ex=parseInt($('#lex').value)||0,bt=$('#lbt').value,old=LOY();S.loy={...(S.loy||{}),rate:Math.max(0,n('#lr')||0),need:Math.max(10,parseInt($('#ln').value)||100),val:Math.max(1,n('#lv')||5),tiers,exp:ex,...(ex&&!+old.exp?{since:Date.now()}:{}),bd:bt==='off'?{off:1,t:'pts',v:n('#lbv')||100}:{t:bt,v:Math.max(1,n('#lbv')||(bt==='pts'?100:5))}};S.rev=rv;save();closeM();render();toast('Saved')}
 /* member levels editor (TED is the working copy while the settings are open) */
 let TED=[];
 function tierEd(){return`${TED.length?`<table style="font-size:14px"><thead><tr><th>Name</th><th>From $ spent</th><th>Points ×</th><th>% off</th><th>Colour</th><th></th></tr></thead><tbody>${TED.map((t,i)=>`<tr>
@@ -2790,12 +2813,12 @@ function rcHead(s,title){const r=RCD(),loc=s.loc||S.locs[0].id,st=rcStore(loc);
   return`<div class="rh">${r.logo?`<img src="${r.logo}" alt="" class="rlogo">`:''}<div class="rname">${esc(r.name)}</div>${S.locs.length>1?`<div>${esc(locName(loc))}</div>`:''}${st.addr?`<div>${esc(st.addr).replace(/\n/g,'<br>')}</div>`:''}${st.phone?`<div>${esc(st.phone)}</div>`:''}${r.web?`<div>${esc(r.web)}</div>`:''}${r.taxid?`<div class="rsm">Tax ID ${esc(r.taxid)}</div>`:''}</div>
   <div class="rmeta"><span>${title||'Receipt #'+s.no}</span><span>${rcDate(s.at)}</span></div>${r.cashier&&s.cashier?`<div class="rmeta"><span>Served by ${esc(s.cashier)}</span>${s.cust?`<span>${esc(fmtPh(s.cust))}</span>`:''}</div>`:''}`}
 function rcFoot(s){const r=RCD(),c=s.cust&&S.cust[s.cust];
-  return`${r.pts&&c?`<div class="rpts">${tierOf(c)?esc(tierOf(c).n)+' member · ':''}Rewards: ${c.pts||0} points${(c.pts||0)>=LOY().need?' · enough for '+money(LOY().val)+' off':''}</div>`:''}${r.footer?`<div class="rfoot">${esc(r.footer).replace(/\n/g,'<br>')}</div>`:''}${s.no?rcBarH(s):''}`}
+  return`${r.pts&&c?`<div class="rpts">${tierOf(c)?esc(tierOf(c).n)+' member · ':''}Rewards: ${ptsOf(c)} points${ptsExpTxt(c)?' ('+ptsExpTxt(c)+')':''}${ptsOf(c)>=LOY().need?' · enough for '+money(LOY().val)+' off':''}</div>`:''}${r.footer?`<div class="rfoot">${esc(r.footer).replace(/\n/g,'<br>')}</div>`:''}${s.no?rcBarH(s):''}`}
 // the same header and footer as plain lines for the receipt printer
 function rcLines(s,w,title){const r=RCD(),loc=s.loc||S.locs[0].id,st=rcStore(loc),ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t.slice(0,w)},L=[];
   if(r.lr)L.push({logo:1});L.push(['B',ctr(r.name)]);if(S.locs.length>1)L.push(ctr(locName(loc)));(st.addr||'').split('\n').filter(Boolean).forEach(x=>L.push(ctr(x)));if(st.phone)L.push(ctr(st.phone));if(r.web)L.push(ctr(r.web));if(r.taxid)L.push(ctr('Tax ID '+r.taxid));
   L.push('','  '.slice(2)+asc(title||'Receipt #'+s.no)+' '.repeat(Math.max(1,w-asc(title||'Receipt #'+s.no).length-asc(rcDate(s.at)).length))+asc(rcDate(s.at)));if(r.cashier&&s.cashier)L.push('Served by '+asc(s.cashier));return L}
-function rcFootLines(s,w){const r=RCD(),c=s.cust&&S.cust[s.cust],ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t},L=[];if(r.pts&&c)L.push('',ctr((tierOf(c)?tierOf(c).n+' member - ':'')+'Rewards: '+(c.pts||0)+' points'));if(r.footer){L.push('');r.footer.split('\n').forEach(x=>L.push(ctr(x)))}return L}
+function rcFootLines(s,w){const r=RCD(),c=s.cust&&S.cust[s.cust],ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t},L=[];if(r.pts&&c)L.push('',ctr((tierOf(c)?tierOf(c).n+' member - ':'')+'Rewards: '+ptsOf(c)+' points'+(ptsExpTxt(c)?' ('+ptsExpTxt(c)+')':'')));if(r.footer){L.push('');r.footer.split('\n').forEach(x=>L.push(ctr(x)))}return L}
 let RCE=null;
 function rcModal(){RCE=cp(RCD());rcDraw()}
 function rcPrevH(){const r=RCE,sample=S.sales.slice(-1)[0]||{no:S.receiptNo+1,at:Date.now(),lines:[{name:'Sample item',qty:2,price:4.99},{name:'Another item',qty:1,price:12.5}],sub:22.48,d:0,tax:1.8,total:24.28,method:'card',tendered:24.28,change:0,cashier:me?me.n:'',loc:CUR};
@@ -3338,7 +3361,7 @@ function rpCust(){const [a0,a1]=rpRange(),L=rpSold(a0,a1),C={};let walk=0,wv=0;
   const E=Object.entries(C).sort((a,b)=>b[1].v-a[1].v),mv=E.reduce((a,x)=>a+x[1].v,0),newN=Object.values(S.cust||{}).filter(c=>c.first>=a0&&c.first<a1).length;
   return`<div class="kpis"><div class="panel kpi"><span class="mute">Members who bought</span><b>${E.length}</b></div><div class="panel kpi"><span class="mute">Member sales</span><b>${money(mv)}</b><span class="mute" style="font-size:12px">${L.length?(E.reduce((a,x)=>a+x[1].n,0)/L.length*100).toFixed(0)+'% of orders':''}</span></div><div class="panel kpi"><span class="mute">Walk-in sales</span><b>${money(wv)}</b><span class="mute" style="font-size:12px">${walk} orders without a member</span></div><div class="panel kpi"><span class="mute">Members in total</span><b>${Object.keys(S.cust||{}).length}</b>${newN?`<span class="mute" style="font-size:12px">${newN} new in this period</span>`:''}</div></div>
   <div class="panel scroll"><b>Top customers</b><table><thead><tr><th>Customer</th><th>Phone</th><th class="num">Orders</th><th class="num">Spent</th><th class="num">Average</th><th class="num">Points now</th><th>Last visit</th></tr></thead><tbody>
-   ${E.slice(0,200).map(([k,x])=>{const c=(S.cust||{})[k]||{};return`<tr><td><b>${esc(c.nm||'–')}</b></td><td>${esc(fmtPh(k))}</td><td class="num">${x.n}</td><td class="num">${money(x.v)}</td><td class="num">${money(x.v/x.n)}</td><td class="num">${c.pts||0}</td><td>${new Date(x.last).toLocaleDateString()}</td></tr>`}).join('')||'<tr><td colspan="7" class="empty">No member sales in this period.</td></tr>'}</tbody></table></div>`}
+   ${E.slice(0,200).map(([k,x])=>{const c=(S.cust||{})[k]||{};return`<tr><td><b>${esc(c.nm||'–')}</b></td><td>${esc(fmtPh(k))}</td><td class="num">${x.n}</td><td class="num">${money(x.v)}</td><td class="num">${money(x.v/x.n)}</td><td class="num">${ptsOf(c)}</td><td>${new Date(x.last).toLocaleDateString()}</td></tr>`}).join('')||'<tr><td colspan="7" class="empty">No member sales in this period.</td></tr>'}</tbody></table></div>`}
 function rpSup(R,P,SC){const B={};Object.values(R.items).forEach(i=>{const p=pById(i.id)||{},k=p.sup||'No supplier',x=B[k]=B[k]||{u:0,rev:0,cost:0,items:new Set()};x.u+=i.u;x.rev+=i.rev;x.cost+=i.cost;x.items.add(i.id)});
   const L=Object.entries(B).filter(x=>x[1].u||x[1].rev).sort((a,b)=>b[1].rev-a[1].rev);
   return`<div class="panel scroll"><table><thead><tr><th>Supplier</th><th class="num">Items</th><th class="num">Sold</th><th class="num">Net sales</th>${SC?'<th class="num">Cost</th><th class="num">Profit</th><th class="num">Margin</th>':''}</tr></thead><tbody>
@@ -3379,7 +3402,7 @@ async function rpClear2(){if($('#rcy').value.trim()!=='DELETE'){toast('Type DELE
     const r=await api('POST','/api/push',{ops:Object.entries(by).map(([id,m])=>({id,merge:{sales:m}}))}).catch(()=>null);if(!r||!r.ok){toast('Could not delete. Check the connection and try again.');return}}
   S.sales=S.sales.filter(s=>(s.loc||L0)!==loc);if(srvOn())last=parts();save();closeM();render();toast('Deleted '+gone.length+' sales at '+locName(loc))}
 
-const pts=c=>(S.cust[c]||{pts:0}).pts;
+const pts=c=>ptsOf(S.cust[c]);
 const li=(a,b,c)=>`<div class='row'><span>${a}</span><span class='${c||'mute'}'>${b}</span></div>`;
 let ans='';
 function velocity(days){const since=Date.now()-days*864e5,v={};LS().filter(s=>!s.refunded&&s.at>=since).forEach(s=>s.lines.forEach(l=>v[l.id]=(v[l.id]||0)+l.qty));return v}
@@ -3387,7 +3410,7 @@ function refund(no){const s=S.sales.find(x=>x.no==no);if(!s||s.refunded||!confir
   const parts=s.pays?s.pays.filter(p=>p.m==='card'):s.method==='card'?[{a:r2(s.total-(s.ebt||0)+(s.tip||0)),card:s.card}]:[];
   if(paxOn()&&parts.length&&confirm('Send the card refund of '+money(parts.reduce((a,p)=>a+p.a,0))+' to the card terminal now? The customer taps or inserts the card they paid with.\n\nChoose Cancel if you will refund the card another way.')){refundTerm(s,parts,0);return}
   doRefund(s)}
-function doRefund(s){(s.pays||[]).forEach(p=>{if(p.m==='credit')gcGive(p.gc,p.a,'Refund of #'+s.no)});s.lines.forEach(l=>{if(l.gc&&GC()[l.gc])gcGive(l.gc,-R2(l.price*l.qty),'Refund of #'+s.no)});s.refunded=true;s.refBy=cashier;s.refAt=Date.now();s.lines.forEach(l=>{if(!l.gc)stockMove(l.id,l.qty)});save();closeM();render()}
+function doRefund(s){loyUndo(s,1,true);(s.pays||[]).forEach(p=>{if(p.m==='credit')gcGive(p.gc,p.a,'Refund of #'+s.no)});s.lines.forEach(l=>{if(l.gc&&GC()[l.gc])gcGive(l.gc,-R2(l.price*l.qty),'Refund of #'+s.no)});s.refunded=true;s.refBy=cashier;s.refAt=Date.now();s.lines.forEach(l=>{if(!l.gc)stockMove(l.id,l.qty)});save();closeM();render()}
 function addExp(){const n=$('#en').value.trim(),a=parseFloat($('#ea').value);if(!n||isNaN(a)){toast('Enter a name and amount');return}S.exp.push({n,a,at:Date.now()});save();render()}
 function askIt(){ans=window.ASK($('#ask').value);render()}
 function demo(){
@@ -3755,7 +3778,7 @@ function insightsV(){
   <div class='panel'><h3>Smart pricing</h3>${price.length?price.slice(0,6).map(x=>`<div class='row' style='align-items:center;padding:6px 0;border-bottom:1px solid var(--line)'><span>${esc(x.p.name)}<div class='mute' style='font-size:12px'>${x.t[1]}</div></span><span class='chip'>${x.t[0]}</span></div>`).join(''):'<div class=empty>Prices look healthy.</div>'}</div>
   <div class='panel'><h3>Loss prevention</h3>${flags.length?flags.slice(0,6).map(f=>`<div class='row' style='align-items:center;padding:6px 0;border-bottom:1px solid var(--line)'><span><span class='chip ${f[2]==='Refund'?'cw':f[2]==='Pattern'?'cb':''}'>${f[2]}</span> ${esc(f[1])}</span><span class='mute' style='font-size:12px'>${new Date(f[0]).toLocaleDateString([],{month:'short',day:'numeric'})}</span></div>`).join(''):'<div class=empty>No suspicious activity.</div>'}<span class='mute' style='font-size:12px'>Flags refunds, discounts of 20% or more, and staff with 3 or more refunds.</span></div>
   <div class='panel scroll'><h3>Employee performance</h3><span class='mute' style='font-size:12px'>Last ${P} days</span><table><thead><tr><th>Staff</th><th class='num'>Orders</th><th>Sales</th><th class='num'>Avg</th><th class='num'>Refunds</th></tr></thead><tbody>${stf.map((a,i)=>`<tr><td>${i===0?'🏆 ':''}${esc(a.n)}</td><td class='num'>${a.o}</td><td><div style='display:flex;align-items:center;gap:8px'><span class='hbt' style='flex:1;min-width:60px'><i style='width:${a.r/stMax*100}%;background:var(--s1)'></i></span><span class='num'>${money(a.r)}</span></div></td><td class='num'>${money(a.o?a.r/a.o:0)}</td><td class='num ${a.ref>=3?'low':''}'>${a.ref}</td></tr>`).join('')||'<tr><td colspan=5 class=empty>No sales yet.</td></tr>'}</tbody></table></div>
-  <div class='panel'><h3>Loyalty program</h3>${custs.length?vBars(custs.map(([k,c])=>({label:k,v:c.spent,note:c.visits+' visits · '+c.pts+' pts'})),{c:'var(--s7)'}):'<div class=empty>Enter a customer phone at checkout to start earning.</div>'}<span class='mute' style='font-size:12px'>1 point per $1 spent. 100 points = $5 off.</span></div>
+  <div class='panel'><h3>Loyalty program</h3>${custs.length?vBars(custs.map(([k,c])=>({label:k,v:c.spent,note:c.visits+' visits · '+ptsOf(c)+' pts'})),{c:'var(--s7)'}):'<div class=empty>Enter a customer phone at checkout to start earning.</div>'}<span class='mute' style='font-size:12px'>1 point per $1 spent. 100 points = $5 off.</span></div>
   <div class='panel'><h3>Bookkeeping</h3><span class='mute' style='font-size:12px'>Last 30 days</span>${li('Sales before tax',money(rev),'')}${li('Cost of goods',money(cogs))}${li('Gross profit',money(rev-cogs),'')}${li('Expenses',money(exp))}${li('Net profit',money(rev-cogs-exp),'')}${li('Sales tax to remit',money(tax))}<div class='two'><input id='en' placeholder='Expense, e.g. rent'><input id='ea' type='number' step='0.01' placeholder='Amount'></div><button onclick='addExp()'>Add expense</button></div>
   <div class='panel'><h3>Business assistant</h3><input id='ask' placeholder='e.g. What should I reorder?'><button class='pri' onclick='askIt()'>Ask</button>${ans?`<div class='panel' style='background:var(--soft)'>${esc(ans)}</div>`:''}<span class='mute' style='font-size:12px'>Answers come from your sales data using keyword matching.</span></div>
   </div>`}

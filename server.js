@@ -276,6 +276,21 @@ function empCust(cur, merge, canEd) { // canEd: the employee may change saved na
   return out;
 }
 
+// Points, spending and visits arrive as changes (inc.cust[key] = {pts, spent, visits}) so tills never overwrite each other.
+function empCustInc(m) {
+  const out = {};
+  if (!isObj(m)) return out;
+  for (const k of Object.keys(m).slice(0, 50)) {
+    const v = m[k]; if (!/^[0-9A-Za-z%+()\-\s.]{3,60}$/.test(k) || !isObj(v)) continue;
+    const p = Number(v.pts) || 0, sp = Number(v.spent) || 0, vi = Number(v.visits) || 0, o = {};
+    if (p && Number.isFinite(p) && p >= -1e6 && p <= 1e4) o.pts = Math.round(p);
+    if (sp && Number.isFinite(sp) && sp > 0 && sp <= 1e5) o.spent = Math.round(sp * 100) / 100;
+    if (vi && Number.isInteger(vi) && vi > 0 && vi <= 5) o.visits = vi;
+    if (Object.keys(o).length) out[k] = o;
+  }
+  return out;
+}
+
 // Gift cards and store credit (pos_gc.cards, keyed by card number). Employees sell gift cards and take them as payment,
 // so they may add cards and change balances, within limits. Only admins can delete a card.
 function empGc(cur, m) {
@@ -315,7 +330,7 @@ function allowed(who, id, cur, op, g) { // g: pos_g, for employees' settings
     if (o) m.orq = o;
     return { merge: m, inc: {} };
   }
-  if (id === 'pos_cust') return { merge: { cust: empCust(cur && cur.cust, merge.cust, rsHas(g, 'ce', who.n)) }, inc: {} };
+  if (id === 'pos_cust') return { merge: { cust: empCust(cur && cur.cust, merge.cust, rsHas(g, 'ce', who.n)) }, inc: { cust: empCustInc(inc.cust) } };
   if (id === 'pos_cpn') return { merge: { c: empCpn(cur && cur.c, merge.c) }, inc: {} };
   if (id === 'pos_gc') return { merge: { cards: empGc(cur && cur.cards, merge.cards) }, inc: {} };
   if (id.startsWith('pos_L_')) return { merge: pick(merge, rsHas(g, 'ed', who.n) ? ['dl', 'price'] : ['dl']), inc: pick(inc, ['stock']) };
@@ -817,6 +832,40 @@ function empCpn(cur, m) {
   return out;
 }
 const mktBusy = new Set();
+async function bdayJob() {
+  const q = (s, a) => pool.query(s, a), g = (await getDoc(q, 'pos_g')) || {}, L = isObj(g.loy) ? g.loy : {}, bd = isObj(L.bd) ? L.bd : { t: 'pts', v: 100 };
+  const t = ['pts', '$', '%'].includes(bd.t) ? bd.t : 'pts', v = Number(bd.v) || 0;
+  if (bd.off || !(v > 0) || (t === '%' && v > 100)) return;
+  const cfg = await mktCfg(q), now = ymOf(cfg.tz, new Date()); if (!now) return;
+  const hr = Number(new Intl.DateTimeFormat('en-US', { timeZone: cfg.tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+  if (hr < 10 || hr >= 18) return; // daytime, store time, so texts aren't sent at night
+  const md = (await getDoc(q, 'pos_mkt')) || {}; // finish birthday messages that didn't go out (sender was busy)
+  for (const [id, c] of Object.entries(md.camps || {})) if (isObj(c) && !c.done && c.by === 'Birthday rewards' && Date.now() - (c.at || 0) < 7 * 864e5) await runCampaign(id);
+  const y = String(now.year), m = String(now.month).padStart(2, '0'), exp = y + '-' + m + '-' + String(new Date(Date.UTC(+y, +m, 0)).getUTCDate()).padStart(2, '0');
+  const offer = t === 'pts' ? v + ' bonus points' : t === '%' ? v + '% off' : '$' + v.toFixed(2).replace(/\.00$/, '') + ' off', made = [];
+  await tx(async q => {
+    const d = (await getDoc(q, 'pos_cust')) || {}, cp = (await getDoc(q, 'pos_cpn')) || {}; d.cust = isObj(d.cust) ? d.cust : {}; cp.c = isObj(cp.c) ? cp.c : {};
+    for (const [k, c] of Object.entries(d.cust)) {
+      if (!isObj(c) || typeof c.dob !== 'string' || c.bdy === y) continue;
+      const mm = /^\d{4}-(\d{2})-\d{2}$/.exec(c.dob); if (!mm || mm[1] !== m) continue;
+      let code; do code = 'BD' + Array.from(crypto.randomBytes(6), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join(''); while (cp.c[code]);
+      let raw = k; try { raw = decodeURIComponent(k); } catch (e) {}
+      cp.c[code] = { k: raw, t, v, min: 0, exp, bd: 1, at: Date.now(), camp: '', seg: 'Birthday' }; c.bdy = y;
+      made.push({ k, cpn: code, ch: consentOn(c.sms) && c.ph ? 'sms' : consentOn(c.eml) && c.em ? 'email' : '' });
+      if (made.length >= 500) break;
+    }
+    if (made.length) { await putDoc(q, 'pos_cust', d); await putDoc(q, 'pos_cpn', cp); }
+  });
+  for (const ch of ['sms', 'email']) {
+    const list = made.filter(x => x.ch === ch).map(x => ({ k: x.k, cpn: x.cpn, offer })); if (!list.length) continue;
+    const id = Date.now().toString(36) + ch[0];
+    const body = ch === 'sms' ? 'Happy birthday, {name}! Enjoy {offer} at {store} this month. Code {code}, valid until {expires}. In store only.' : 'Happy birthday, {name}!\n\nTo celebrate, here\'s {offer} on a visit to {store} this month.\n\nSee you soon!';
+    await tx(async q => { const d = (await getDoc(q, 'pos_mkt')) || {}; d.camps = d.camps || {}; d.camps[id] = { at: Date.now(), by: 'Birthday rewards', ch, name: 'Birthday rewards', subj: 'Happy birthday from {store}', body, list }; await putDoc(q, 'pos_mkt', d); });
+    await runCampaign(id);
+  }
+}
+setInterval(() => forEachBiz(() => bdayJob().catch(e => console.error('birthday', e.message))), 30 * 6e4).unref();
+
 async function runCampaign(id) { // sends one campaign in the background, one message at a time
   if (mktBusy.has(biz())) return; mktBusy.add(biz());
   try {
@@ -1801,7 +1850,14 @@ const routes = {
         for (const f in p.inc) {
           if (!isObj(p.inc[f])) continue;
           t[f] = isObj(t[f]) ? t[f] : {};
-          for (const k in p.inc[f]) { const d = Number(p.inc[f][k]); if (Number.isFinite(d) && d) t[f][k] = (Number(t[f][k]) || 0) + d; }
+          for (const k in p.inc[f]) {
+            if (op.id === 'pos_cust' && f === 'cust' && isObj(p.inc[f][k])) { // a customer's points, spending, visits
+              const c = t[f][k] = isObj(t[f][k]) ? t[f][k] : {};
+              for (const x of ['pts', 'spent', 'visits']) { const d = Number(p.inc[f][k][x]); if (Number.isFinite(d) && d) c[x] = (Number(c[x]) || 0) + d; }
+              c.pts = Math.max(0, Math.round(Number(c.pts) || 0)); c.spent = Math.max(0, Math.round((Number(c.spent) || 0) * 100) / 100); c.visits = Math.max(0, Number(c.visits) || 0);
+              continue;
+            }
+            const d = Number(p.inc[f][k]); if (Number.isFinite(d) && d) t[f][k] = (Number(t[f][k]) || 0) + d; }
         }
         if (JSON.stringify(t) !== JSON.stringify(cur)) {
           await putDoc(q, op.id, t);
