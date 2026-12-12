@@ -212,6 +212,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 .rpsel{display:none}
 @media(max-width:700px){.rptabs{display:none!important}.rpsel{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:13px;font-weight:600}.rpsel select{font-size:16px;font-weight:600}
   .rcgrid{grid-template-columns:1fr!important}.pstack{grid-template-columns:1fr!important}.catrow .mute{display:none}.catrow button{padding:6px 9px;min-width:0}}
+.cmw{display:flex!important;flex-direction:column;gap:8px;text-align:left!important;align-items:stretch!important;border:2px solid #E8A33D!important;background:#FFF6E5!important;color:#4a3300}.cmw b:first-child{font-size:18px}.cmw.ok{border-color:var(--good)!important;background:#ECF8EF!important}.cmok{font-size:16px;font-weight:600;padding:6px 0}.cmok input{width:22px!important;height:22px}
 .paybar .charge:disabled{opacity:1;background:var(--surf);color:var(--mute);border:1px solid var(--line)}
 @media(max-width:700px){
   #nav>button.nmore{display:none!important}#nav>.nmorebtn{display:flex!important}
@@ -588,7 +589,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{if(typeof STG!=='undefined'&&STG){STG=0;stgBar()}window.PODIRTY={};S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave();if(typeof arqSoon==='function')arqSoon()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.bu&&p.bu.q>1?{bu:{n:p.bu.n||'Carton',q:p.bu.q}}:{}),...(Array.isArray(p.vs)&&p.vs.length?{vs:p.vs}:{}),...(+p.mp>0?{mp:+p.mp}:{}),...(p.mps&&Object.keys(p.mps).length?{mps:p.mps}:{}),...(p.dc?{dc:1}:{}),...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],reb:X.reb||[],rebc:X.rebc||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},buyCheap:X.buyCheap?1:0,negOff:X.negOff?1:0,tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.bu&&p.bu.q>1?{bu:{n:p.bu.n||'Carton',q:p.bu.q}}:{}),...(Array.isArray(p.vs)&&p.vs.length?{vs:p.vs}:{}),...(+p.mp>0?{mp:+p.mp}:{}),...(p.mps&&Object.keys(p.mps).length?{mps:p.mps}:{}),...(p.dc?{dc:1}:{}),...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],reb:X.reb||[],rebc:X.rebc||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},buyCheap:X.buyCheap?1:0,negOff:X.negOff?1:0,cardOnlyTerm:X.cardOnlyTerm?1:0,tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
   P.pos_gc={cards:X.gc||{}};
   P.pos_cpn={c:X.cpn||{}};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
@@ -600,7 +601,7 @@ function parts(X){
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),xfq:nn(g.xfq),orq:nn(g.orq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],reb:Array.isArray(g.reb)?g.reb:[],rebc:Array.isArray(g.rebc)?g.rebc:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),rev:nn(g.rev),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),ars:nn(g.ars),buyCheap:g.buyCheap?1:0,negOff:g.negOff?1:0,tip:nn(g.tip),rptm:nn(g.rptm),acct:nn(g.acct),adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),xfq:nn(g.xfq),orq:nn(g.orq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],reb:Array.isArray(g.reb)?g.reb:[],rebc:Array.isArray(g.rebc)?g.rebc:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),rev:nn(g.rev),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),ars:nn(g.ars),buyCheap:g.buyCheap?1:0,negOff:g.negOff?1:0,cardOnlyTerm:g.cardOnlyTerm?1:0,tip:nn(g.tip),rptm:nn(g.rptm),acct:nn(g.acct),adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price),wh=nn(d.wh),ro=nn(d.ro);
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id];const r=ro[p.id];if(r&&r.rp>=0){p.L[l.id].rp=r.rp;if(r.up>r.rp)p.L[l.id].up=r.up}});
@@ -1195,7 +1196,7 @@ const TIP=()=>({on:0,pcts:[15,18,20],...(S.tip||{})});let tipA=0;
 // tips can be limited to chosen staff (S.tip.who = names); no list = everyone
 const tipOk=n=>{const T=TIP();return!!T.on&&(!Array.isArray(T.who)||T.who.includes(n||cashier||(me&&me.n)))};
 const payAmt=(s,m)=>s.pays?s.pays.filter(p=>p.m===m).reduce((a,p)=>a+p.a,0):s.method===m?s.total-(s.ebt||0):0;
-function payModal(){
+function payModal(){if(!document.querySelector('#layer .pay'))CMAN={a:0}; // a fresh payment screen never starts ticked
   camStop();if(snNeed().length){snModal();return}
   if(exCredit){const c=exCredit;exCredit=null;const av=GC()[c]?gcAvail(c):0,due=payDue();if(av>0&&due>0&&!splits.some(p=>p.gc===c)){method='split';splits.push({m:'credit',a:Math.min(av,due),gc:c});if(av>due+.004)toast(money(R2(av-due))+' stays on store credit '+c+'. Give the customer that number.')}}
   const c0=calc(0);if(method==='ebt'&&!c0.elig)method='cash';
@@ -1224,8 +1225,8 @@ function payModal(){
     ${rest>.004?`<div class="row payRest"><span>Rest to pay</span><b>${money(rest)}</b></div><div class="payQ">${['cash','card','split'].map(k=>`<button class="${ebtRest===k?'pri':''}" onclick="ebtRest='${k}';payModal()">${{cash:'Rest in cash',card:'Rest by card',split:'Split the rest'}[k]}</button>`).join('')}</div>`:'<div class="mute">The EBT card covers the whole order.</div>'}`:''}
   ${SP?splitBox(rest):cashDue?`<label class="payLbl" for="tend">Cash received</label><input id="tend" class="payIn" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(tendV)}" oninput="chgDue(${t})">
     <div class="payQ"><button onclick="tend(${t})">Exact ${money(t)}</button>${[5,10,20,50,100].filter(n=>n>=t).slice(0,3).map(n=>`<button onclick="tend(${n})">$${n}</button>`).join('')}</div>
-    <div class="payChg"><span>Change due</span><b id="due">${money(0)}</b></div>`:E?'<div class="payMsg">Run the EBT card'+(rest>.004?(PX?' on your EBT reader, then tap the button below to send the rest to the card terminal.':' and then the card'):'')+(PX?'':' on your reader, then confirm.')+'</div>':method==='split'?'':PX?`<div class="payMsg">${PI.card}<b>${money(cardNow)}</b>Tap the button below to send the amount to the card terminal.</div>`:`<div class="payMsg">${PI.card}<b>${money(dueNow)}</b>Run the card on your reader, then confirm.</div>`}
-  ${tipOk()&&method==='card'&&!SP&&cardNow>.004?tipBox(cardNow):''}
+    <div class="payChg"><span>Change due</span><b id="due">${money(0)}</b></div>`:E?'<div class="payMsg">Run the EBT card'+(rest>.004?(PX?' on your EBT reader, then tap the button below to send the rest to the card terminal.':' and then the card'):'')+(PX?'':' on your reader, then confirm.')+'</div>':method==='split'?'':PX?`<div class="payMsg">${PI.card}<b>${money(cardNow)}</b>Tap the button below to send the amount to the card terminal.</div>`:cardManH(dueNow)}
+  ${E&&cardNow>.004&&!PX?cardManH(cardNow):''}${tipOk()&&method==='card'&&!SP&&cardNow>.004?tipBox(cardNow):''}
   ${needId()?(idValid()||(idOk=null),idBox()):''}
   </div></div>
   <div class="payF"><button onclick="closeM()">Cancel</button><button id="fin" class="pri big" onclick="finish()" disabled>${PX?'Charge '+money(cardNow+tipA)+' on card terminal':'Complete sale'}</button></div>`);
@@ -1250,6 +1251,7 @@ function spAdd(m){
   if(left<=.004){toast('This sale is already fully paid');return}
   if(m==='card'&&v>left+.004){toast('A card payment can\'t be more than what is left: '+money(left));return}
   if(m==='card'&&paxOn()){spCard(v);return}
+  if(m==='card'){if(S.cardOnlyTerm){toast('This register is not connected to the card machine');return}if(!confirm('Key '+money(v)+' into the card machine.\n\nPress OK only after the card machine says APPROVED.'))return;splits.push({m:'card',a:v,card:{man:1}});payModal();return}
   splits.push(m==='cash'?{m,a:Math.min(v,left),t:v}:{m,a:v});payModal()}
 function spDel(i){const p=splits[i];if(!p)return;if(p.card&&paxOn()){if(confirm('Refund this '+money(p.a)+' card payment on the card terminal?'))spUndo(i);return}if(p.m==='card'&&!confirm('Remove this '+money(p.a)+' card payment? If the card was already charged, refund it on the card reader.'))return;splits.splice(i,1);payModal()}
 /* Age check: the customer's photo ID must be scanned. Reads the PDF417 barcode on the back of US and Canadian driver's licences and ID cards (AAMVA). */
@@ -1372,7 +1374,8 @@ function finish(){
   if(SP&&Math.abs(rest-spPaid())>.004){toast('The payments must add up to '+money(rest));return}
   const cardNow=!SP&&(method==='card'||(method==='ebt'&&rest>.004&&ebtRest==='card'))?rest:0;
   if(paxOn()&&cardNow>.004&&!(tCard&&Math.abs(tCard.a-cardNow)<.005)){payTerm(cardNow,tipA);return}
-  const tc=tCard;tCard=null;
+  if(!paxOn()&&cardNow>.004){if(S.cardOnlyTerm){toast('This register is not connected to the card machine');return}if(!cardManOk(cardNow+(method==='card'?tipA:0))){toast('Run the card on the card machine, then tick that it was approved');return}}
+  const tc=tCard||(!paxOn()&&cardNow>.004?{card:{man:1,...(CMAN.auth?{auth:CMAN.auth}:{}),...(CMAN.l4?{l4:CMAN.l4}:{})}}:null);tCard=null;CMAN={a:0};
   const due=cashDueNow(),pays=SP?splits.map(p=>({...p})):null;
   const m=SP?(pays.every(p=>p.m===pays[0].m)?pays[0].m:'split'):method==='ebt'?(rest>.004?ebtRest:'ebt'):method;
   const tendered=SP?r2(pays.reduce((a,p)=>a+(p.t||p.a),0)):due?+$('#tend').value:rest,change=SP?r2(tendered-rest):Math.max(0,tendered-(due||rest));
@@ -1925,7 +1928,8 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
    +setCard('Rebates','Manufacturer rebates paid per unit sold (scan-based buydowns). Profit uses the lower cost, and Reports › Rebates shows what each manufacturer owes you.'+(RBA().length?' <b>'+RBA().length+' running</b>.':''),'<button onclick="rebModal()">Rebates</button>')
    +setCard('Receipt design','Logo, business name, addresses and the message at the bottom.','<button onclick="rcModal()">Receipt design</button>')
    +setCard('Receipt printer','The printer and cash drawer on this computer.','<button onclick="prnModal()">Receipt printer</button>')
-   +setCard('Card terminal (PAX)','Send card amounts to the PAX terminal. Set on each computer.','<button onclick="paxModal()">Card terminal</button>');
+   +setCard('Card terminal (PAX)','Send card amounts to the PAX terminal. Set on each computer.'+(paxOn()?' <b>Connected on this computer.</b>':' <b>Not connected on this computer.</b>'),'<button onclick="paxModal()">Card terminal</button>')
+   +setCard('Card sales on registers without the card machine',S.cardOnlyTerm?'Blocked. Cards can only be taken on registers connected to the card machine.':'Allowed, but the cashier must key the amount into the card machine and tick that it was approved. Shown in Reports › Payments so you can check them against the batch.',`<label class="chk"><input type="checkbox" style="width:auto" ${S.cardOnlyTerm?'checked':''} onchange="if(this.checked)S.cardOnlyTerm=1;else delete S.cardOnlyTerm;stage();render()"> Only take cards through the connected card machine</label>`);
   else if(SETTAB==='labels')body=(srvOn()?eslPanel():'')+setCard('Online selling','WooCommerce, Uber Eats and DoorDash.','<button onclick="onlineModal()">Online selling</button>');
   else if(SETTAB==='account')body=acctPanel()+secPanel();
   else if(SETTAB==='data')body=(srvOn()?setCard('Download a backup','A copy of all your Bill Bex data. Keep one before big changes.','<button onclick="srvExport()">Download a backup</button>'):'')
@@ -1957,7 +1961,7 @@ async function br(path,body){
   const j=await r.json().catch(()=>null);if(!j)throw new Error('The Bill Bex Bridge gave an answer Bill Bex could not read.');
   if(j.ok===false)throw new Error(j.error||j.message||'The card terminal reported a problem.');return j}
 const cardInfo=r=>({l4:r.last4||'',type:r.cardType||'',auth:r.auth||'',ref:r.hostRef||'',txn:r.txn||'',entry:r.entry||''});
-const cardTxt=k=>k?[k.type||'Card',k.l4?'•••• '+k.l4:'',k.auth?'Auth '+k.auth:''].filter(Boolean).join(' · '):'';
+const cardTxt=k=>k?[k.type||'Card',k.l4?'•••• '+k.l4:'',k.auth?'Auth '+k.auth:'',k.man?'keyed on card machine':''].filter(Boolean).join(' · '):'';
 function termWait(a,type){modal(`<b>Card terminal</b><div class="tot">${money(a)}</div>
   <div class="empty">${type==='return'?'Sending the refund to the card terminal. Ask the customer to tap, insert or swipe the card they paid with.':'Sent to the card terminal. Ask the customer to tap, insert or swipe their card.'}<br><br>To cancel, press the red ✕ on the terminal.</div>`)}
 function termMsg(msg,conn){modal(`<b>Card terminal</b><div class="low">${esc(msg)}</div>
@@ -3608,7 +3612,8 @@ function rpTime(){const [a0,a1]=rpRange(),L=rpSold(a0,a1),H=Array.from({length:2
 function rpPay(R){const [a0,a1]=rpRange(),L=rpSold(a0,a1),M={};
   L.forEach(s=>{const m=s.method||'other',x=M[m]=M[m]||{n:0,t:0};x.n++;x.t+=s.total});
   const P=[['Cash',R.pay.cash],['Card',R.pay.card],['EBT',R.pay.ebt],['Gift card / store credit',R.pay.credit]],tipRow=Math.abs(R.tip)>.004?`<tr><td>Card tips (not sales)</td><td class="num">${money(R.tip)}</td></tr><tr><td>Card total incl. tips</td><td class="num">${money(R.pay.card+R.tip)}</td></tr>`:'',tot=P.reduce((a,x)=>a+x[1],0)||1,split=L.filter(s=>(s.pays||s.splits||[]).length>1).length;
-  return`<div class="kpis">${P.map(([n,v])=>`<div class="panel kpi"><span class="mute">${n}</span><b>${money(v)}</b><span class="mute" style="font-size:12px">${(v/tot*100).toFixed(0)}% of money taken</span></div>`).join('')}</div>
+  const man=L.reduce((a,s)=>{const ps=s.pays||[];const v=ps.length?ps.filter(p=>p.m==='card'&&p.card&&p.card.man).reduce((b,p)=>b+p.a,0):(s.card&&s.card.man?(s.total-(s.ebt||0))+(s.tip||0):0);if(v>.004){a.n++;a.t+=v}return a},{n:0,t:0});
+  return`${man.n?`<div class="panel" style="border-left:4px solid #E8A33D;margin-bottom:12px"><b>${man.n} card payment${man.n===1?' was':'s were'} keyed into the card machine by hand: ${money(man.t)}</b><div class="mute" style="font-size:13px">These registers weren't connected to the card machine, so the cashier confirmed each one. Check this total against your card machine's batch report.</div></div>`:''}<div class="kpis">${P.map(([n,v])=>`<div class="panel kpi"><span class="mute">${n}</span><b>${money(v)}</b><span class="mute" style="font-size:12px">${(v/tot*100).toFixed(0)}% of money taken</span></div>`).join('')}</div>
   <div class="vgrid"><div class="panel span2 scroll"><b>Orders by how they were paid</b><table><thead><tr><th>Paid by</th><th class="num">Orders</th><th class="num">Total</th><th class="num">Average</th></tr></thead><tbody>
    ${Object.entries(M).sort((a,b)=>b[1].t-a[1].t).map(([m,x])=>`<tr><td>${esc(m)}</td><td class="num">${x.n}</td><td class="num">${money(x.t)}</td><td class="num">${money(x.t/x.n)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No sales in this period.</td></tr>'}</tbody></table></div>
   <div class="panel"><b>Money taken</b><table><tbody>${P.map(([n,v])=>`<tr><td>${n}</td><td class="num">${money(v)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="num"><b>${money(tot===1&&!P.some(x=>x[1])?0:P.reduce((a,x)=>a+x[1],0))}</b></td></tr>${tipRow}</tbody></table>${split?`<span class="mute" style="font-size:12px">${split} split payment${split===1?'':'s'}</span>`:''}<span class="mute" style="font-size:12px">After refunds and returns.</span></div></div>`}
@@ -4132,7 +4137,17 @@ function sellV2(){
       <div class="grand"><span>Total</span><span>${money(c.total)}</span></div>
       ${charge}</div>
   </aside></div>`}
-function chk(){const b=$('#fin');if(!b)return;const t=cashDueNow(),d=payDue(),sp=isSplit()&&d>.004;b.disabled=!((!needId()||idValid())&&(sp?Math.abs(d-spPaid())<=.004:(!t||(+($('#tend')||{}).value||0)+0.001>=t)))}
+// Card payments on a register that isn't connected to the card machine (no PAX set up here): Bill Bex can't see the
+// result, so the cashier keys the amount into the card machine and ticks that it was approved. Sales are marked card.man.
+let CMAN={a:0}; // the amount the cashier confirmed, with optional approval code and last 4 digits
+function cardManDue(){if(paxOn()||!$('#fin'))return 0;const c=calc(curEbt()),rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004;const n=!SP&&(method==='card'||(method==='ebt'&&rest>.004&&ebtRest==='card'))?rest:0;return n>.004?R2(n+(method==='card'?tipA:0)):0}
+const cardManOk=a=>!S.cardOnlyTerm&&CMAN.a>0&&Math.abs(CMAN.a-a)<.005;
+function cardManH(a){if(S.cardOnlyTerm)return`<div class="payMsg cmw"><b>Card can't be taken on this register</b>This register isn't connected to the card machine, and your settings only allow cards through the connected card machine. Ask an admin to connect it in Settings › Payments and receipts › Card terminal, or take another payment method.</div>`;
+  const amt=R2(a+(method==='card'?tipA:0)),ok=cardManOk(amt);
+  return`<div class="payMsg cmw ${ok?'ok':''}"><b>Key ${money(amt)} into the card machine</b>This register isn't connected to the card machine, so Bill Bex can't see if the card went through. Charge the card on the machine first.
+  <label class="chk cmok"><input id="cmok" type="checkbox" style="width:auto" ${ok?'checked':''} onchange="CMAN=this.checked?{a:${amt},auth:($('#cmau')||{}).value||'',l4:($('#cml4')||{}).value||''}:{a:0};chk();this.closest('.cmw').classList.toggle('ok',this.checked)"> The card machine approved <b>${money(amt)}</b></label>
+  <div class="two"><input id="cmau" maxlength="12" placeholder="Approval code (optional)" aria-label="Approval code" value="${esc(CMAN.auth||'')}" oninput="if(CMAN.a)CMAN.auth=this.value.trim()"><input id="cml4" maxlength="4" inputmode="numeric" placeholder="Last 4 digits (optional)" aria-label="Last 4 digits of the card" value="${esc(CMAN.l4||'')}" oninput="this.value=this.value.replace(/\D/g,'');if(CMAN.a)CMAN.l4=this.value"></div></div>`}
+function chk(){const b=$('#fin');if(!b)return;const t=cashDueNow(),d=payDue(),sp=isSplit()&&d>.004,cm=cardManDue();b.disabled=!((!needId()||idValid())&&(!cm||cardManOk(cm))&&(sp?Math.abs(d-spPaid())<=.004:(!t||(+($('#tend')||{}).value||0)+0.001>=t)))}
 const poNo=()=>Math.max(0,...S.pos.map(p=>p.no))+1;
 const poGet=no=>S.pos.find(p=>p.no===no);
 function makePOs(){const g={};(window.REO||[]).filter(r=>canOrder(r.p)).forEach(r=>{const s=pickSup(r.p);(g[s]=g[s]||[]).push(poLn(r.p,r.qty,s))});
