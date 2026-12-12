@@ -213,6 +213,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 @media(max-width:700px){.rptabs{display:none!important}.rpsel{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:13px;font-weight:600}.rpsel select{font-size:16px;font-weight:600}
   .rcgrid{grid-template-columns:1fr!important}.pstack{grid-template-columns:1fr!important}.catrow .mute{display:none}.catrow button{padding:6px 9px;min-width:0}}
 .cmw{display:flex!important;flex-direction:column;gap:8px;text-align:left!important;align-items:stretch!important;border:2px solid #E8A33D!important;background:#FFF6E5!important;color:#4a3300}.cmw b:first-child{font-size:18px}.cmw.ok{border-color:var(--good)!important;background:#ECF8EF!important}.cmok{font-size:16px;font-weight:600;padding:6px 0}.cmok input{width:22px!important;height:22px}
+.rtog{order:2;display:inline-flex!important;align-items:center;gap:5px;font-size:12.5px!important;font-weight:700;padding:6px 10px!important;border-radius:999px!important;background:var(--surf)!important;color:var(--mute)!important;border:1px solid var(--line)!important;box-shadow:none!important;width:auto!important;flex:none;white-space:nowrap}.rtog svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8}.rtog.on{background:#E9F7EE!important;color:#17803d!important;border-color:#9fd8b2!important}
+.payRc{padding:4px 18px 0;justify-content:flex-end;font-size:14px}
 .paybar .charge:disabled{opacity:1;background:var(--surf);color:var(--mute);border:1px solid var(--line)}
 @media(max-width:700px){
   #nav>button.nmore{display:none!important}#nav>.nmorebtn{display:flex!important}
@@ -1196,7 +1198,7 @@ const TIP=()=>({on:0,pcts:[15,18,20],...(S.tip||{})});let tipA=0;
 // tips can be limited to chosen staff (S.tip.who = names); no list = everyone
 const tipOk=n=>{const T=TIP();return!!T.on&&(!Array.isArray(T.who)||T.who.includes(n||cashier||(me&&me.n)))};
 const payAmt=(s,m)=>s.pays?s.pays.filter(p=>p.m===m).reduce((a,p)=>a+p.a,0):s.method===m?s.total-(s.ebt||0):0;
-function payModal(){if(!document.querySelector('#layer .pay'))CMAN={a:0}; // a fresh payment screen never starts ticked
+function payModal(){if(!document.querySelector('#layer .pay')){CMAN={a:0};rcOne=null} // a fresh payment screen never starts ticked
   camStop();if(snNeed().length){snModal();return}
   if(exCredit){const c=exCredit;exCredit=null;const av=GC()[c]?gcAvail(c):0,due=payDue();if(av>0&&due>0&&!splits.some(p=>p.gc===c)){method='split';splits.push({m:'credit',a:Math.min(av,due),gc:c});if(av>due+.004)toast(money(R2(av-due))+' stays on store credit '+c+'. Give the customer that number.')}}
   const c0=calc(0);if(method==='ebt'&&!c0.elig)method='cash';
@@ -1229,6 +1231,7 @@ function payModal(){if(!document.querySelector('#layer .pay'))CMAN={a:0}; // a f
   ${E&&cardNow>.004&&!PX?cardManH(cardNow):''}${tipOk()&&method==='card'&&!SP&&cardNow>.004?tipBox(cardNow):''}
   ${needId()?(idValid()||(idOk=null),idBox()):''}
   </div></div>
+  ${prnOn()?`<label class="chk payRc"><input type="checkbox" style="width:auto" ${(rcOne!=null?rcOne:rAuto())?'checked':''} onchange="rcOne=this.checked"> Print receipt</label>`:''}
   <div class="payF"><button onclick="closeM()">Cancel</button><button id="fin" class="pri big" onclick="finish()" disabled>${PX?'Charge '+money(cardNow+tipA)+' on card terminal':'Complete sale'}</button></div>`);
   if(tendV&&$('#tend'))chgDue(cashDueNow());
   chk();
@@ -1394,7 +1397,7 @@ function finish(){
     if(!cu.mc)cu.mc=mcMake();cu.visits++;cu.last=Date.now();const t1=tierOf(cu);if(t1&&(!t0||t1.min>t0.min))tierUp=t1}
   gcApply(sale);S.sales.push(sale);save();cart=[];disc={type:'%',val:0};cust='';pcR='';
   receipt(sale,true);render();if(tierUp)setTimeout(()=>toast('🎉 Customer reached '+tierUp.n+' member level!'),400);revAsk(sale);
-  const cashIn=payAmt(sale,'cash')>0||sale.change>0;if(prnOn()&&PRN.auto)prnSale(sale,PRN.drawer&&cashIn);else if(cashIn)drawerOpen();
+  const cashIn=payAmt(sale,'cash')>0||sale.change>0,pr=rcOne!=null?rcOne:rAuto();rcOne=null;if(prnOn()&&pr)prnSale(sale,PRN.drawer&&cashIn);else if(cashIn)drawerOpen();
   dispSend({total:sale.total,change:sale.change});
 }
 // Gift receipt: same header and footer, items and quantities only, no prices or payment details
@@ -2020,6 +2023,11 @@ async function paxSave(){
 /* ---- This till's card terminal and printer settings, kept in Bill Bex too ----
    Each till (device) has its own: an admin can see and change them for every store in Settings > Devices,
    and a till gets them back from Bill Bex if Chrome's data is cleared. Bill Bex's copy wins when the till starts. */
+// Printing a receipt after each sale: the switch on the register (kept on this device, so a cashier can change it),
+// else the printer settings. rcOne is this sale's choice on the payment screen (null = follow the switch).
+let rcOne=null;
+const rAuto=()=>{try{const v=localStorage.getItem('till-rauto');if(v==='1'||v==='0')return v==='1'}catch(e){}return!!PRN.auto};
+function rAutoSet(on){try{localStorage.setItem('till-rauto',on?'1':'0')}catch(e){}if(on&&!prnOn())toast('No receipt printer is set up on this register yet. An admin can set one up in Settings › Payments and receipts › Receipt printer');else toast(on?'Receipts will print after every sale':'Receipts won\'t print. Reprint any sale from More › Reprint receipt');render()}
 function hwApply(){try{const h=SRV&&SRV.dev&&SRV.dev.hw;if(!h)return;
   if(h.pax){PAX={...PAX,...h.pax};localStorage.setItem('till-pax',JSON.stringify(PAX))}
   if(h.prn){PRN={...PRN,...h.prn};localStorage.setItem('till-prn',JSON.stringify(PRN))}}catch(e){}}
@@ -2283,7 +2291,7 @@ async function prnModal(){const P=PRN;let list=[];
   <label class="f" for="prpin">Cash drawer connector</label><select id="prpin"><option value="2" ${P.pin!=5?'selected':''}>Pin 2 (most drawers)</option><option value="5" ${P.pin==5?'selected':''}>Pin 5 (try this if the drawer doesn't open)</option></select>
   <div class="two"><button onclick="prnSave(1)">Print a test</button><button onclick="prnSave(2)">Open drawer</button></div>
   <button class="pri big" onclick="prnSave(0)">Save</button><button onclick="closeM()">Close</button>`}
-function prnKeep(){const v=id=>{const e=$(id);return e?e.value:null};PRN={...PRN,on:$('#pron')&&$('#pron').checked?1:0,lang:v('#prlg')||PRN.lang,...(v('#prnm')!=null?{name:v('#prnm')}:{}),...(v('#prip')!=null?{ip:v('#prip').trim(),port:parseInt(v('#prpt'))||9100}:{}),...(v('#prcid')!=null?{cid:v('#prcid')}:{}),w:+(v('#prw')||PRN.w)||48,auto:$('#pra')&&$('#pra').checked?1:0,drawer:$('#prd')&&$('#prd').checked?1:0,pin:+(v('#prpin')||PRN.pin)||2};try{localStorage.setItem('till-prn',JSON.stringify(PRN))}catch(e){}}
+function prnKeep(){try{if($('#pra'))localStorage.removeItem('till-rauto')}catch(e){}const v=id=>{const e=$(id);return e?e.value:null};PRN={...PRN,on:$('#pron')&&$('#pron').checked?1:0,lang:v('#prlg')||PRN.lang,...(v('#prnm')!=null?{name:v('#prnm')}:{}),...(v('#prip')!=null?{ip:v('#prip').trim(),port:parseInt(v('#prpt'))||9100}:{}),...(v('#prcid')!=null?{cid:v('#prcid')}:{}),w:+(v('#prw')||PRN.w)||48,auto:$('#pra')&&$('#pra').checked?1:0,drawer:$('#prd')&&$('#prd').checked?1:0,pin:+(v('#prpin')||PRN.pin)||2};try{localStorage.setItem('till-prn',JSON.stringify(PRN))}catch(e){}}
 function prnCloudHelp(id){const u=location.origin+'/cloudprnt?k='+encodeURIComponent(id)+(BIZ&&BIZ!=='main'?'&b='+encodeURIComponent(BIZ):''),e=location.origin+'/epson-sdp?k='+encodeURIComponent(id)+(BIZ&&BIZ!=='main'?'&b='+encodeURIComponent(BIZ):'');
   return`<div class="panel" style="padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:6px"><b>Put this address into the printer</b>
   <div><b>Star (CloudPRNT)</b>: open the printer's web page (type its IP in a browser), go to <b>CloudPRNT</b>, turn it on and paste:<br><code style="word-break:break-all">${esc(u)}</code><br>Polling: 5 seconds.</div>
@@ -4117,7 +4125,7 @@ function sellV2(){
     <div class="paybar">${charge}</div>
   </section>
   <aside class="sale" aria-label="Current sale">
-    <div class="sh"><div><b>Current sale</b><div class="mute">Receipt #${S.receiptNo+1}${cust?' · '+esc(cust)+(tierOf(S.cust[cust])?' · ★ '+esc(tierOf(S.cust[cust]).n):'')+' · '+pts(cust)+' pts':''}</div>${cust?greetH():''}</div>${S.held.length?`<a href="#" style="color:var(--acc);font-weight:600;font-size:14px" onclick="heldModal();return false">${S.held.length} on hold</a>`:''}</div>
+    <div class="sh"><button class="rtog ${rAuto()&&prnOn()?'on':''}" onclick="rAutoSet(!rAuto())" title="${prnOn()?'Print a receipt after every sale on this register':'No receipt printer set up on this register'}" aria-pressed="${rAuto()?'true':'false'}" aria-label="Print receipts after every sale: ${rAuto()?'on':'off'}"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>${rAuto()?'Receipts on':'Receipts off'}</button><div><b>Current sale</b><div class="mute">Receipt #${S.receiptNo+1}${cust?' · '+esc(cust)+(tierOf(S.cust[cust])?' · ★ '+esc(tierOf(S.cust[cust]).n):'')+' · '+pts(cust)+' pts':''}</div>${cust?greetH():''}</div>${S.held.length?`<a href="#" style="color:var(--acc);font-weight:600;font-size:14px" onclick="heldModal();return false">${S.held.length} on hold</a>`:''}</div>
     <div class="stools">
       <button class="${sxOpen==='cust'||cust?'on':''}" onclick="sxToggle('cust')">${IK.user}Customer</button>
       <button class="${sxOpen==='disc'||disc.val?'on':''}" onclick="sxToggle('disc')">${IK.tag}Discount</button>
