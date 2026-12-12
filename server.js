@@ -172,7 +172,7 @@ function empXfer(who, cur, q) {
 // Employees ticked "Add and edit items" (pos_g.rset.ed) may add items and change item details.
 // They cannot delete items, change pictures, or touch stock (stock lives in pos_L_ and is not changed here).
 // Unit costs: kept as they are unless the employee may also see costs. New items without a cost get 55% of price.
-const ITEM_KEYS = ['name', 'cat', 'base', 'sup', 'tags', 'bc', 'pk', 'nt', 'nd', 'na', 'tx', 'ebt', 'web', 'ch', 'wp', 'desc', 'meta', 'vg', 'vn', 'min', 'sn', 'bu', 'vs', 'dc'];
+const ITEM_KEYS = ['name', 'cat', 'base', 'sup', 'tags', 'bc', 'pk', 'nt', 'nd', 'na', 'tx', 'ebt', 'web', 'ch', 'wp', 'desc', 'meta', 'vg', 'vn', 'min', 'sn', 'bu', 'vs', 'dc', 'mp'];
 function empItems(who, cur, list) {
   if (!rsHas(cur, 'ed', who.n) || !Array.isArray(list)) return null;
   const old = (Array.isArray(cur.products) ? cur.products : []).filter(isObj), byId = new Map(old.map(p => [p.id, p])), costOk = rsHas(cur, 'cs', who.n);
@@ -291,6 +291,7 @@ function empCustInc(m) {
     if (sp && Number.isFinite(sp) && sp > 0 && sp <= 1e5) o.spent = Math.round(sp * 100) / 100;
     if (vi && Number.isInteger(vi) && vi > 0 && vi <= 5) o.visits = vi;
     if (isObj(v.pc)) { const pc = {}; for (const id of Object.keys(v.pc).slice(0, 10)) { const d = Number(v.pc[id]); if (/^[0-9a-z]{1,20}$/i.test(id) && Number.isInteger(d) && d >= -200 && d <= 50 && d) pc[id] = d; } if (Object.keys(pc).length) o.pc = pc; }
+    for (const f of ['ys', 'sv']) if (isObj(v[f])) { const m = {}; for (const y of Object.keys(v[f]).slice(0, 3)) { const d = Number(v[f][y]); if (/^20\d\d$/.test(y) && Number.isFinite(d) && d && d >= -1e5 && d <= 1e5) m[y] = Math.round(d * 100) / 100; } if (Object.keys(m).length) o[f] = m; }
     if (Object.keys(o).length) out[k] = o;
   }
   return out;
@@ -996,15 +997,16 @@ async function loyCtx(q) {
   return { g, L, need: Number(L.need) || 100, val: Number(L.val) || 5, months: L.exp == null ? 12 : Number(L.exp) || 0, since: Number(L.since) || Date.parse('2026-12-11T08:00:00Z'),
     tiers: (Array.isArray(L.tiers) ? L.tiers : []).filter(t => isObj(t) && t.n && t.min > 0).sort((a, b) => a.min - b.min),
     pcs: (Array.isArray(L.pc) ? L.pc : []).filter(x => isObj(x) && x.id && x.n && Number(x.need) > 1),
-    ref: { on: 0, give: 100, get: 50, min: 5, ...(isObj(L.ref) ? L.ref : {}) } };
+    ref: { on: 0, give: 100, get: 50, min: 5, ...(isObj(L.ref) ? L.ref : {}) }, tby: L.tby === 'year' ? 'year' : 'life' };
 }
 function loyOf(X, c) {
   let expAt = 0; if (X.months && c.last) { const d = new Date(Math.max(Number(c.last), X.since)); d.setMonth(d.getMonth() + X.months); expAt = d.getTime(); }
-  const pts = expAt && Date.now() > expAt ? 0 : Math.max(0, Math.round(Number(c.pts) || 0)), spent = Number(c.spent) || 0;
-  let tier = null; X.tiers.forEach(t => { if (spent >= t.min - .004) tier = t; });
-  const next = X.tiers.find(t => spent < t.min - .004) || null;
+  const pts = expAt && Date.now() > expAt ? 0 : Math.max(0, Math.round(Number(c.pts) || 0)), yr = new Date().getFullYear(), ys = y => Number(isObj(c.ys) ? c.ys[y] : 0) || 0;
+  const spent = X.tby === 'year' ? ys(yr) : Number(c.spent) || 0, keep = X.tby === 'year' ? Math.max(ys(yr), ys(yr - 1)) : spent; // a level reached last year is kept all this year
+  let tier = null; X.tiers.forEach(t => { if (keep >= t.min - .004) tier = t; });
+  const next = X.tiers.find(t => t.min > ((tier && tier.min) || 0) && spent < t.min - .004) || null, saved = Number(isObj(c.sv) ? c.sv[yr] : 0) || 0; const keepTo = tier ? (ys(yr) >= tier.min - .004 ? yr + 1 : yr) : 0;
   const pc = X.pcs.map(x => ({ id: x.id, n: String(x.n), need: Number(x.need), have: Math.max(0, Math.floor(Number(isObj(c.pc) ? c.pc[x.id] : 0) || 0)) }));
-  return { pts, expAt, spent, tier, next, pc };
+  return { pts, expAt, spent, tier, next, pc, saved, yr, keepTo, byYear: X.tby === 'year' };
 }
 const loyMoney = v => '$' + (Math.round(v * 100) / 100).toFixed(2).replace(/\.00$/, '');
 const offerTxt = (t, v) => t === 'pts' ? v + ' bonus points' : t === '%' ? v + '% off' : loyMoney(v) + ' off';
@@ -1046,7 +1048,7 @@ async function autoJob() {
       let body, subj, name;
       if (kind === 'wel') { name = 'Welcome'; subj = 'Welcome to {store} rewards'; body = 'Welcome to {store} rewards, {name}! ' + (code ? "Here's {offer} on your next visit. Code {code}, valid until {expires}." : 'Give your number at the counter to earn points.'); }
       else if (kind === 'wb') { name = 'We miss you'; subj = 'We miss you at {store}'; body = '{name}, we miss you at {store}! ' + (code ? "Here's {offer} on your next visit. Code {code}, valid until {expires}." : 'Come and see us soon.'); }
-      else if (kind === 'tier') { name = 'New level'; subj = "You're a " + lo.tier.n + ' member'; body = "Congrats {name}, you're now a " + lo.tier.n + ' member at {store}!' + (Number(lo.tier.x) > 1 ? ' You earn ' + lo.tier.x + 'x points' + (Number(lo.tier.pct) > 0 ? ' and get ' + lo.tier.pct + '% off.' : '.') : Number(lo.tier.pct) > 0 ? ' You get ' + lo.tier.pct + '% off.' : ''); }
+      else if (kind === 'tier') { name = 'New level'; subj = "You're a " + lo.tier.n + ' member'; body = "Congrats {name}, you're now a " + lo.tier.n + ' member at {store}!' + (Number(lo.tier.x) > 1 ? ' You earn ' + lo.tier.x + 'x points' + (Number(lo.tier.pct) > 0 ? ' and get ' + lo.tier.pct + '% off.' : '.') : Number(lo.tier.pct) > 0 ? ' You get ' + lo.tier.pct + '% off.' : ''); + (lo.tier.pk ? ' Your perk: ' + lo.tier.pk + '.' : ''); }
       else { name = 'Almost there'; subj = 'Almost there at {store}'; const p = lo.pc.find(p => p.have === p.need - 1);
         body = p ? '{name}, one more on your ' + p.n + ' and the next one is free at {store}!' : '{name}, you\'re only ' + (X.need - lo.pts) + ' points from ' + loyMoney(X.val) + ' off at {store}!'; }
       const gk = ch + '|' + name + '|' + body, gr = groups.get(gk) || { ch, name, subj, body, list: [] };
@@ -1136,7 +1138,9 @@ async function mePage(req, res, url) {
   const locN = id => ((X.g.locs || []).find(l => l.id === id) || {}).name || '', fd = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: cfg.tz });
   const card = (h, b) => `<div class="c" style="margin-top:12px"><b>${h}</b>${b}</div>`;
   const body = `<h1>Hi${c.nm ? ', ' + esch(String(c.nm).split(' ')[0]) : ''}!</h1><p>${esch(cfg.name)} rewards</p>`
-    + card('Points', `<div style="font-size:34px;font-weight:800">${lo.pts}</div><div>${lo.pts >= X.need ? 'Enough for ' + loyMoney(X.val) + ' off. Ask at the counter.' : (X.need - lo.pts) + ' more for ' + loyMoney(X.val) + ' off.'}</div>${lo.expAt && lo.pts ? '<small>Points expire ' + fd(lo.expAt) + '. Every purchase moves this date.</small>' : ''}${lo.tier ? '<div><b>' + esch(lo.tier.n) + ' member</b>' + (Number(lo.tier.x) > 1 ? ' · ' + lo.tier.x + 'x points' : '') + (Number(lo.tier.pct) > 0 ? ' · ' + lo.tier.pct + '% off' : '') + '</div>' : ''}${lo.next ? '<small>' + loyMoney(lo.next.min - lo.spent) + ' more spending to reach ' + esch(lo.next.n) + '.</small>' : ''}`)
+    + card('Points', `<div style="font-size:34px;font-weight:800">${lo.pts}</div><div>${lo.pts >= X.need ? 'Enough for ' + loyMoney(X.val) + ' off. Ask at the counter.' : (X.need - lo.pts) + ' more for ' + loyMoney(X.val) + ' off.'}</div>${lo.expAt && lo.pts ? '<small>Points expire ' + fd(lo.expAt) + '. Every purchase moves this date.</small>' : ''}`)
+    + (lo.tier || lo.next ? card('Member level', `${lo.tier ? '<div style="font-size:26px;font-weight:800">★ ' + esch(lo.tier.n) + '</div><div>' + [Number(lo.tier.x) > 1 ? lo.tier.x + 'x points' : '', Number(lo.tier.pct) > 0 ? lo.tier.pct + '% off' : '', lo.tier.pk ? esch(lo.tier.pk) : ''].filter(Boolean).join(' · ') + '</div>' : ''}${lo.next ? `<div style="margin-top:8px;height:10px;border-radius:6px;background:#eee;overflow:hidden"><div style="height:100%;width:${Math.min(100, Math.round(lo.spent / lo.next.min * 100))}%;background:#FF5A1F"></div></div><small>Spend ${loyMoney(lo.next.min - lo.spent)} more${lo.byYear ? ' this year' : ''} to reach ${esch(lo.next.n)}.</small>` : ''}${lo.byYear && lo.tier ? '<br><small>You keep ' + esch(lo.tier.n) + ' until the end of ' + lo.keepTo + '.</small>' : ''}`) : '')
+    + (lo.saved > .004 ? card('Your savings', `<div style="font-size:30px;font-weight:800">${loyMoney(lo.saved)}</div><div>saved as a member in ${lo.yr}</div>`) : '')
     + (lo.pc.length ? card('Punch cards', lo.pc.map(p => `<div>${esch(p.n)}: <b>${Math.min(p.have, p.need)} of ${p.need}</b>${p.have >= p.need ? ' · your next one is free!' : ''}</div><div style="display:flex;gap:4px;flex-wrap:wrap">${Array.from({ length: p.need }, (_, i) => `<span style="width:22px;height:22px;border-radius:50%;border:2px solid #FF5A1F;background:${i < p.have ? '#FF5A1F' : '#fff'}"></span>`).join('')}</div>`).join('')) : '')
     + (cps.length ? card('Your rewards', cps.map(([code, x]) => `<div>${x.bd ? '🎂 ' : '🎟 '}<b>${esch(offerTxt(x.t, x.v))}</b>${x.min ? ' when you spend ' + loyMoney(x.min) : ''}${x.exp ? ' · until ' + fd(x.exp + 'T12:00:00') : ''}<br><small>Code ${esch(code)}. Applied automatically when you give your number.</small></div>`).join('')) : '')
     + card('Member card', `<small>Show this at the counter to be scanned.</small>${c128svg('BBM' + c.mc)}<div style="text-align:center;letter-spacing:.15em">BBM${esch(c.mc)}</div>`)
@@ -2082,6 +2086,7 @@ const routes = {
               const c = t[f][k] = isObj(t[f][k]) ? t[f][k] : {};
               for (const x of ['pts', 'spent', 'visits']) { const d = Number(p.inc[f][k][x]); if (Number.isFinite(d) && d) c[x] = (Number(c[x]) || 0) + d; }
               if (isObj(p.inc[f][k].pc)) { c.pc = isObj(c.pc) ? c.pc : {}; for (const id in p.inc[f][k].pc) { const d = Number(p.inc[f][k].pc[id]); if (Number.isFinite(d) && d) c.pc[id] = Math.max(0, Math.round((Number(c.pc[id]) || 0) + d)); } }
+              for (const yf of ['ys', 'sv']) if (isObj(p.inc[f][k][yf])) { c[yf] = isObj(c[yf]) ? c[yf] : {}; for (const y in p.inc[f][k][yf]) { const d = Number(p.inc[f][k][yf][y]); if (/^20\d\d$/.test(y) && Number.isFinite(d) && d) c[yf][y] = Math.max(0, Math.round(((Number(c[yf][y]) || 0) + d) * 100) / 100); } }
               c.pts = Math.max(0, Math.round(Number(c.pts) || 0)); c.spent = Math.max(0, Math.round((Number(c.spent) || 0) * 100) / 100); c.visits = Math.max(0, Number(c.visits) || 0);
               continue;
             }

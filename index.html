@@ -110,6 +110,9 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 .receipt .rmeta+.rmeta{margin-top:0}
 .receipt .rtot{font-size:16px;margin-top:4px}
 .receipt .rpts{text-align:center;font-size:12px;margin-top:10px}
+.rmem{text-align:center;font-size:13px;margin-top:10px;line-height:1.5}
+.greet{margin-top:6px;display:flex;flex-direction:column;gap:1px;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--tc,var(--acc)) 13%,transparent);border-left:4px solid var(--tc,var(--acc));font-size:13px}.greet b{font-size:15px}
+.mjoin{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;background:#FFF6C2;color:#5c4400;font-size:14px;margin-bottom:6px}.mjoin a{color:#5c4400;font-weight:700}
 .receipt .rfoot{text-align:center;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:13px;margin-top:12px;font-weight:600}
 .ipage{position:fixed;top:0;right:0;bottom:0;left:88px;background:var(--bg);z-index:20;overflow:auto}
 .ipage .in{max-width:1100px;margin:0 auto;padding:20px 24px 0}
@@ -566,7 +569,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{if(typeof STG!=='undefined'&&STG){STG=0;stgBar()}window.PODIRTY={};S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave();if(typeof arqSoon==='function')arqSoon()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.bu&&p.bu.q>1?{bu:{n:p.bu.n||'Carton',q:p.bu.q}}:{}),...(Array.isArray(p.vs)&&p.vs.length?{vs:p.vs}:{}),...(p.dc?{dc:1}:{}),...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],reb:X.reb||[],rebc:X.rebc||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},buyCheap:X.buyCheap?1:0,tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.bu&&p.bu.q>1?{bu:{n:p.bu.n||'Carton',q:p.bu.q}}:{}),...(Array.isArray(p.vs)&&p.vs.length?{vs:p.vs}:{}),...(+p.mp>0?{mp:+p.mp}:{}),...(p.dc?{dc:1}:{}),...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],reb:X.reb||[],rebc:X.rebc||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},buyCheap:X.buyCheap?1:0,tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
   P.pos_gc={cards:X.gc||{}};
   P.pos_cpn={c:X.cpn||{}};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
@@ -1032,9 +1035,10 @@ async function srvPush(){
     for(const id in P){const a=last[id]||{},b=P[id],op={id};
       if(id.startsWith('pos_L_')){const sa=a.stock||{},sb=b.stock||{},inc={};new Set([...Object.keys(sa),...Object.keys(sb)]).forEach(k=>{const d=(sb[k]||0)-(sa[k]||0);if(d)inc[k]=d});
         if(Object.keys(inc).length)op.inc={stock:inc};const m=ddiff({...a,stock:0},{...b,stock:0});if(m)op.merge=m}
-      else if(id==='pos_cust'){const ca=a.cust||{},cb=b.cust||{},inc={},NUM=['pts','spent','visits'],strip=o=>{const x={};for(const k in o){const v={...(o[k]||{})};NUM.forEach(f=>delete v[f]);delete v.pc;x[k]=v}return x};
+      else if(id==='pos_cust'){const ca=a.cust||{},cb=b.cust||{},inc={},NUM=['pts','spent','visits'],strip=o=>{const x={};for(const k in o){const v={...(o[k]||{})};NUM.forEach(f=>delete v[f]);delete v.pc;delete v.ys;delete v.sv;x[k]=v}return x};
         for(const k in cb){const A=ca[k]||{},B=cb[k]||{},d={};NUM.forEach(f=>{const v=(+B[f]||0)-(+A[f]||0);if(Math.abs(v)>1e-9)d[f]=f==='spent'?r2(v):v});
           const pa=A.pc||{},pb=B.pc||{},pd={};new Set([...Object.keys(pa),...Object.keys(pb)]).forEach(i=>{const v=(+pb[i]||0)-(+pa[i]||0);if(v)pd[i]=v});if(Object.keys(pd).length)d.pc=pd;
+          ['ys','sv'].forEach(f=>{const ya=A[f]||{},yb=B[f]||{},yd={};new Set([...Object.keys(ya),...Object.keys(yb)]).forEach(y=>{const v=r2((+yb[y]||0)-(+ya[y]||0));if(Math.abs(v)>.004)yd[y]=v});if(Object.keys(yd).length)d[f]=yd});
           if(Object.keys(d).length)inc[k]=d}
         if(Object.keys(inc).length)op.inc={cust:inc};const m=ddiff({cust:strip(ca)},{cust:strip(cb)});if(m)op.merge=m}
       else{const m=ddiff(a,b);if(m)op.merge=m}
@@ -1060,7 +1064,7 @@ const noDisc=id=>{const p=S.products.find(x=>x.id===id);return!!(p&&p.nd)};
 const r2=v=>Math.round(v*100)/100;
 function calc(e){
   const P=id=>S.products.find(x=>x.id===id)||{},xa=disc.cpn&&disc.xa,ln=cart.map(l=>{const p=l.gc?{nd:1,tx:1}:P(l.id);return{a:l.price*l.qty,nd:!!p.nd||!!(xa&&!l.gc&&!p.na),tx:!!p.tx,ebt:!!p.ebt,pd:0}});
-  const promos=promoCalc(ln);{let ca=0;cart.forEach((l,i)=>{if(!(l.ck>0&&l.ckq>1&&l.ckp>0))return;const n=Math.min(l.ck,Math.floor(l.qty/l.ckq)),off=Math.min(n*(l.ckq*l.price-l.ckp),ln[i].a-ln[i].pd);if(off>.004){ln[i].pd+=off;ca+=off}});if(ca>.004)promos.push({n:'Carton price',a:R2(ca)})}let pcA=0;{const x=pcR&&PCS().find(y=>y.id===pcR);if(x&&pcCanUse(x)){let bi=-1,bp=0;cart.forEach((l,i)=>{if(!l.gc&&pcHit(x,l.id)&&l.price>bp&&ln[i].a-ln[i].pd>.004){bp=l.price;bi=i}});
+  const promos=promoCalc(ln);{let ca=0;cart.forEach((l,i)=>{if(!(l.ck>0&&l.ckq>1&&l.ckp>0))return;const n=Math.min(l.ck,Math.floor(l.qty/l.ckq)),off=Math.min(n*(l.ckq*l.price-l.ckp),ln[i].a-ln[i].pd);if(off>.004){ln[i].pd+=off;ca+=off}});if(ca>.004)promos.push({n:'Carton price',a:R2(ca)})}let mem=0,mjoin=0;cart.forEach((l,i)=>{const o=mpOff(P(l.id),l)*l.qty,off=Math.min(o,ln[i].a-ln[i].pd);if(off<=.004)return;if(cust){ln[i].pd+=off;mem+=off}else mjoin+=off});if(mem>.004)promos.push({n:'Member prices',a:R2(mem)});let pcA=0;{const x=pcR&&PCS().find(y=>y.id===pcR);if(x&&pcCanUse(x)){let bi=-1,bp=0;cart.forEach((l,i)=>{if(!l.gc&&pcHit(x,l.id)&&l.price>bp&&ln[i].a-ln[i].pd>.004){bp=l.price;bi=i}});
     if(bi>=0){pcA=Math.min(bp,+x.max>0?+x.max:bp,ln[bi].a-ln[bi].pd);ln[bi].pd+=pcA;promos.push({n:x.n+' reward',a:R2(pcA)})}}}
   const pd=ln.reduce((a,x)=>a+x.pd,0); // promotions first, then a punch card's free item
   const sub=ln.reduce((a,x)=>a+x.a,0),dsub=ln.reduce((a,x)=>a+(x.nd?0:x.a-x.pd),0); // discounts only apply to discountable items
@@ -1068,7 +1072,7 @@ function calc(e){
   const sh=dsub?md/dsub:0;ln.forEach(x=>x.n=x.a-x.pd-(x.nd?0:(x.a-x.pd)*sh));const d=r2(md+pd); // cents, as charged
   const taxable=ln.reduce((a,x)=>a+(x.tx?0:x.n),0),elig=r2(ln.reduce((a,x)=>a+(x.ebt?x.n:0),0)),eT=ln.reduce((a,x)=>a+(x.ebt&&!x.tx?x.n:0),0);
   const ebt=e==null?0:Math.max(0,Math.min(r2(e),elig)),tb=r2(Math.max(0,taxable-Math.min(ebt,eT))),tax=r2(tb*TR()/100);
-  return{sub:r2(sub),d,tax,total:r2(sub-d+tax),tb,elig,ebt,pd:r2(pd),promos,cshort,nets:ln.map(x=>x.n),...(pcA>.004?{pcr:{id:pcR,a:r2(pcA)}}:{})};
+  return{sub:r2(sub),d,tax,total:r2(sub-d+tax),tb,elig,ebt,pd:r2(pd),promos,cshort,nets:ln.map(x=>x.n),...(mem>.004?{mem:r2(mem)}:{}),...(mjoin>.004?{mjoin:r2(mjoin)}:{}),...(pcA>.004?{pcr:{id:pcR,a:r2(pcA)}}:{})};
 }
 let selScroll=0; // scroll the newly added line into view
 function add(id,n,pr){
@@ -1342,7 +1346,7 @@ function tipSet(){if(!isAdmin()){toast('Admin access needed');return}const T=TIP
   <button class="pri big" onclick="const ps=$('#tpp').value.split(/[ ,;]+/).map(Number).filter(n=>n>0&&n<=100).slice(0,4);const who=$('#tpall').checked?null:[...document.querySelectorAll('.tpw:checked')].map(e=>e.value);if($('#tpon').checked&&who&&!who.length){toast('Tick at least one person, or Everyone');return}S.tip={on:$('#tpon').checked?1:0,pcts:ps.length?ps:[15,18,20],...(who?{who}:{})};closeM();stage();render()">Done</button><button onclick="closeM()">Cancel</button>`)}
 function finish(){
   if(needId()&&!idValid()){idOk=null;toast("Scan the customer's ID first");return}
-  const c=calc(curEbt()),{elig,nets,...cs}=c,rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004;
+  const c=calc(curEbt()),{elig,nets,mjoin,...cs}=c,rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004;
   if(SP&&Math.abs(rest-spPaid())>.004){toast('The payments must add up to '+money(rest));return}
   const cardNow=!SP&&(method==='card'||(method==='ebt'&&rest>.004&&ebtRest==='card'))?rest:0;
   if(paxOn()&&cardNow>.004&&!(tCard&&Math.abs(tCard.a-cardNow)<.005)){payTerm(cardNow,tipA);return}
@@ -1361,6 +1365,7 @@ function finish(){
     {const pcE={};cu.pc={...(cu.pc||{})};if(sale.pcr){const x=PCS().find(y=>y.id===sale.pcr.id);if(x)cu.pc[x.id]=Math.max(0,pcOf(cu,x.id)-(+x.need))}
      PCS().forEach(x=>{let n=pcCount(x,sale.lines);if(sale.pcr&&sale.pcr.id===x.id)n=Math.max(0,n-1);if(n){pcE[x.id]=n;cu.pc[x.id]=pcOf(cu,x.id)+n}});if(Object.keys(pcE).length)sale.pcE=pcE;if(!Object.keys(cu.pc).length)delete cu.pc}
     {const RF=REF(),rc=cu.ref&&S.cust[cu.ref];if(RF.on&&rc&&cu.ref!==cust&&!cu.refOk&&base>=(+RF.min||0)-.004){cu.refOk=1;cu.pts+=+RF.get||0;rc.pts=ptsOf(rc)+(+RF.give||0);rc.refN=(rc.refN||0)+1;sale.refB={ref:cu.ref,give:+RF.give||0,get:+RF.get||0}}}
+    {const y=YR(sale.at),sv=r2((c.mem||0)+((disc.tier||disc.r)?c.d-c.pd:0)+(c.pcr?c.pcr.a:0));cu.ys={...(cu.ys||{}),[y]:r2(ysOf(cu,y)+base)};if(sv>.004){sale.msv=sv;cu.sv={...(cu.sv||{}),[y]:r2(svOf(cu,y)+sv)}}}
     if(!cu.mc)cu.mc=mcMake();cu.visits++;cu.last=Date.now();const t1=tierOf(cu);if(t1&&(!t0||t1.min>t0.min))tierUp=t1}
   gcApply(sale);S.sales.push(sale);save();cart=[];disc={type:'%',val:0};cust='';pcR='';
   receipt(sale,true);render();if(tierUp)setTimeout(()=>toast('🎉 Customer reached '+tierUp.n+' member level!'),400);revAsk(sale);
@@ -2101,7 +2106,7 @@ function retDo(){const s=S.sales.find(x=>x.no==RT.no);if(!s)return;const a=retAm
   retSave(s,a,null)}
 function retSave(s,a,card){const lines=Object.entries(RT.q).filter(([i,q])=>q>0).map(([i,q])=>{const l=s.lines[i];return{id:l.id,name:l.name,price:l.price,qty:q}});
   const m=RT.m==='ex'?'credit':RT.m,r={at:Date.now(),by:cashier,lines,amt:a,tax:R2(s.total?a*s.tax/s.total:0),m,restock:RT.rs?1:0,...(card?{card}:{})};
-  {const n=rpNet(s),u=loyUndo(s,n>0?Math.min(1,Math.max(0,(a-r.tax)/n)):0,false,lines);if(u.p)r.pts=u.p;if(u.sp)r.spentB=u.sp;if(u.pc&&Object.keys(u.pc).length)r.pc=u.pc}
+  {const n=rpNet(s),u=loyUndo(s,n>0?Math.min(1,Math.max(0,(a-r.tax)/n)):0,false,lines);if(u.p)r.pts=u.p;if(u.sp)r.spentB=u.sp;if(u.svb)r.svB=u.svb;if(u.pc&&Object.keys(u.pc).length)r.pc=u.pc}
   if(m==='credit'){r.gc=gcMake('SC');gcGive(r.gc,a,'Return from #'+s.no,'credit')}
   if(RT.rs)lines.forEach(l=>stockMove(l.id,l.qty));
   (s.returns=s.returns||[]).push(r);save();
@@ -2288,7 +2293,7 @@ const cioOf=(k,n)=>((DY()[k]||{}).cio||[]).filter(x=>!n||x.by===n).reduce((a,x)=
 /* ---- Customer screen: a second window that shows the sale to the customer ---- */
 const DISP=typeof BroadcastChannel==='function'?new BroadcastChannel('billbex-display'):null;
 function dispOpen(){closeM();const w=window.open('/pos#display','billbex-display','popup,width=1000,height=700');if(!w){toast('Allow pop-ups for Bill Bex to open the customer screen');return}toast('Drag the new window to the customer screen and press F11 for full screen');setTimeout(dispSend,800)}
-function dispSend(done){if(!DISP)return;try{const c=calc(curEbt());DISP.postMessage(done?{t:'done',...done}:{t:'cart',lines:cart.map(l=>({n:l.name,q:l.qty,a:R2(l.price*l.qty)})),sub:c.sub,d:c.d,tax:c.tax,total:c.total,promos:c.promos||[]})}catch(e){}}
+function dispSend(done){if(!DISP)return;try{const c=calc(curEbt());DISP.postMessage(done?{t:'done',...done}:{t:'cart',lines:cart.map(l=>({n:l.name,q:l.qty,a:R2(l.price*l.qty)})),sub:c.sub,d:c.d,tax:c.tax,total:c.total,promos:c.promos||[],...(cust?{g:greetTxt(cust)}:{}),...(c.mjoin?{mj:c.mjoin}:{})})}catch(e){}}
 function dispInit(){document.title='Bill Bex';document.body.innerHTML=`<style>body{margin:0;background:#111;color:#fff;font:22px/1.35 "Bricolage Grotesque",system-ui,sans-serif;height:100vh;display:flex}
   #cdd{flex:1;display:flex;flex-direction:column;padding:32px 40px;gap:14px}#cdd .cdls{flex:1;overflow:hidden;display:flex;flex-direction:column;gap:8px;justify-content:flex-end}
   .cdr{display:flex;justify-content:space-between;gap:20px}.cdm{opacity:.65}.cdt{font-size:54px;font-weight:800}.cdbig{flex:1;display:flex;align-items:center;justify-content:center;text-align:center}.cdbig>div{display:flex;flex-direction:column;align-items:center;gap:14px}.cdlogo{font-size:64px;line-height:1.1;font-weight:800;color:#FF5A1F;white-space:nowrap}.cdt{line-height:1.1}</style><div id="cdd"></div>`;
@@ -2298,7 +2303,7 @@ function dispInit(){document.title='Bill Bex';document.body.innerHTML=`<style>bo
   DISP.onmessage=e=>{const m=e.data||{};clearTimeout(tm);
     if(m.t==='done'){D.innerHTML=`<div class="cdbig"><div><div class="cdlogo">Thank you!</div><div class="cdt">${money(m.total)}</div>${m.change?`<div>Your change: <b>${money(m.change)}</b></div>`:''}</div></div>`;tm=setTimeout(idle,9000);return}
     if(!m.lines||!m.lines.length){idle();return}
-    D.innerHTML=`<div class="cdls">${m.lines.slice(-12).map(l=>`<div class="cdr"><span>${l.q} × ${esc(l.n)}</span><span>${money(l.a)}</span></div>`).join('')}</div>
+    D.innerHTML=`${m.g?`<div class="cdr" style="font-weight:800;font-size:30px;color:#FF5A1F"><span>${esc(m.g)}</span></div>`:''}${m.mj?`<div class="cdr" style="color:#FFD60A"><span>Members save ${money(m.mj)} today. Ask to join!</span></div>`:''}<div class="cdls">${m.lines.slice(-12).map(l=>`<div class="cdr"><span>${l.q} × ${esc(l.n)}</span><span>${money(l.a)}</span></div>`).join('')}</div>
      <div class="cdr cdm"><span>Subtotal</span><span>${money(m.sub)}</span></div>${(m.promos||[]).map(p=>`<div class="cdr" style="color:#7CE38B"><span>${esc(p.n)}</span><span>−${money(p.a)}</span></div>`).join('')}${m.d-(m.promos||[]).reduce((a,p)=>a+p.a,0)>.004?`<div class="cdr" style="color:#7CE38B"><span>Discount</span><span>−${money(m.d-(m.promos||[]).reduce((a,p)=>a+p.a,0))}</span></div>`:''}
      <div class="cdr cdm"><span>Tax</span><span>${money(m.tax)}</span></div><div class="cdr cdt"><span>Total</span><span>${money(m.total)}</span></div>`}}
 
@@ -2401,15 +2406,32 @@ function loyUndo(s,frac,full,rl){const cu=s.cust&&S.cust[s.cust];if(!cu)return{p
   const earned=s.ptsE!=null?s.ptsE:Math.floor(Math.max(0,s.total-gcs)*L.rate*tx)+(s.bonus||0),spent=s.spentA!=null?s.spentA:Math.max(0,s.total-gcs);
   const R=s.returns||[],dP=R.reduce((a,x)=>a+(x.pts||0),0),dS=R.reduce((a,x)=>a+(x.spentB||0),0);
   const p=Math.max(0,full?earned-dP:Math.floor(earned*frac)),sp=Math.max(0,full?r2(spent-dS):r2(spent*frac)),back=full?(s.ptsR!=null?s.ptsR:(s.redeemed?L.need:0)):0;
-  cu.pts=Math.max(0,ptsOf(cu)-p+back);cu.spent=Math.max(0,r2((cu.spent||0)-sp));
+  cu.pts=Math.max(0,ptsOf(cu)-p+back);cu.spent=Math.max(0,r2((cu.spent||0)-sp));const y=YR(s.at),svb=s.msv?Math.max(0,full?r2(s.msv-R.reduce((a,x)=>a+(x.svB||0),0)):r2(s.msv*frac)):0;
+  if(sp&&cu.ys&&cu.ys[y]!=null)cu.ys={...cu.ys,[y]:Math.max(0,r2(ysOf(cu,y)-sp))};if(svb&&cu.sv&&cu.sv[y]!=null)cu.sv={...cu.sv,[y]:Math.max(0,r2(svOf(cu,y)-svb))};
   const pcB={};if(s.pcE||s.pcr){cu.pc={...(cu.pc||{})};PCS().forEach(x=>{const e=(s.pcE||{})[x.id]||0,done=R.reduce((a,y)=>a+((y.pc||{})[x.id]||0),0),n=full?e-done:Math.min(e-done,pcCount(x,rl||[]));if(n>0){cu.pc[x.id]=Math.max(0,pcOf(cu,x.id)-n);pcB[x.id]=n}});
     if(full&&s.pcr){const x=PCS().find(y=>y.id===s.pcr.id);if(x)cu.pc[x.id]=pcOf(cu,x.id)+(+x.need)}}
   if(full&&s.refB){cu.pts=Math.max(0,cu.pts-(s.refB.get||0));cu.refOk=0;const rc=S.cust[s.refB.ref];if(rc)rc.pts=Math.max(0,ptsOf(rc)-(s.refB.give||0))}
-  return{p,sp,pc:pcB}}
+  return{p,sp,pc:pcB,svb}}
 /* ---- member tiers (S.loy.tiers): reached by lifetime spend; each tier earns more points and can have a member % off ---- */
 const TIERS=()=>(LOY().tiers||[]).filter(t=>t&&t.n&&t.min>0).slice().sort((a,b)=>a.min-b.min);
-const tierOf=c=>{const sp=(c&&c.spent)||0;let r=null;TIERS().forEach(t=>{if(sp>=t.min-.004)r=t});return r};
-const tierNext=c=>{const sp=(c&&c.spent)||0;return TIERS().find(t=>sp<t.min-.004)||null};
+/* Member levels count total spending ever (S.loy.tby 'life', the default) or spending in a calendar year ('year'):
+   a level reached in one year is kept for the whole of the next year. c.ys = {year: spend}, c.sv = {year: member savings}. */
+const TBY=()=>LOY().tby==='year'?'year':'life';
+const YR=t=>new Date(t||Date.now()).getFullYear();
+const ysOf=(c,y)=>r2(+(((c&&c.ys)||{})[y])||0);
+const svOf=(c,y)=>r2(+(((c&&c.sv)||{})[y])||0);
+const tierSpend=c=>TBY()==='year'?Math.max(ysOf(c,YR()),ysOf(c,YR()-1)):((c&&c.spent)||0);
+const tierProg=c=>TBY()==='year'?ysOf(c,YR()):((c&&c.spent)||0); // spending that counts toward the next level
+const tierOf=c=>{const sp=tierSpend(c);let r=null;TIERS().forEach(t=>{if(sp>=t.min-.004)r=t});return r};
+const tierNext=c=>{const t=tierOf(c),sp=tierProg(c);return TIERS().find(x=>x.min>((t&&t.min)||0)&&sp<x.min-.004)||null};
+const tierNextTxt=c=>{const nx=tierNext(c);return nx?'Spend '+money(nx.min-tierProg(c))+' more'+(TBY()==='year'?' this year':'')+' to reach '+nx.n:''};
+// member prices (S.loy.mp = {on, ar: allowed on age-restricted items, cat: {category: % off}}); p.mp = an item's member price
+const MPS=()=>({on:1,ar:0,cat:{},...(LOY().mp||{})});
+function mpOff(p,l){const M=MPS();if(!M.on||!p||!p.id||l.gc)return 0;if(!p.na&&!M.ar)return 0; // age-restricted (tobacco, vape, alcohol) only if allowed
+  let o=+p.mp>0&&+p.mp<l.price-.004?l.price-p.mp:0;const pc=Math.min(50,+(M.cat||{})[p.cat]||0);if(pc>0&&!p.nd)o=Math.max(o,l.price*pc/100);return o}
+const mpPrice=(p,l)=>{const o=mpOff(p,l);return o>.004?R2(l.price-o):0};
+const firstNm=c=>c&&c.nm?String(c.nm).trim().split(/\s+/)[0]:'';
+function greetTxt(k){const c=S.cust[k];if(!c)return'Welcome! New member';const t=tierOf(c),f=firstNm(c);return(c.visits?'Welcome back':'Welcome')+(f?', '+f:'')+(t?' · '+t.n+' member':'')}
 const tierBadge=t=>t?`<span class="tg" style="background:${esc(t.c||'#b08d57')};color:#fff;border-color:transparent">★ ${esc(t.n)}</span>`:'';
 const TIER_DEF=[{n:'Silver',min:250,x:1.25,pct:0,c:'#8a94a6'},{n:'Gold',min:750,x:1.5,pct:5,c:'#c9a227'},{n:'Platinum',min:2000,x:2,pct:10,c:'#5b6b8c'}];
 const MK=()=>({name:'Bill Bex',addr:'',tz:'America/Los_Angeles',cap:4,help:'',minM:30,maxP:20,days:14,xa:1,...(S.mktc||{})});
@@ -2440,8 +2462,11 @@ function cpnUse(sale,c){const at=Date.now();
   if(cpnB&&CP()[cpnB]){const x=CP()[cpnB],elig=c.sub-c.d;if(!x.min||elig>=x.min-.004){x.used={at,sale:sale.no,by:cashier};sale.cpn=sale.cpn||cpnB;sale.bonus=x.v}}cpnB=null}
 
 /* ---- customer card at the Register and the sign-up form ---- */
-function tierLine(c){const t=tierOf(c),nx=tierNext(c);if(!TIERS().length)return'';
-  return`${t&&t.pct>0?`<div class="row"><span>${esc(t.n)} member discount: ${t.pct}% off</span>${disc.tier?'<span class="mute">applied</span>':disc.val?'':`<a href="#" style="color:var(--acc);font-weight:600" onclick="disc={type:'%',val:${+t.pct},tier:1};sxOpen='';render();return false">Apply</a>`}</div>`:''}${t&&t.x>1?`<div class="mute" style="font-size:12px">Earns ${t.x}× points</div>`:''}${nx?`<div class="mute" style="font-size:12px">Spend ${money(nx.min-(c.spent||0))} more to reach ${esc(nx.n)}</div>`:''}`}
+function tierLine(c){const t=tierOf(c),nx=tierNext(c);if(!TIERS().length)return'';const nt=tierNextTxt(c);
+  return`${t&&t.pct>0?`<div class="row"><span>${esc(t.n)} member discount: ${t.pct}% off</span>${disc.tier?'<span class="mute">applied</span>':disc.val?'':`<a href="#" style="color:var(--acc);font-weight:600" onclick="disc={type:'%',val:${+t.pct},tier:1};sxOpen='';render();return false">Apply</a>`}</div>`:''}${t&&t.x>1?`<div class="mute" style="font-size:12px">Earns ${t.x}× points</div>`:''}${t&&t.pk?`<div style="font-size:13px">${esc(t.n)} perk: <b>${esc(t.pk)}</b></div>`:''}${nx?`<div class="mute" style="font-size:12px">${esc(nt)}</div>`:''}`}
+function ysFill(){const L=S.loy||{};if(L.tby!=='year'||L.ysAt)return;const y=YR(),add={};S.sales.forEach(s=>{if(!s.cust||s.refunded)return;const sy=YR(s.at);if(sy<y-1)return;const k=custFind(s.cust);if(!S.cust[k])return;const R=(s.returns||[]).reduce((a,x)=>a+(x.spentB||0),0),v=Math.max(0,(s.spentA!=null?s.spentA:s.total)-R);(add[k]=add[k]||{})[sy]=((add[k]||{})[sy]||0)+v});
+  Object.entries(add).forEach(([k,o])=>{const c=S.cust[k];c.ys={...(c.ys||{})};Object.entries(o).forEach(([sy,v])=>{if(c.ys[sy]==null)c.ys[sy]=r2(v)})});S.loy={...L,ysAt:Date.now()}}
+function greetH(){const c=S.cust[cust],t=c&&tierOf(c),sv=c?svOf(c,YR()):0;return`<div class="greet" ${t&&t.c?`style="--tc:${esc(t.c)}"`:''}><b>${esc(greetTxt(cust))}</b>${t&&t.pk?`<span>${esc(t.n)} perk: ${esc(t.pk)}</span>`:''}${sv>.004?`<span>Saved ${money(sv)} this year</span>`:''}</div>`}
 function custMini(){const c=S.cust[cust],L=LOY(),cps=cpnFor(cust);
   if(!c)return`<div class="row" style="font-size:14px"><span>New customer: they earn points on this sale.</span><a href="#" style="color:var(--acc);font-weight:600" onclick="custForm(cust);return false">Sign up</a></div>`;
   return`<div style="display:flex;flex-direction:column;gap:4px;font-size:14px"><div class="row"><b>${esc(c.nm||fmtPh(cust))} ${tierBadge(tierOf(c))}</b><a href="#" style="color:var(--acc)" onclick="custForm(cust);return false">${c.nm?'Edit':'Add details'}</a></div>${tierLine(c)}
@@ -2462,7 +2487,7 @@ function custForm(k){k=k||'';const c=S.cust[k]||{},isNew=!S.cust[k],sms=c.sms||{
     :`<label class="chk"><input id="cfm" type="checkbox" ${eml.rq&&!(eml.off>eml.rq)?'checked':''}> <span style="font-size:13px"><b>Email me offers.</b> Unsubscribe any time.</span></label>`}
    <span class="mute" style="font-size:12px">Let the customer read this and tick the boxes themselves. They get a text (reply YES) and an email (tap confirm). Nothing is sent until they confirm.</span></div>
   ${REF().on&&!(c.visits>0)&&!c.ref?`<div><label class="f" for="cfr">Referred by a member? Their mobile number</label><input id="cfr" type="tel" inputmode="tel" placeholder="Optional" autocomplete="off"><span class="mute" style="font-size:12px">After a first purchase of ${money(+REF().min||0)} or more, the new member gets ${REF().get} points and the member who referred them gets ${REF().give}.</span></div>`:c.ref?`<div class="mute" style="font-size:13px">Referred by ${esc((S.cust[c.ref]||{}).nm||fmtPh(c.ref))}${c.refOk?' (rewarded)':''}</div>`:''}
-  ${isNew?'':`<div class="mute" style="font-size:13px">${tierBadge(tierOf(c))} ${c.visits||0} visits · ${money(c.spent||0)} spent · ${ptsOf(c)} points${tierNext(c)?' · '+money(tierNext(c).min-(c.spent||0))+' more to '+esc(tierNext(c).n):''}</div>`}
+  ${isNew?'':`<div class="mute" style="font-size:13px">${tierBadge(tierOf(c))} ${c.visits||0} visits · ${money(c.spent||0)} spent${TBY()==='year'?' · '+money(ysOf(c,YR()))+' this year':''} · ${ptsOf(c)} points${svOf(c,YR())>.004?' · saved '+money(svOf(c,YR()))+' this year':''}${tierNext(c)?' · '+esc(tierNextTxt(c)):''}</div>`}
   <button class="pri big" onclick="custSave(${esc(JSON.stringify(k))})">Save</button><button onclick="${view==='sell'?'closeM()':'closeM();render()'}">Cancel</button>`);if(isNew)(k?$('#cfn'):$('#cfp')).focus()}
 async function custSave(k){const nm=$('#cfn').value.trim(),em=$('#cfe').value.trim(),dob=$('#cfd').value,ws=$('#cfs')&&$('#cfs').checked,we=$('#cfm')&&$('#cfm').checked;
   if(!k){k=ckey($('#cfp').value);if(k.length<10){toast('Enter the 10-digit mobile number');return}k=custFind(k)}
@@ -2654,8 +2679,15 @@ function mktSettings(){TED=(LOY().tiers||[]).map(t=>({...t}));PCED=(LOY().pc||[]
    <div><label class="f" for="lbt">Birthday reward</label><select id="lbt">${[['pts','Bonus points'],['$','$ off'],['%','% off'],['off','No birthday reward']].map(([v,t])=>`<option value="${v}" ${(L.bd&&L.bd.off?'off':(L.bd||{}).t)===v?'selected':''}>${t}</option>`).join('')}</select></div>
    <div><label class="f" for="lbv">Amount</label><input id="lbv" type="number" min="1" step="1" value="${(L.bd||{}).v||100}"></div></div>
   <span class="mute" style="font-size:12px">Points are earned on what customers pay for items, not on sales tax or gift cards. Members with a birthday on file get the birthday reward as a coupon for their birthday month: it shows at the register, and customers who agreed to texts or emails are sent it.</span>
+  <b style="margin-top:6px">Member prices</b>
+  <span class="mute" style="font-size:13px">Members pay a lower price on chosen items when their number or member card is on the sale. Set an item's member price on its page, or give whole categories a % off here. Non-members see what they'd save, so it's easy to sign them up.</span>
+  <label class="chk"><input id="mpon" type="checkbox" style="width:auto" ${MPS().on?'checked':''}> Use member prices</label>
+  <label class="chk"><input id="mpar" type="checkbox" style="width:auto" ${MPS().ar?'checked':''}> Allow member prices on age-restricted items (tobacco, vape, alcohol)</label>
+  <span class="mute" style="font-size:13px">Many states restrict discounts on tobacco and vape products. Check your local rules before you allow this.</span>
+  <details><summary style="cursor:pointer;font-weight:600">% off a whole category for members</summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">${catList().map(ct=>`<label style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px">${esc(ct)}<span><input class="mpc" data-c="${esc(ct)}" type="number" min="0" max="50" step="1" style="width:70px" value="${+(MPS().cat||{})[ct]||''}" placeholder="0" aria-label="Member % off ${esc(ct)}"> %</span></label>`).join('')}</div></details>
   <b style="margin-top:6px">Member levels</b>
-  <span class="mute" style="font-size:13px">Customers move up a level by their total spending. Higher levels earn more points per $1 and can get a member discount they can use at the till.</span>
+  <span class="mute" style="font-size:13px">Higher levels earn more points per $1, can get a member discount, and can have a perk your staff see when the customer is on the sale.</span>
+  <label class="f" for="ltby">Levels are based on</label><select id="ltby"><option value="life" ${TBY()==='life'?'selected':''}>Total spending ever</option><option value="year" ${TBY()==='year'?'selected':''}>Spending this calendar year (kept for all of next year)</option></select>
   <div id="tiered">${tierEd()}</div>
   <b style="margin-top:6px">Punch cards</b>
   <span class="mute" style="font-size:13px">Buy a number of items from a category and the next one is free. Members see their progress at the register, on receipts, by texting POINTS and on their member page.</span>
@@ -2680,11 +2712,11 @@ function mktSettings(){TED=(LOY().tiers||[]).map(t=>({...t}));PCED=(LOY().pc||[]
   <button class="pri big" onclick="mktSave()">Save</button><button onclick="closeM()">Cancel</button>`)}
 function mktSave(){const n=v=>parseFloat($(v).value);
   S.mktc={name:$('#msn').value.trim()||'Bill Bex',addr:$('#msa').value.trim(),help:$('#msh').value.trim(),tz:$('#mst').value,cap:Math.min(10,Math.max(1,parseInt($('#msc').value)||4)),minM:Math.min(90,Math.max(0,n('#mm')||0)),maxP:Math.min(50,Math.max(1,n('#mx')||20)),days:Math.min(90,Math.max(1,parseInt($('#md').value)||14)),xa:$('#mxa').checked?0:1};
-  const tiers=TED.map(t=>({n:String(t.n||'').trim().slice(0,20),min:Math.max(0,+t.min||0),x:Math.min(10,Math.max(1,+t.x||1)),pct:Math.min(50,Math.max(0,+t.pct||0)),c:/^#[0-9a-f]{6}$/i.test(t.c)?t.c:'#b08d57'})).filter(t=>t.n&&t.min>0);
+  const tiers=TED.map(t=>({n:String(t.n||'').trim().slice(0,20),min:Math.max(0,+t.min||0),x:Math.min(10,Math.max(1,+t.x||1)),pct:Math.min(50,Math.max(0,+t.pct||0)),...(String(t.pk||'').trim()?{pk:String(t.pk).trim().slice(0,60)}:{}),c:/^#[0-9a-f]{6}$/i.test(t.c)?t.c:'#b08d57'})).filter(t=>t.n&&t.min>0);
   if(new Set(tiers.map(t=>t.n.toLowerCase())).size<tiers.length){toast('Give each member level a different name');return}
   const rv=revRead();if(rv===null)return;
   const pc=pcRead(),bx=bxRead();if(!pc||!bx)return;const ref={on:$('#rfo').checked?1:0,give:Math.max(0,parseInt($('#rfg').value)||0),get:Math.max(0,parseInt($('#rfn').value)||0),min:Math.max(0,n('#rfm')||0)},am=amRead();
-  const ex=parseInt($('#lex').value)||0,bt=$('#lbt').value,old=LOY();S.loy={...(S.loy||{}),pc,bx,ref,am,rate:Math.max(0,n('#lr')||0),need:Math.max(10,parseInt($('#ln').value)||100),val:Math.max(1,n('#lv')||5),tiers,exp:ex,...(ex&&!+old.exp?{since:Date.now()}:{}),bd:bt==='off'?{off:1,t:'pts',v:n('#lbv')||100}:{t:bt,v:Math.max(1,n('#lbv')||(bt==='pts'?100:5))}};S.rev=rv;save();closeM();render();toast('Saved')}
+  const ex=parseInt($('#lex').value)||0,bt=$('#lbt').value,old=LOY();S.loy={...(S.loy||{}),pc,bx,ref,am,rate:Math.max(0,n('#lr')||0),need:Math.max(10,parseInt($('#ln').value)||100),val:Math.max(1,n('#lv')||5),tiers,exp:ex,...(ex&&!+old.exp?{since:Date.now()}:{}),tby:$('#ltby').value==='year'?'year':'life',mp:{on:$('#mpon').checked?1:0,ar:$('#mpar').checked?1:0,cat:Object.fromEntries([...document.querySelectorAll('.mpc')].map(e=>[e.dataset.c,Math.min(50,Math.max(0,parseFloat(e.value)||0))]).filter(x=>x[1]>0))},bd:bt==='off'?{off:1,t:'pts',v:n('#lbv')||100}:{t:bt,v:Math.max(1,n('#lbv')||(bt==='pts'?100:5))}};S.rev=rv;ysFill();save();closeM();render();toast('Saved')}
 /* punch cards, boosts and automatic messages editors (working copies while the settings are open) */
 let PCED=[],BXED=[];
 const catSel=(v,on)=>`<select onchange="${on}" aria-label="Category"><option value="*" ${v==='*'?'selected':''}>Any item</option>${catList().map(c=>`<option ${v===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
@@ -2711,11 +2743,12 @@ function amRead(){const o=id=>{const t=$('#'+id+'t').value,v=Math.max(0,parseFlo
   return{wel:{on:$('#amw').checked?1:0,...o('amw')},wb:{on:$('#amb').checked?1:0,days:Math.min(180,Math.max(7,parseInt($('#amd').value)||30)),...o('amb')},near:{on:$('#amn').checked?1:0},tier:{on:$('#amt').checked?1:0}}}
 /* member levels editor (TED is the working copy while the settings are open) */
 let TED=[];
-function tierEd(){return`${TED.length?`<table style="font-size:14px"><thead><tr><th>Name</th><th>From $ spent</th><th>Points ×</th><th>% off</th><th>Colour</th><th></th></tr></thead><tbody>${TED.map((t,i)=>`<tr>
+function tierEd(){return`${TED.length?`<table style="font-size:14px"><thead><tr><th>Name</th><th>From $ spent</th><th>Points ×</th><th>% off</th><th>Perk</th><th>Colour</th><th></th></tr></thead><tbody>${TED.map((t,i)=>`<tr>
   <td><input value="${esc(t.n||'')}" maxlength="20" aria-label="Level name" onchange="TED[${i}].n=this.value"></td>
   <td><input type="number" min="1" step="1" style="width:90px" value="${t.min||''}" aria-label="Spending needed" onchange="TED[${i}].min=+this.value"></td>
   <td><input type="number" min="1" max="10" step="0.25" style="width:70px" value="${t.x||1}" aria-label="Points multiplier" onchange="TED[${i}].x=+this.value"></td>
   <td><input type="number" min="0" max="50" step="1" style="width:64px" value="${t.pct||0}" aria-label="Member discount %" onchange="TED[${i}].pct=+this.value"></td>
+  <td><input value="${esc(t.pk||'')}" maxlength="60" placeholder="e.g. Free coffee upgrade" style="min-width:170px" aria-label="Level perk" onchange="TED[${i}].pk=this.value"></td>
   <td><input type="color" style="width:44px;height:34px;padding:2px" value="${esc(t.c||'#b08d57')}" aria-label="Badge colour" onchange="TED[${i}].c=this.value"></td>
   <td><button class="x" aria-label="Remove level" onclick="TED.splice(${i},1);$('#tiered').innerHTML=tierEd()">✕</button></td></tr>`).join('')}</tbody></table>`:'<span class="mute" style="font-size:13px">No levels yet: every member earns the same.</span>'}
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="TED.push({n:'',min:'',x:1.25,pct:0,c:'#b08d57'});$('#tiered').innerHTML=tierEd()">+ Add a level</button>${TED.length?'':`<button onclick="TED=TIER_DEF.map(t=>({...t}));$('#tiered').innerHTML=tierEd()">Use Silver, Gold, Platinum</button>`}</div>`}
@@ -2927,13 +2960,14 @@ function rcScan(c){const m=/^R(\d+)$/i.exec(String(c||'').trim());if(!m||byBC(c)
 function rcHead(s,title){const r=RCD(),loc=s.loc||S.locs[0].id,st=rcStore(loc);
   return`<div class="rh">${r.logo?`<img src="${r.logo}" alt="" class="rlogo">`:''}<div class="rname">${esc(r.name)}</div>${S.locs.length>1?`<div>${esc(locName(loc))}</div>`:''}${st.addr?`<div>${esc(st.addr).replace(/\n/g,'<br>')}</div>`:''}${st.phone?`<div>${esc(st.phone)}</div>`:''}${r.web?`<div>${esc(r.web)}</div>`:''}${r.taxid?`<div class="rsm">Tax ID ${esc(r.taxid)}</div>`:''}</div>
   <div class="rmeta"><span>${title||'Receipt #'+s.no}</span><span>${rcDate(s.at)}</span></div>${r.cashier&&s.cashier?`<div class="rmeta"><span>Served by ${esc(s.cashier)}</span>${s.cust?`<span>${esc(fmtPh(s.cust))}</span>`:''}</div>`:''}`}
-function rcFoot(s){const r=RCD(),c=s.cust&&S.cust[s.cust];
-  return`${r.pts&&c?`<div class="rpts">${tierOf(c)?esc(tierOf(c).n)+' member · ':''}Rewards: ${ptsOf(c)} points${ptsExpTxt(c)?' ('+ptsExpTxt(c)+')':''}${ptsOf(c)>=LOY().need?' · enough for '+money(LOY().val)+' off':''}${PCS().map(x=>'<br>'+esc(x.n)+': '+Math.min(pcOf(c,x.id),+x.need)+' of '+x.need+(pcOf(c,x.id)>=+x.need?' · next one free!':'')).join('')}</div>`:''}${r.footer?`<div class="rfoot">${esc(r.footer).replace(/\n/g,'<br>')}</div>`:''}${s.no?rcBarH(s):''}`}
+function rcMem(s){const c=s.cust&&S.cust[s.cust];if(!c)return[];const t=(tierOf(c)||{}).n||'',f=firstNm(c),L=[];if(f||t)L.push('Thanks'+(f?', '+f:' for visiting')+(t?' · '+t+' member':''));if(s.msv>.004)L.push('You saved '+money(s.msv)+' today');const sv=svOf(c,YR(s.at));if(sv>.004)L.push("You've saved "+money(sv)+' in '+YR(s.at));return L}
+function rcFoot(s){const r=RCD(),c=s.cust&&S.cust[s.cust],mm=rcMem(s);
+  return`${mm.length?`<div class="rmem">${mm.map((x,i)=>i?esc(x):'<b>'+esc(x)+'</b>').join('<br>')}</div>`:''}${r.pts&&c?`<div class="rpts">${tierOf(c)&&!mm.length?esc(tierOf(c).n)+' member · ':''}Rewards: ${ptsOf(c)} points${ptsExpTxt(c)?' ('+ptsExpTxt(c)+')':''}${ptsOf(c)>=LOY().need?' · enough for '+money(LOY().val)+' off':''}${PCS().map(x=>'<br>'+esc(x.n)+': '+Math.min(pcOf(c,x.id),+x.need)+' of '+x.need+(pcOf(c,x.id)>=+x.need?' · next one free!':'')).join('')}</div>`:''}${r.footer?`<div class="rfoot">${esc(r.footer).replace(/\n/g,'<br>')}</div>`:''}${s.no?rcBarH(s):''}`}
 // the same header and footer as plain lines for the receipt printer
 function rcLines(s,w,title){const r=RCD(),loc=s.loc||S.locs[0].id,st=rcStore(loc),ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t.slice(0,w)},L=[];
   if(r.lr)L.push({logo:1});L.push(['B',ctr(r.name)]);if(S.locs.length>1)L.push(ctr(locName(loc)));(st.addr||'').split('\n').filter(Boolean).forEach(x=>L.push(ctr(x)));if(st.phone)L.push(ctr(st.phone));if(r.web)L.push(ctr(r.web));if(r.taxid)L.push(ctr('Tax ID '+r.taxid));
   L.push('','  '.slice(2)+asc(title||'Receipt #'+s.no)+' '.repeat(Math.max(1,w-asc(title||'Receipt #'+s.no).length-asc(rcDate(s.at)).length))+asc(rcDate(s.at)));if(r.cashier&&s.cashier)L.push('Served by '+asc(s.cashier));return L}
-function rcFootLines(s,w){const r=RCD(),c=s.cust&&S.cust[s.cust],ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t},L=[];if(r.pts&&c){L.push('',ctr((tierOf(c)?tierOf(c).n+' member - ':'')+'Rewards: '+ptsOf(c)+' points'+(ptsExpTxt(c)?' ('+ptsExpTxt(c)+')':'')));PCS().forEach(x=>L.push(ctr(x.n+': '+Math.min(pcOf(c,x.id),+x.need)+' of '+x.need+(pcOf(c,x.id)>=+x.need?' - next one free!':''))))}if(r.footer){L.push('');r.footer.split('\n').forEach(x=>L.push(ctr(x)))}return L}
+function rcFootLines(s,w){const r=RCD(),c=s.cust&&S.cust[s.cust],ctr=t=>{t=asc(t);return' '.repeat(Math.max(0,(w-t.length)>>1))+t},L=[];{const mm=rcMem(s);if(mm.length){L.push('');mm.forEach(x=>L.push(ctr(x.replace(' · ',' - '))))}}if(r.pts&&c){L.push('',ctr((tierOf(c)&&!rcMem(s).length?tierOf(c).n+' member - ':'')+'Rewards: '+ptsOf(c)+' points'+(ptsExpTxt(c)?' ('+ptsExpTxt(c)+')':'')));PCS().forEach(x=>L.push(ctr(x.n+': '+Math.min(pcOf(c,x.id),+x.need)+' of '+x.need+(pcOf(c,x.id)>=+x.need?' - next one free!':''))))}if(r.footer){L.push('');r.footer.split('\n').forEach(x=>L.push(ctr(x)))}return L}
 let RCE=null;
 function rcModal(){RCE=cp(RCD());rcDraw()}
 function rcPrevH(){const r=RCE,sample=S.sales.slice(-1)[0]||{no:S.receiptNo+1,at:Date.now(),lines:[{name:'Sample item',qty:2,price:4.99},{name:'Another item',qty:1,price:12.5}],sub:22.48,d:0,tax:1.8,total:24.28,method:'card',tendered:24.28,change:0,cashier:me?me.n:'',loc:CUR};
@@ -3177,6 +3211,7 @@ function prodModal(id){window.PKIT=((S.products.find(x=>x.id===id)||{}).kit||[])
     <label class="chk"><input id="psn" type="checkbox" ${p.sn?'checked':''}> Ask for the serial number when it's sold</label>
     ${A?`<label class="chk"><input id="pqk" type="checkbox" ${id&&QK().includes(id)?'checked':''}> ★ Quick key on the Register</label>`:''}</div>
     <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th>Price</th><th>Stock</th></tr></thead><tbody>${S.locs.map(row).join('')}</tbody></table></div>
+    ${A?`<div class="two"><div><label class="f" for="pmp">Member price</label><input id="pmp" type="number" step="0.01" min="0" placeholder="None" value="${+p.mp>0?p.mp:''}"></div><div class="mute" style="font-size:13px;align-self:end">What club members pay for one. Leave empty for no member price.${MPS().on?'':' Member prices are turned off in Customers › Settings.'}${!MPS().ar?' Not used on age-restricted items unless you allow it in Customers › Settings.':''}</div></div>`:''}
     <b style="margin-top:6px">Reorder by store</b>
     <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th>Reorder point</th><th>Order up to</th></tr></thead><tbody>${S.locs.map(rrow).join('')}</tbody></table></div>
     ${S.locs.length>1?`<div class="acts first"><button type="button" class="pri" onclick="samePrice()">Use the first price at every store</button></div>`:''}
@@ -3306,7 +3341,7 @@ function saveProd(id){
   if(!cst&&old&&old.cost==null)delete ex.cost; // cost hidden from this employee: the server keeps the real one
   const p=id?old:{id:Math.max(0,...S.products.map(q=>q.id))+1,L:{}};
   Object.assign(p,{name:n,cat:c,...ex,tags:splitTags($('#ptg').value),bc,pk:pk.o});{const u=($('#pbun')||{}).value,q=parseInt(($('#pbuq')||{}).value)||0;if(u&&q>1)p.bu={n:u,q};else delete p.bu}if($('#vsrows')){const v=readVs(old&&old.vs);if(v.length)p.vs=v;else delete p.vs}if($('#pdcn')){if($('#pdcn').checked)p.dc=1;else delete p.dc}if($('#ptr').checked)delete p.nt;else p.nt=1;if(A&&$('#kitrows')){const K=(window.PKIT||[]).filter(c=>c.id!==p.id&&S.products.some(x=>x.id===c.id));if(K.length){p.kit=K.map(c=>({id:c.id,q:Math.max(1,c.q|0)}));p.nt=1;if(!cst||!(parseFloat(cst.value)>0))p.cost=R2(p.kit.reduce((a,c)=>a+c.q*((S.products.find(x=>x.id===c.id)||{}).cost||0),0))}else delete p.kit}if($('#psn').checked)p.sn=1;else delete p.sn;if($('#pdc').checked)delete p.nd;else p.nd=1;if($('#par').checked)delete p.na;else p.na=1;if($('#ptx').checked)p.tx=1;else delete p.tx;if($('#pebt').checked)p.ebt=1;else delete p.ebt;
-  {const vg=$('#pvg').value.trim(),vn=$('#pvn').value.trim();if(vg){p.vg=vg;p.vn=vn}else{delete p.vg;delete p.vn}}
+  {const vg=$('#pvg').value.trim(),vn=$('#pvn').value.trim();if(vg){p.vg=vg;p.vn=vn}else{delete p.vg;delete p.vn}}if(A&&$('#pmp')){const v=Math.round((parseFloat($('#pmp').value)||0)*100)/100;if(v>0)p.mp=v;else delete p.mp}
   p.web=$('#pweb').checked?1:0;p.ch=[...document.querySelectorAll('.pch:checked')].map(e=>e.value);{const w=parseFloat($('#pwp').value);p.wp=isNaN(w)?null:w}p.desc=$('#pdesc').value.trim();p.meta=$('#pmeta').value.replace(/\s+/g,' ').trim();const B=!A&&id&&old.base!=null?old.base:base;p.base=B; // employees change only their own store's price
   const ask=[];
   S.locs.forEach((l,i)=>{const o=p.L[l.id]=p.L[l.id]||{};
@@ -4016,8 +4051,8 @@ function sellV2(){
   const ini=n=>n.split(/\s+/).filter(w=>/^[A-Za-z0-9]/.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'•';
   const tile=sellTile;
   const line=l=>{const p=P(l.id),tg=l.gc?['Gift card']:[p.ebt?'EBT':'',p.tx?'No tax':'',p.na?'':'ID'].filter(Boolean);
-    return`<div class="sl ${l.id===sel?'sel':''}" onclick="sel=${l.id};buf='';render()">
-      <span class="li"><span class="nm" title="${esc(l.name)}">${esc(l.name)}</span><span class="mt">${money(l.price)} each${tg.map(t=>`<span class="tg">${t}</span>`).join('')}${disc.val&&noDisc(l.id)?'<span class="tg">No discount</span>':''}</span></span>
+    const mpr=mpPrice(p,l);return`<div class="sl ${l.id===sel?'sel':''}" onclick="sel=${l.id};buf='';render()">
+      <span class="li"><span class="nm" title="${esc(l.name)}">${esc(l.name)}</span><span class="mt">${mpr&&cust?`<s>${money(l.price)}</s> <b style="color:var(--good)">${money(mpr)} member price</b>`:money(l.price)+' each'}${mpr&&!cust?`<span class="tg">Member ${money(mpr)}</span>`:''}${tg.map(t=>`<span class="tg">${t}</span>`).join('')}${disc.val&&noDisc(l.id)?'<span class="tg">No discount</span>':''}</span></span>
       <span class="qs" onclick="event.stopPropagation()"><button onclick="chg(${l.id},-1)" aria-label="One less ${esc(l.name)}">−</button><span>${l.qty}</span><button onclick="chg(${l.id},1)" aria-label="One more ${esc(l.name)}">+</button></span>
       <span class="lt">${money(l.price*l.qty)}</span>
       <button class="rmv" onclick="event.stopPropagation();rm(${l.id})" aria-label="Remove ${esc(l.name)}" title="Remove">✕</button></div>`};
@@ -4031,7 +4066,7 @@ function sellV2(){
     <div class="paybar">${charge}</div>
   </section>
   <aside class="sale" aria-label="Current sale">
-    <div class="sh"><div><b>Current sale</b><div class="mute">Receipt #${S.receiptNo+1}${cust?' · '+esc(cust)+(tierOf(S.cust[cust])?' · ★ '+esc(tierOf(S.cust[cust]).n):'')+' · '+pts(cust)+' pts':''}</div></div>${S.held.length?`<a href="#" style="color:var(--acc);font-weight:600;font-size:14px" onclick="heldModal();return false">${S.held.length} on hold</a>`:''}</div>
+    <div class="sh"><div><b>Current sale</b><div class="mute">Receipt #${S.receiptNo+1}${cust?' · '+esc(cust)+(tierOf(S.cust[cust])?' · ★ '+esc(tierOf(S.cust[cust]).n):'')+' · '+pts(cust)+' pts':''}</div>${cust?greetH():''}</div>${S.held.length?`<a href="#" style="color:var(--acc);font-weight:600;font-size:14px" onclick="heldModal();return false">${S.held.length} on hold</a>`:''}</div>
     <div class="stools">
       <button class="${sxOpen==='cust'||cust?'on':''}" onclick="sxToggle('cust')">${IK.user}Customer</button>
       <button class="${sxOpen==='disc'||disc.val?'on':''}" onclick="sxToggle('disc')">${IK.tag}Discount</button>
@@ -4046,7 +4081,7 @@ function sellV2(){
     <div class="slines">${cart.length?cart.map(line).join(''):`<div class="sempty">${IK.cart}<b style="color:var(--ink)">No items yet</b><span>Scan a barcode or tap an item to start a sale.</span></div>`}</div>
     ${padOn?`<div class="sx"><span class="mute" style="font-size:13px">${sel&&cart.some(l=>l.id===sel)?'Type a quantity for the selected line':'Tap a line, then type its quantity'}</span><div class="padk">${['7','8','9','4','5','6','1','2','3','<','0','C'].map(k=>`<button onclick="key('${k}')" aria-label="${k==='<'?'Backspace':k==='C'?'Reset quantity':'Digit '+k}">${k==='<'?'⌫':k}</button>`).join('')}</div></div>`:''}
     <div class="sfoot">
-      <div class="row mute"><span>Subtotal</span><span>${money(c.sub)}</span></div>${c.promos.map(p=>`<div class="row" style="color:var(--good)"><span>${esc(p.n)}</span><span>−${money(p.a)}</span></div>`).join('')}${c.d-c.pd>.004?`<div class="row" style="color:var(--good)"><span>${disc.cpn?'Coupon '+disc.cpn:'Discount'+(disc.r?' (rewards)':disc.tier?' ('+((tierOf(S.cust[cust])||{}).n||'member')+')':'')}</span><span>−${money(c.d-c.pd)}</span></div>`:''}${c.cshort?`<div class="row low" style="font-size:13px"><span>Coupon ${disc.cpn} needs ${money(c.cshort)} more of eligible items</span><a href="#" onclick="cpnClear();return false">Remove</a></div>`:''}${cpnB&&CP()[cpnB]?`<div class="row" style="color:var(--good);font-size:13px"><span>Coupon ${cpnB}: +${CP()[cpnB].v} bonus points</span><a href="#" onclick="cpnClear();return false">Remove</a></div>`:''}
+      ${c.mjoin?`<div class="mjoin" role="note"><span>Members save <b>${money(c.mjoin)}</b> on this sale</span><a href="#" onclick="sxOpen='cust';render();setTimeout(()=>{const e=$('#scust');if(e)e.focus()},50);return false">Add a member</a></div>`:''}<div class="row mute"><span>Subtotal</span><span>${money(c.sub)}</span></div>${c.promos.map(p=>`<div class="row" style="color:var(--good)"><span>${esc(p.n)}</span><span>−${money(p.a)}</span></div>`).join('')}${c.d-c.pd>.004?`<div class="row" style="color:var(--good)"><span>${disc.cpn?'Coupon '+disc.cpn:'Discount'+(disc.r?' (rewards)':disc.tier?' ('+((tierOf(S.cust[cust])||{}).n||'member')+')':'')}</span><span>−${money(c.d-c.pd)}</span></div>`:''}${c.cshort?`<div class="row low" style="font-size:13px"><span>Coupon ${disc.cpn} needs ${money(c.cshort)} more of eligible items</span><a href="#" onclick="cpnClear();return false">Remove</a></div>`:''}${cpnB&&CP()[cpnB]?`<div class="row" style="color:var(--good);font-size:13px"><span>Coupon ${cpnB}: +${CP()[cpnB].v} bonus points</span><a href="#" onclick="cpnClear();return false">Remove</a></div>`:''}
       <div class="row mute"><span>Tax (${TR()}%)${c.tb<c.sub-c.d-.004?' on '+money(c.tb):''}</span><span>${money(c.tax)}</span></div>${c.elig?`<div class="row mute"><span>EBT eligible</span><span>${money(c.elig)}</span></div>`:''}
       <div class="grand"><span>Total</span><span>${money(c.total)}</span></div>
       ${charge}</div>
