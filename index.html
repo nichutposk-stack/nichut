@@ -117,12 +117,15 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 .ipage{position:fixed;top:0;right:0;bottom:0;left:88px;background:var(--bg);z-index:20;overflow:auto}
 .ipage .in{max-width:1100px;margin:0 auto;padding:20px 24px 0}
 .ipage .hd{display:flex;align-items:center;gap:12px;margin-bottom:16px}.ipage .hd h2{margin:0;flex:1}
+.ilay{display:grid;grid-template-columns:minmax(0,760px);justify-content:center;gap:16px;align-items:start}.ilay.has-side{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.imain{display:flex;flex-direction:column;gap:16px;min-width:0}.iside{position:sticky;top:12px;min-width:0}
+.istep{display:flex;flex-direction:column;gap:8px}.istep h3{display:flex;align-items:center;gap:10px;margin:0 0 2px}.stepn{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;font-size:15px;flex:none}
+.isec{border-top:1px solid var(--line)}.isec:first-of-type{border-top:0}.isec summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 2px}.isec summary::-webkit-details-marker{display:none}.isec summary::after{content:'›';font-size:22px;line-height:1;color:var(--mute);transition:transform .15s}.isec[open] summary::after{transform:rotate(90deg)}.isec summary .mute{font-size:13px;margin-left:auto;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}.isb{display:flex;flex-direction:column;gap:8px;padding:0 2px 14px}.iprice td,.iprice th{padding-right:8px}.isame{display:flex;flex-wrap:wrap;gap:8px}@media(max-width:600px){.iprice thead{display:none}.iprice tr{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}.iprice td{padding:0!important;border:0!important}.iprice td:first-child{grid-column:1/-1;font-weight:700}.iprice td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute);margin-bottom:3px}.iprice input{width:100%!important}}.isame button{flex:0 0 auto;width:auto;padding:8px 14px;font-size:14px}
 .igrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.igrid .panel{display:flex;flex-direction:column;gap:8px}.igrid h3{margin:0 0 2px}
 .igrid label.f{font-size:13px;font-weight:600;color:var(--mute);margin-top:4px}
 .chk{display:flex;gap:8px;align-items:center}.chk input{width:auto}
 .chans{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:12px}.chans.off{opacity:.45}
 .ifoot{position:sticky;bottom:0;display:flex;gap:8px;padding:14px 0;margin-top:16px;background:var(--bg);border-top:1px solid var(--line)}.ifoot .pri{flex:1}
-@media(max-width:900px){.igrid{grid-template-columns:1fr}}
+@media(max-width:900px){.igrid{grid-template-columns:1fr}.ilay.has-side{grid-template-columns:minmax(0,1fr)}.iside{position:static;order:-1}}
 @media(max-width:700px){.ipage{left:0;bottom:70px}.ipage .in{padding:14px 14px 0}}
 .toast{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;z-index:30}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -569,7 +572,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{if(typeof STG!=='undefined'&&STG){STG=0;stgBar()}window.PODIRTY={};S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave();if(typeof arqSoon==='function')arqSoon()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.bu&&p.bu.q>1?{bu:{n:p.bu.n||'Carton',q:p.bu.q}}:{}),...(Array.isArray(p.vs)&&p.vs.length?{vs:p.vs}:{}),...(+p.mp>0?{mp:+p.mp}:{}),...(p.dc?{dc:1}:{}),...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],reb:X.reb||[],rebc:X.rebc||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},buyCheap:X.buyCheap?1:0,tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.bu&&p.bu.q>1?{bu:{n:p.bu.n||'Carton',q:p.bu.q}}:{}),...(Array.isArray(p.vs)&&p.vs.length?{vs:p.vs}:{}),...(+p.mp>0?{mp:+p.mp}:{}),...(p.mps&&Object.keys(p.mps).length?{mps:p.mps}:{}),...(p.dc?{dc:1}:{}),...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],reb:X.reb||[],rebc:X.rebc||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},buyCheap:X.buyCheap?1:0,tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
   P.pos_gc={cards:X.gc||{}};
   P.pos_cpn={c:X.cpn||{}};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
@@ -2427,8 +2430,9 @@ const tierNext=c=>{const t=tierOf(c),sp=tierProg(c);return TIERS().find(x=>x.min
 const tierNextTxt=c=>{const nx=tierNext(c);return nx?'Spend '+money(nx.min-tierProg(c))+' more'+(TBY()==='year'?' this year':'')+' to reach '+nx.n:''};
 // member prices (S.loy.mp = {on, ar: allowed on age-restricted items, cat: {category: % off}}); p.mp = an item's member price
 const MPS=()=>({on:1,ar:0,cat:{},...(LOY().mp||{})});
+const mpOf=(p,loc)=>p&&p.mps&&p.mps[loc]!=null?+p.mps[loc]:(p&&+p.mp)||0; // p.mps = {store: member price} where a store differs (0 = none there)
 function mpOff(p,l){const M=MPS();if(!M.on||!p||!p.id||l.gc)return 0;if(!p.na&&!M.ar)return 0; // age-restricted (tobacco, vape, alcohol) only if allowed
-  let o=+p.mp>0&&+p.mp<l.price-.004?l.price-p.mp:0;const pc=Math.min(50,+(M.cat||{})[p.cat]||0);if(pc>0&&!p.nd)o=Math.max(o,l.price*pc/100);return o}
+  const mp=mpOf(p,CUR);let o=mp>0&&mp<l.price-.004?l.price-mp:0;const pc=Math.min(50,+(M.cat||{})[p.cat]||0);if(pc>0&&!p.nd)o=Math.max(o,l.price*pc/100);return o}
 const mpPrice=(p,l)=>{const o=mpOff(p,l);return o>.004?R2(l.price-o):0};
 const firstNm=c=>c&&c.nm?String(c.nm).trim().split(/\s+/)[0]:'';
 function greetTxt(k){const c=S.cust[k];if(!c)return'Welcome! New member';const t=tierOf(c),f=firstNm(c);return(c.visits?'Welcome back':'Welcome')+(f?', '+f:'')+(t?' · '+t.n+' member':'')}
@@ -3141,6 +3145,7 @@ ${dl('btl',allTags())}${dl('btu',used)}
 <label>Category and supplier</label><div class="two"><input id="bcat" list="bcl" placeholder="New category" aria-label="New category"><input id="bsup" list="bsl" placeholder="New supplier" aria-label="New supplier"></div>
 ${dl('bcl',catList())}${dl('bsl',[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])])}
 <label>Stock at ${esc(locName())}</label><div class="two"><select id="bsm" aria-label="Stock change"><option value="">Keep stock</option><option value="set">Set to</option><option value="add">Add or remove</option></select><input id="bsv" type="number" step="1" placeholder="e.g. 10 or -5" aria-label="Stock value"></div>
+<label>Member price (every store)</label><div class="two"><select id="bmm" aria-label="Member price change"><option value="">Keep as it is</option><option value="set">Set to $ at every store</option><option value="same">Use each item's first store member price at every store</option><option value="pct">Set to % below each store's price</option><option value="off">Remove member price</option></select><input id="bmv" type="number" step="0.01" min="0" placeholder="e.g. 2.99 or 10" aria-label="Member price value"></div>
 <label for="bdc">Discount</label><select id="bdc"><option value="">Keep as it is</option><option value="y">Can be discounted</option><option value="n">Always full price</option></select>
 <label for="btx">Sales tax</label><select id="btx"><option value="">Keep as it is</option><option value="n">Tax exempt (no sales tax)</option><option value="y">Taxed</option></select>
 <label for="bebt">EBT</label><select id="bebt"><option value="">Keep as it is</option><option value="y">EBT eligible</option><option value="n">Not EBT eligible</option></select>
@@ -3148,13 +3153,14 @@ ${dl('bcl',catList())}${dl('bsl',[...new Set([...Object.keys(S.sup),...S.product
 <div class="mute" style="font-size:13px">${ps.slice(0,6).map(p=>esc(p.name)).join(', ')}${ps.length>6?' and '+(ps.length-6)+' more':''}</div>
 <button class="pri big" onclick="bulkApply()">Apply to ${ps.length} item${ps.length>1?'s':''}</button><button onclick="closeM()">Cancel</button></div>`)}
 function bulkApply(){
-const ps=selP(),ad=splitTags($('#bta').value),rm=splitTags($('#btr').value).map(x=>x.toLowerCase()),pm=$('#bpm').value,pv=parseFloat($('#bpv').value),c=$('#bcat').value.trim(),su=$('#bsup').value.trim(),sm=$('#bsm').value,sv=parseInt($('#bsv').value),ar=$('#bar').value,dc=$('#bdc').value,btx=$('#btx').value,bebt=$('#bebt').value;
-if(pm&&isNaN(pv)){toast('Enter the price amount');return}if(sm&&isNaN(sv)){toast('Enter the stock amount');return}
-if(!ad.length&&!rm.length&&!pm&&!c&&!su&&!sm&&!ar&&!dc&&!btx&&!bebt){toast('Nothing to change');return}
+const ps=selP(),bmm=$('#bmm').value,bmv=parseFloat($('#bmv').value),ad=splitTags($('#bta').value),rm=splitTags($('#btr').value).map(x=>x.toLowerCase()),pm=$('#bpm').value,pv=parseFloat($('#bpv').value),c=$('#bcat').value.trim(),su=$('#bsup').value.trim(),sm=$('#bsm').value,sv=parseInt($('#bsv').value),ar=$('#bar').value,dc=$('#bdc').value,btx=$('#btx').value,bebt=$('#bebt').value;
+if(pm&&isNaN(pv)){toast('Enter the price amount');return}if((bmm==='set'||bmm==='pct')&&!(bmv>0)){toast('Enter the member price or %');return}if(sm&&isNaN(sv)){toast('Enter the stock amount');return}
+if(!ad.length&&!rm.length&&!pm&&!c&&!su&&!sm&&!ar&&!dc&&!btx&&!bebt&&!bmm){toast('Nothing to change');return}
 const np=x=>Math.max(0,Math.round((pm==='set'?pv:pm==='pct'?x*(1+pv/100):x+pv)*100)/100);
 ps.forEach(p=>{
 if(ad.length||rm.length){const t=(p.tags||[]).filter(x=>!rm.includes(x.toLowerCase()));ad.forEach(a=>{if(!t.some(x=>x.toLowerCase()===a.toLowerCase()))t.push(a)});p.tags=t}
 if(pm){S.locs.forEach(l=>{const o=p.L[l.id];if(o&&o.price!=null)o.price=np(o.price)});p.base=np(p.base);S.locs.forEach(l=>{const o=p.L[l.id];if(o&&o.price===p.base)delete o.price})}
+if(bmm==='set'){p.mp=Math.round(bmv*100)/100;delete p.mps}else if(bmm==='same'){const v=mpOf(p,S.locs[0].id);if(v>0)p.mp=v;else delete p.mp;delete p.mps}else if(bmm==='off'){delete p.mp;delete p.mps}else if(bmm==='pct'){const k=Math.min(90,bmv)/100,v=S.locs.map(l=>Math.round((((p.L||{})[l.id]||{}).price??p.base)*(1-k)*100)/100);if(v.every(x=>x===v[0])){p.mp=v[0];delete p.mps}else{delete p.mp;p.mps=Object.fromEntries(S.locs.map((l,i)=>[l.id,v[i]]))}}
 if(c)p.cat=c;
 if(dc==='y')delete p.nd;else if(dc==='n')p.nd=1;
 if(ar==='y')delete p.na;else if(ar==='n')p.na=1;
@@ -3171,56 +3177,67 @@ function prodModal(id){window.PKIT=((S.products.find(x=>x.id===id)||{}).kit||[])
   window.PIMG=undefined;
   const p=id?S.products.find(x=>x.id===id):{name:'',cat:'',cost:'',sup:'',L:{}};
   const A=isAdmin(),fresh=!id||window.PNEW===id,lockSt=!A&&!fresh,othLoc=l=>!A&&l.id!==CUR;
-  const row=(l,i)=>{const o=(p.L||{})[l.id]||{},pr=id?(o.price??p.base):'';return`<tr><td>${esc(l.name)}</td><td><input class='lp' type='number' step='0.01' min='0' style='width:110px' placeholder='Price' aria-label='Price at ${esc(l.name)}' value='${pr}' ${id&&othLoc(l)?'disabled title="Only an admin can change prices at other stores"':''}></td><td><input class='ls' type='number' min='0' style='width:100px' placeholder='0' aria-label='Stock at ${esc(l.name)}' value='${id&&!(!A&&fresh)?(o.stock||0):''}' ${lockSt?'disabled title="Only an admin can change stock"':''}></td></tr>`};
+  const mrow=l=>{const v=mpOf(p,l.id);return A?`<td data-l='Member price'><input class='lmp' type='number' step='0.01' min='0' style='width:100px' placeholder='None' aria-label='Member price at ${esc(l.name)}' value='${id&&+v>0?v:''}' oninput='pmProfit()'></td>`:''};
+  const row=(l,i)=>{const o=(p.L||{})[l.id]||{},pr=id?(o.price??p.base):'';return`<tr><td>${esc(l.name)}</td><td data-l='Price'><input class='lp' type='number' step='0.01' min='0' style='width:100px' placeholder='Price' aria-label='Price at ${esc(l.name)}' value='${pr}' oninput='pmProfit()' ${id&&othLoc(l)?'disabled title="Only an admin can change prices at other stores"':''}></td>${mrow(l)}<td data-l='Stock'><input class='ls' type='number' min='0' style='width:90px' placeholder='0' aria-label='Stock at ${esc(l.name)}' value='${id&&!(!A&&fresh)?(o.stock||0):''}' ${lockSt?'disabled title="Only an admin can change stock"':''}></td></tr>`};
   const rrow=(l,i)=>{const o=(p.L||{})[l.id]||{};return`<tr><td>${esc(l.name)}</td><td><input class='lrp' type='number' min='0' step='1' style='width:84px' placeholder='None' aria-label='Reorder point at ${esc(l.name)}' value='${id&&rpOf(p,l.id)!=null?rpOf(p,l.id):''}' ${A?'':'disabled title="Only an admin can change reorder levels"'}></td><td><input class='lup' type='number' min='1' step='1' style='width:84px' placeholder='${id&&rpOf(p,l.id)!=null?upOf(p,l.id):'Auto'}' aria-label='Order up to at ${esc(l.name)}' value='${id&&o.up>(rpOf(p,l.id)??-1)?o.up:''}' ${A?'':'disabled title="Only an admin can change reorder levels"'}></td></tr>`};
-  const cats=catList(),ch=p.ch||[];
+  const cats=catList(),ch=p.ch||[],many=S.locs.length>1;
+  // one fold-out section of "More options", with a one-line summary of what's set
+  const sec=(k,t,sum,body)=>`<details class="isec" data-k="${k}" ${(window.PSOPEN||{})[k]?'open':''} ontoggle="(window.PSOPEN=window.PSOPEN||{})['${k}']=this.open"><summary><b>${t}</b><span class="mute">${sum}</span></summary><div class="isb">${body}</div></details>`;
+  const yes=(c,t)=>c?t:'';
+  const sumChk=[p.nd?'Always full price':'Can be discounted',p.tx?'Tax exempt':'Taxed',p.ebt?'EBT':'',p.nt?'Stock not tracked':'',p.sn?'Serial numbers':'',id&&QK().includes(id)?'Quick key':''].filter(Boolean).join(' · ');
+  const sumBuy=[p.bu&&p.bu.q>1?p.bu.n+' of '+p.bu.q:'Bought as single items',VS(p).length?VS(p).length+' supplier price'+(VS(p).length>1?'s':''):'',p.dc?'Discontinued':''].filter(Boolean).join(' · ');
+  const sumRe=S.locs.map(l=>rpOf(p,l.id)).some(v=>v!=null)?S.locs.map(l=>rpOf(p,l.id)!=null?(many?esc(l.name)+' ':'')+'at '+rpOf(p,l.id):'').filter(Boolean).join(' · '):'Not set';
+  const sumPk=(p.pk||[]).length?(p.pk||[]).length+' pack barcode'+((p.pk||[]).length>1?'s':''):'None';
+  const sumTg=[(p.tags||[]).length?(p.tags||[]).join(', '):'',p.vg?'Flavour of '+esc(p.vg):''].filter(Boolean).join(' · ')||'None';
+  const sumOn=p.web?'On '+(p.ch||[]).map(chName).join(', '):'Not sold online';
   $('#layer').innerHTML=`<div class="ipage" role="dialog" aria-label="${id?'Edit item':'New item'}"><div class="in">
   <div class="hd"><button onclick="closeM()" aria-label="Back to items">← Items</button><h2>${id?esc(p.name):'New item'}</h2>${id?`<button onclick="labelModal([${id}])">Print label</button>`:''}</div>
-  <div class="igrid">
-  ${id&&canStats()?pStatsBox(id):''}
-  <div class="icol"><div class="panel"><h3>Details</h3>
-    <label class="f" for="pn">Name</label><input id="pn" value="${esc(p.name)}">
-    <div class="two"><div><label class="f" for="pc">Category</label><input id="pc" list="pcl" value="${esc(p.cat)}"><datalist id="pcl">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
-    <div><label class="f" for="psup">Supplier</label><input id="psup" list="sl2" value="${esc(p.sup||'')}"><datalist id="sl2">${Object.keys(S.sup).map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div></div>
-    <label class="f" for="ptg">Tags, separated by commas</label><input id="ptg" placeholder="e.g. clearance, fruity" value="${esc((p.tags||[]).join(', '))}">
-    <div class="two"><div><label class="f" for="pvg">Variant group (optional)</label><input id="pvg" placeholder="e.g. Elf Bar BC5000" value="${esc(p.vg||'')}"></div><div><label class="f" for="pvn">This variant</label><input id="pvn" placeholder="e.g. Blue Razz" value="${esc(p.vn||'')}"></div></div>
-    ${id?`<button type="button" class="add" onclick="vAdd(${id})">+ Add another flavour / size of this item</button>`:''}
-    ${seeCost()?`<label class="f" for="pcst">Unit cost</label><input id="pcst" type="number" step="0.01" min="0" value="${p.cost??''}" oninput="buSync(0)">`:''}
-    <div class="two"><div><label class="f" for="pbun">The supplier sells it by the</label><select id="pbun" onchange="buSync(0)"><option value="">Single item</option>${['Carton','Case','Box','Pack','Tray'].map(u=>`<option ${p.bu&&p.bu.n===u?'selected':''}>${u}</option>`).join('')}</select></div>
-     <div><label class="f" for="pbuq">How many in one</label><input id="pbuq" type="number" min="2" step="1" value="${p.bu&&p.bu.q>1?p.bu.q:''}" placeholder="e.g. 10" oninput="buSync(0)"></div></div>
-    ${seeCost()?`<div id="pbuw" style="display:${p.bu&&p.bu.q>1?'block':'none'}"><label class="f" for="pbuc">Cost per <span id="pbul">${esc(((p.bu&&p.bu.n)||'carton').toLowerCase())}</span></label><input id="pbuc" type="number" step="0.01" min="0" value="${p.bu&&p.bu.q>1&&p.cost!=null?(p.cost*p.bu.q).toFixed(2):''}" oninput="buSync(1)"><span class="mute" style="font-size:12px">Purchase orders order whole ${esc(((p.bu&&p.bu.n)||'carton').toLowerCase())}s. Stock and selling stay in single items.</span></div>`:''}
-    <label class="f">Other suppliers (their item code and price per single item)</label><datalist id="supl">${Object.keys(S.sup).map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
-    <div id="vsrows" style="display:flex;flex-direction:column;gap:6px">${VS(p).map(v=>vsRow(v)).join('')}</div>
-    <button type="button" class="add" onclick="$('#vsrows').insertAdjacentHTML('beforeend',vsRow({}))">+ Add a supplier</button>
-    <span class="mute" style="font-size:12px">The main supplier's code and price can go here too. ${S.buyCheap?'Orders go to the cheapest supplier with a price.':'Orders go to the main supplier. You can choose cheapest supplier in Orders › Suppliers.'}</span>
-    <label class="chk"><input id="pdcn" type="checkbox" style="width:auto" ${p.dc?'checked':''}> Discontinued by the supplier: don't reorder (it still sells until it runs out)</label>${seeCost()&&p.id!=null&&rbNow(p.id)?`<span class="mute" style="font-size:13px">Rebate running: ${money(rbNow(p.id))} per unit sold, so it really costs ${money(ecost(p))}. <a href="#" style="color:var(--acc)" onclick="rebModal();return false">Rebates</a></span>`:''}
+  <div class="ilay ${id&&canStats()?'has-side':''}"><div class="imain">
+  <div class="panel istep"><h3>${id?'':'<span class="stepn">1</span>'}What it is</h3>
+    <label class="f" for="pbc">Barcode</label><input id="pbc" placeholder="Scan the barcode, or type it" value="${esc((p.bc||[]).join(', '))}" onkeydown="if(event.key==='Enter'){event.preventDefault();$('#pn').focus()}">
+    <span class="mute" style="font-size:12px">More than one barcode? Separate them with commas. Carton and pack barcodes are under More options.</span>
+    <label class="f" for="pn">Name</label><input id="pn" value="${esc(p.name)}" placeholder="e.g. Red Bull 12oz">
+    <div class="two"><div><label class="f" for="pc">Category</label><input id="pc" list="pcl" value="${esc(p.cat)}" placeholder="e.g. Energy drinks"><datalist id="pcl">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+    <div><label class="f" for="psup">Supplier</label><input id="psup" list="sl2" value="${esc(p.sup||'')}" placeholder="Optional"><datalist id="sl2">${Object.keys(S.sup).map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div></div>
+    <label class="chk"><input id="par" type="checkbox" ${p.na?'':'checked'}> Age restricted: check ID at checkout (tobacco, vape, alcohol)</label>
   </div>
-  <div class="panel"><h3>Barcodes</h3>
-    <label class="f" for="pbc">Single barcodes (each scan adds 1)</label><input id="pbc" placeholder="Scan each one here, separated by commas" value="${esc((p.bc||[]).join(', '))}" onkeydown="if(event.key==='Enter'){event.preventDefault();if(this.value&&!/,\s*$/.test(this.value))this.value+=', '}">
-    <label class="f">Pack / bundle barcodes (scanning one adds the quantity next to it). Add a price to sell, for example, a whole carton for less than the single price × 10.</label>
-    <div id="pkrows" style="display:flex;flex-direction:column;gap:6px">${[...(p.pk||[]),{}].map(k=>pkRow(k.c,k.n,k.pr)).join('')}</div>
-    <button type="button" class="add" onclick="pkAdd()">+ Add pack barcode</button>
+  <div class="panel istep"><h3>${id?'':'<span class="stepn">2</span>'}Price and stock</h3>
+    <div style="overflow-x:auto"><table class="iprice"><thead><tr><th>Store</th><th>Price</th>${A?'<th>Member price</th>':''}<th>Stock</th></tr></thead><tbody>${S.locs.map(row).join('')}</tbody></table></div>
+    ${many?`<div class="isame"><button type="button" onclick="samePrice()">Same price at every store</button>${A?`<button type="button" onclick="sameMp()">Same member price at every store</button>`:''}</div>`:''}
+    ${A?`<span class="mute" style="font-size:12px">Member price: what club members pay for one. Leave empty for none.${MPS().on?'':' Member prices are turned off in Customers › Settings.'}${!MPS().ar?' Not used on age-restricted items unless allowed in Customers › Settings.':''}</span>`:''}
+    ${seeCost()?`<div class="two"><div><label class="f" for="pcst">Cost of one</label><input id="pcst" type="number" step="0.01" min="0" value="${p.cost??''}" placeholder="What you pay" oninput="buSync(0);pmProfit()"></div><div id="pprof" class="mute" style="font-size:13px;align-self:end"></div></div>`:''}
+    ${lockSt?`<span class="mute" style="font-size:13px">Stock can't be changed here. Use <b>Receive stock</b> or <b>Count stock</b> on the Inventory page, and an admin approves it.</span>`:!A?`<span class="mute" style="font-size:13px">Starting stock is sent to an admin to approve before it's added.</span>`:''}
+    ${S.locs.length<2?`<span class="mute" style="font-size:12px">To set a different price for another store, add the store under <b>Manage → Locations</b>.</span>`:''}
   </div>
-</div>
-  <div class="icol">  <div class="panel"><h3>Price and stock</h3>
-    <div class="chk2"><label class="chk"><input id="par" type="checkbox" ${p.na?'':'checked'}> Age restricted (ID check at checkout)</label>
+  <div class="panel istep"><h3>${id?'More options':'<span class="stepn">3</span>More options <span class="mute" style="font-weight:400;font-size:14px">(optional)</span>'}</h3>
+  ${sec('chk','At checkout',sumChk,`<div class="chk2">
     <label class="chk"><input id="pdc" type="checkbox" ${p.nd?'':'checked'}> Can be discounted</label>
     <label class="chk"><input id="ptx" type="checkbox" ${p.tx?'checked':''}> Tax exempt (no sales tax)</label>
     <label class="chk"><input id="pebt" type="checkbox" ${p.ebt?'checked':''}> EBT eligible (can be paid with EBT / SNAP)</label>
     <label class="chk"><input id="ptr" type="checkbox" ${p.nt?'':'checked'}> Track stock for this item</label>
     <label class="chk"><input id="psn" type="checkbox" ${p.sn?'checked':''}> Ask for the serial number when it's sold</label>
-    ${A?`<label class="chk"><input id="pqk" type="checkbox" ${id&&QK().includes(id)?'checked':''}> ★ Quick key on the Register</label>`:''}</div>
-    <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th>Price</th><th>Stock</th></tr></thead><tbody>${S.locs.map(row).join('')}</tbody></table></div>
-    ${A?`<div class="two"><div><label class="f" for="pmp">Member price</label><input id="pmp" type="number" step="0.01" min="0" placeholder="None" value="${+p.mp>0?p.mp:''}"></div><div class="mute" style="font-size:13px;align-self:end">What club members pay for one. Leave empty for no member price.${MPS().on?'':' Member prices are turned off in Customers › Settings.'}${!MPS().ar?' Not used on age-restricted items unless you allow it in Customers › Settings.':''}</div></div>`:''}
-    <b style="margin-top:6px">Reorder by store</b>
+    ${A?`<label class="chk"><input id="pqk" type="checkbox" ${id&&QK().includes(id)?'checked':''}> ★ Quick key on the Register</label>`:''}</div>`)}
+  ${sec('buy','Buying and suppliers',sumBuy,`
+    <div class="two"><div><label class="f" for="pbun">The supplier sells it by the</label><select id="pbun" onchange="buSync(0)"><option value="">Single item</option>${['Carton','Case','Box','Pack','Tray'].map(u=>`<option ${p.bu&&p.bu.n===u?'selected':''}>${u}</option>`).join('')}</select></div>
+     <div><label class="f" for="pbuq">How many in one</label><input id="pbuq" type="number" min="2" step="1" value="${p.bu&&p.bu.q>1?p.bu.q:''}" placeholder="e.g. 10" oninput="buSync(0)"></div></div>
+    ${seeCost()?`<div id="pbuw" style="display:${p.bu&&p.bu.q>1?'block':'none'}"><label class="f" for="pbuc">Cost per <span id="pbul">${esc(((p.bu&&p.bu.n)||'carton').toLowerCase())}</span></label><input id="pbuc" type="number" step="0.01" min="0" value="${p.bu&&p.bu.q>1&&p.cost!=null?(p.cost*p.bu.q).toFixed(2):''}" oninput="buSync(1);pmProfit()"><span class="mute" style="font-size:12px">Purchase orders order whole ${esc(((p.bu&&p.bu.n)||'carton').toLowerCase())}s. Stock and selling stay in single items.</span></div>`:''}
+    <label class="f">Other suppliers (their item code and price per single item)</label><datalist id="supl">${Object.keys(S.sup).map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
+    <div id="vsrows" style="display:flex;flex-direction:column;gap:6px">${VS(p).map(v=>vsRow(v)).join('')}</div>
+    <button type="button" class="add" onclick="$('#vsrows').insertAdjacentHTML('beforeend',vsRow({}))">+ Add a supplier</button>
+    <span class="mute" style="font-size:12px">The main supplier's code and price can go here too. ${S.buyCheap?'Orders go to the cheapest supplier with a price.':'Orders go to the main supplier. You can choose cheapest supplier in Orders › Suppliers.'}</span>
+    <label class="chk"><input id="pdcn" type="checkbox" style="width:auto" ${p.dc?'checked':''}> Discontinued by the supplier: don't reorder (it still sells until it runs out)</label>${seeCost()&&p.id!=null&&rbNow(p.id)?`<span class="mute" style="font-size:13px">Rebate running: ${money(rbNow(p.id))} per unit sold, so it really costs ${money(ecost(p))}. <a href="#" style="color:var(--acc)" onclick="rebModal();return false">Rebates</a></span>`:''}`)}
+  ${sec('re','Reorder levels',sumRe,`
     <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th>Reorder point</th><th>Order up to</th></tr></thead><tbody>${S.locs.map(rrow).join('')}</tbody></table></div>
-    ${S.locs.length>1?`<div class="acts first"><button type="button" class="pri" onclick="samePrice()">Use the first price at every store</button></div>`:''}
-    ${lockSt?`<span class="mute" style="font-size:13px">Stock can't be changed here. Use <b>Receive stock</b> or <b>Count stock</b> on the Inventory page, and an admin approves it.</span>`:!A?`<span class="mute" style="font-size:13px">Starting stock is sent to an admin to approve before it's added.</span>`:''}
-    <span class="mute" style="font-size:13px"><b>Reorder point</b>: the item shows as low at that store when stock is at or below it${ARS().on?', and it goes on a draft purchase order automatically':''}. <b>Order up to</b>: how many to have after reordering (empty = twice the reorder point). Leave the reorder point empty for items you don't reorder (they show as low at 5).</span>
-    ${S.locs.length<2?`<span class="mute" style="font-size:13px">To set a different price for another store, add the store under <b>Manage → Locations</b>.</span>`:''}
-    <div class="acts"><button type="button" onclick="priceCheck()">Price check online</button>${id?`<button type="button" onclick="histModal(${id})">Stock history</button>`:''}</div><div id="pcx"></div>
-  </div></div>
-  <div class="icol icol3"><div class="panel ionl"><h3>Selling online</h3><div class="ionl-a">
+    <span class="mute" style="font-size:13px"><b>Reorder point</b>: the item shows as low at that store when stock is at or below it${ARS().on?', and it goes on a draft purchase order automatically':''}. <b>Order up to</b>: how many to have after reordering (empty = twice the reorder point). Leave the reorder point empty for items you don't reorder (they show as low at 5).</span>`)}
+  ${sec('pk','Pack and carton barcodes',sumPk,`
+    <span class="mute" style="font-size:13px">Scanning one of these adds the quantity next to it. Add a price to sell, for example, a whole carton for less than the single price × 10.</span>
+    <div id="pkrows" style="display:flex;flex-direction:column;gap:6px">${[...(p.pk||[]),{}].map(k=>pkRow(k.c,k.n,k.pr)).join('')}</div>
+    <button type="button" class="add" onclick="pkAdd()">+ Add pack barcode</button>`)}
+  ${sec('tg','Tags and flavours',sumTg,`
+    <label class="f" for="ptg">Tags, separated by commas</label><input id="ptg" placeholder="e.g. clearance, fruity" value="${esc((p.tags||[]).join(', '))}">
+    <div class="two"><div><label class="f" for="pvg">Variant group (optional)</label><input id="pvg" placeholder="e.g. Elf Bar BC5000" value="${esc(p.vg||'')}"></div><div><label class="f" for="pvn">This variant</label><input id="pvn" placeholder="e.g. Blue Razz" value="${esc(p.vn||'')}"></div></div>
+    ${id?`<button type="button" class="add" onclick="vAdd(${id})">+ Add another flavour / size of this item</button>`:''}`)}
+  ${sec('on','Selling online',sumOn,`<div class="ionl"><div class="ionl-a">
     ${A?'':'<span class="mute" style="font-size:13px">Only an admin can change the picture.</span>'}
     <div style="display:${A?'flex':'none'};flex-direction:column;gap:6px"><label class="f">Picture (shown on your online shop)</label>
     <div style="display:flex;gap:12px;align-items:center"><div id="pimgv" style="width:112px;height:112px;flex:none;border:1px dashed var(--line);border-radius:12px;display:grid;place-items:center;overflow:hidden;background:var(--bg)">${p.img?`<img src="/img/${p.id}.jpg?v=${p.img}${BIZ!=='main'?'&b='+BIZ:''}" alt="" style="width:100%;height:100%;object-fit:contain;background:#fff">`:'<span class="mute" style="font-size:12px">No picture</span>'}</div>
@@ -3240,16 +3257,17 @@ function prodModal(id){window.PKIT=((S.products.find(x=>x.id===id)||{}).kit||[])
       <label class="f" for="pmeta">Meta description (shown under the link in Google)</label><textarea id="pmeta" rows="2" maxlength="300" style="resize:vertical" placeholder="One or two sentences, about 150 characters" oninput="$('#pmetan').textContent=this.value.length+' / 160'+(this.value.length>160?' · Google may cut it off':'')" ${p.web?'':'disabled'}>${esc(p.meta||'')}</textarea>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="pmetan" class="mute" style="font-size:12px">${(p.meta||'').length} / 160</span><button type="button" onclick="const d=$('#pdesc').value.replace(/\\s+/g,' ').trim();if(!d){toast('Write the description first');return}let m=d.length>155?d.slice(0,155).replace(/\\s+\\S*$/,'')+'…':d;$('#pmeta').value=m;$('#pmeta').oninput()">Fill from description</button></div>
     </div>
-  </div></div>
-  ${A?`<div class="panel"><h3>Starter kit / bundle</h3>
+  </div></div>`)}
+  ${A?sec('kit','Starter kit / bundle',(window.PKIT||[]).length?(window.PKIT||[]).length+' part'+((window.PKIT||[]).length>1?'s':''):'Not a kit',`
     <span class="mute" style="font-size:13px">Make this item a kit of other items (e.g. a device + 2 pods + a charger). Selling it takes stock from each part; returning it puts them back. The kit itself has no stock of its own.</span>
     <div id="kitrows">${kitRows()}</div>
-    <div style="display:flex;gap:6px"><input id="kitq" placeholder="Scan or type an item to add" list="kitdl" oninput="kitSuggest(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();kitPick(this.value)}"><datalist id="kitdl"></datalist><button type="button" onclick="kitPick($('#kitq').value)">Add</button></div>
-  </div>`:''}
-  </div></div>
-  <div class="ifoot"><button class="pri big" onclick="saveProd(${id||0})">Save item</button><button onclick="closeM()">Cancel</button>${id&&A?`<button class="dng" onclick="delProd(${id})">Delete item</button>`:''}</div>
+    <div style="display:flex;gap:6px"><input id="kitq" placeholder="Scan or type an item to add" list="kitdl" oninput="kitSuggest(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();kitPick(this.value)}"><datalist id="kitdl"></datalist><button type="button" onclick="kitPick($('#kitq').value)">Add</button></div>`):''}
+  <div class="acts" style="margin-top:4px"><button type="button" onclick="priceCheck()">Price check online</button>${id?`<button type="button" onclick="histModal(${id})">Stock history</button>`:''}</div><div id="pcx"></div>
+  </div>
+  </div>${id&&canStats()?`<aside class="iside">${pStatsBox(id)}</aside>`:''}</div>
+  <div class="ifoot"><button class="pri big" onclick="saveProd(${id||0})">${id?'Save changes':'Add item'}</button><button onclick="closeM()">Cancel</button>${id&&A?`<button class="dng" onclick="delProd(${id})">Delete item</button>`:''}</div>
   </div></div>`;
-  if(!id)$('#pn').focus();
+  pmProfit();if(!id)$('#pbc').focus();
 }
 async function onlineModal(){
   const cnt=k=>{const n=S.products.filter(p=>p.web&&(p.ch||[]).includes(k)).length;return n+(n===1?' item':' items')};
@@ -3310,7 +3328,11 @@ function imgPick(inp){const f=inp.files&&inp.files[0];if(!f)return;if(!/^image\/
 function imgClear(){PIMG=null;PSRC=null;{const b=$('#pbgbox');if(b)b.style.display='none'}$('#pimgv').innerHTML='<span class="mute" style="font-size:12px">No picture</span>';const f=$('#pimgf');if(f)f.value=''}
 async function imgSave(p,data){const r=await api('POST','/api/img',{id:p.id,data}).catch(()=>null);
   if(!r||!r.ok){toast((r&&r.j.error)||'Picture not saved: cannot reach the server');return}p.img=r.j.ver;save();render()}
-function samePrice(){const e=document.querySelectorAll('.lp'),v=e[0].value;e.forEach(x=>x.value=v)}
+function samePrice(){const e=document.querySelectorAll('.lp'),v=e[0].value;e.forEach(x=>{if(!x.disabled)x.value=v});pmProfit()}
+function sameMp(){const e=document.querySelectorAll('.lmp');const v=[...e].map(x=>x.value).find(x=>x!=='')||'';e.forEach(x=>x.value=v);pmProfit();toast(v?'Member price '+money(+v)+' at every store':'No member price at any store')}
+// item page: profit on one at the first store, at the normal and member price
+function pmProfit(){const o=$('#pprof');if(!o)return;const c=parseFloat(($('#pcst')||{}).value),pr=parseFloat((document.querySelector('.lp')||{}).value),mp=parseFloat((document.querySelector('.lmp')||{}).value);
+  if(!(c>=0)||!(pr>0)){o.textContent='';return}const t=(x,lab)=>lab+money(x-c)+' ('+Math.round((x-c)/x*100)+'%)';o.innerHTML='Profit on one: <b>'+esc(t(pr,''))+'</b>'+(mp>0&&mp<pr?'<br>At member price: '+esc(t(mp,'')):'')}
 /* ---- Starter kits: p.kit=[{id,q}]. The kit has no stock of its own (nt); its parts' stock moves instead. ---- */
 const kitOf=p=>p&&Array.isArray(p.kit)&&p.kit.length?p.kit:null;
 // change stock for a sold / returned line: a kit moves each part
@@ -3341,7 +3363,7 @@ function saveProd(id){
   if(!cst&&old&&old.cost==null)delete ex.cost; // cost hidden from this employee: the server keeps the real one
   const p=id?old:{id:Math.max(0,...S.products.map(q=>q.id))+1,L:{}};
   Object.assign(p,{name:n,cat:c,...ex,tags:splitTags($('#ptg').value),bc,pk:pk.o});{const u=($('#pbun')||{}).value,q=parseInt(($('#pbuq')||{}).value)||0;if(u&&q>1)p.bu={n:u,q};else delete p.bu}if($('#vsrows')){const v=readVs(old&&old.vs);if(v.length)p.vs=v;else delete p.vs}if($('#pdcn')){if($('#pdcn').checked)p.dc=1;else delete p.dc}if($('#ptr').checked)delete p.nt;else p.nt=1;if(A&&$('#kitrows')){const K=(window.PKIT||[]).filter(c=>c.id!==p.id&&S.products.some(x=>x.id===c.id));if(K.length){p.kit=K.map(c=>({id:c.id,q:Math.max(1,c.q|0)}));p.nt=1;if(!cst||!(parseFloat(cst.value)>0))p.cost=R2(p.kit.reduce((a,c)=>a+c.q*((S.products.find(x=>x.id===c.id)||{}).cost||0),0))}else delete p.kit}if($('#psn').checked)p.sn=1;else delete p.sn;if($('#pdc').checked)delete p.nd;else p.nd=1;if($('#par').checked)delete p.na;else p.na=1;if($('#ptx').checked)p.tx=1;else delete p.tx;if($('#pebt').checked)p.ebt=1;else delete p.ebt;
-  {const vg=$('#pvg').value.trim(),vn=$('#pvn').value.trim();if(vg){p.vg=vg;p.vn=vn}else{delete p.vg;delete p.vn}}if(A&&$('#pmp')){const v=Math.round((parseFloat($('#pmp').value)||0)*100)/100;if(v>0)p.mp=v;else delete p.mp}
+  {const vg=$('#pvg').value.trim(),vn=$('#pvn').value.trim();if(vg){p.vg=vg;p.vn=vn}else{delete p.vg;delete p.vn}}if(A&&document.querySelector('.lmp')){const v=[...document.querySelectorAll('.lmp')].map(e=>Math.max(0,Math.round((parseFloat(e.value)||0)*100)/100));if(v.every(x=>x===v[0])){if(v[0]>0)p.mp=v[0];else delete p.mp;delete p.mps}else{delete p.mp;p.mps=Object.fromEntries(S.locs.map((l,i)=>[l.id,v[i]]))}}
   p.web=$('#pweb').checked?1:0;p.ch=[...document.querySelectorAll('.pch:checked')].map(e=>e.value);{const w=parseFloat($('#pwp').value);p.wp=isNaN(w)?null:w}p.desc=$('#pdesc').value.trim();p.meta=$('#pmeta').value.replace(/\s+/g,' ').trim();const B=!A&&id&&old.base!=null?old.base:base;p.base=B; // employees change only their own store's price
   const ask=[];
   S.locs.forEach((l,i)=>{const o=p.L[l.id]=p.L[l.id]||{};
