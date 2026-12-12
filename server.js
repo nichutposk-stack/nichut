@@ -1312,7 +1312,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;pa
 header a{color:#fff;text-decoration:none}.brand{display:flex;align-items:center;gap:10px;font:800 22px/1 'Archivo',sans-serif;font-stretch:85%}.brand svg{width:34px;height:34px}
 header .lg{font-weight:600;font-size:15px;border:2px solid #fff;border-radius:10px;padding:9px 16px}header .lg:hover{background:#fff;color:var(--cooler)}
 main{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:24px 20px 64px}
-.card{background:#fff;border-radius:16px;width:100%;max-width:${wide ? 980 : 520}px;padding:34px 34px 30px;box-shadow:0 40px 80px -40px rgba(0,0,0,.6);border-top:10px solid var(--tag)}
+.card{background:#fff;border-radius:16px;width:100%;max-width:${typeof wide === 'number' ? wide : wide ? 980 : 520}px;padding:34px 34px 30px;box-shadow:0 40px 80px -40px rgba(0,0,0,.6);border-top:10px solid var(--tag)}
 h1{margin:0 0 10px;font-weight:850;font-stretch:68%;font-size:clamp(40px,6vw,56px);line-height:.95}
 p{margin:0 0 14px;color:var(--ink2)}a{color:var(--ink)}
 form{display:flex;flex-direction:column;gap:16px;margin-top:22px}
@@ -1326,6 +1326,158 @@ small{color:var(--ink2);font-size:14px}.perks{display:flex;flex-wrap:wrap;gap:8p
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}</style></head>
 <body><header><a class="brand" href="/">${BB_LOGO}Bill Bex</a><a class="lg" href="/pos">Login</a></header><main><div class="card">${body}</div></main></body></html>`;
 }
+// ---------- Terms of service and privacy policy (linked from the sign-up form and the website) ----------
+// Contact address: SUPPORT_EMAIL, else the address in MAIL_FROM or RECEIPT_FROM.
+const LEGAL_DATE = 'December 12, 2026';
+function legalContact() {
+  const raw = process.env.SUPPORT_EMAIL || process.env.MAIL_FROM || process.env.RECEIPT_FROM || '';
+  const m = /[^\s<>"]+@[^\s<>"]+\.[a-z]{2,}/i.exec(raw); return m ? m[0] : '';
+}
+function legalMail() { const e = legalContact(); return e ? `<a href="mailto:${esch(e)}">${esch(e)}</a>` : 'the contact details in your Bill Bex account'; }
+const legalCss = `<style>.doc h1{margin-bottom:6px}.doc h2{font-size:22px;margin:28px 0 8px;font-weight:800}.doc p,.doc li{color:#2a3140;line-height:1.6}.doc ul{padding-left:22px;margin:0 0 14px}.doc li{margin-bottom:6px}.doc .upd{color:#4B5567;font-size:15px;margin-bottom:22px}.doc nav{display:flex;gap:16px;flex-wrap:wrap;margin-top:28px;padding-top:18px;border-top:1px solid #D9DFE8;font-weight:600}</style>`;
+
+function termsPage() {
+  const price = process.env.PRICE_TEXT || 'the monthly price per store shown when you subscribe';
+  return signShell('Terms of service', `${legalCss}<div class="doc"><h1>Terms of service</h1><p class="upd">Last updated ${LEGAL_DATE}</p>
+<p>These terms are an agreement between you, the business using Bill Bex, and Bill Bex LLC, a Washington limited liability company ("Bill Bex", "we", "us"). They cover the Bill Bex point of sale software, its website, member pages and related services (the "Service"). By creating an account or using the Service, you agree to these terms. If you're agreeing for a company, you confirm you're allowed to bind that company.</p>
+
+<h2>1. Your account</h2>
+<ul><li>You must be at least 18 and give accurate details when you sign up.</li>
+<li>You're responsible for everything done under your account, including by your employees. Keep owner PINs, passwords and device link codes private, and remove staff who no longer work for you.</li>
+<li>Tell us straight away if you think someone has got into your account without permission.</li></ul>
+
+<h2>2. Free trial</h2>
+<p>New businesses get a free trial of 14 days, for up to ${TRIAL_STORES} stores, with no card needed. At the end of the trial, the Service stops taking sales until you subscribe. Your data is kept so you can carry on where you left off.</p>
+
+<h2>3. Subscription and payment</h2>
+<ul><li>After the trial, the Service costs ${esch(price)}. Payments are taken by our payment processor, Stripe, and renew each month until you cancel.</li>
+<li>The number of stores you're billed for is the number of locations in your account. Adding or removing a store changes your next bill.</li>
+<li>Prices don't include taxes, which are added where the law requires.</li>
+<li>If a payment fails, we'll try again. After a grace period of 7 days, the Service stops taking sales until the payment goes through.</li>
+<li>We may change prices with at least 30 days' notice by email. The new price applies from your next billing period after that notice.</li>
+<li>Payments are not refundable, except where the law requires a refund.</li></ul>
+
+<h2>4. Cancelling</h2>
+<p>You can cancel at any time. Your subscription stays active until the end of the period you've paid for. Before you cancel, you can download a full backup of your data from Bill Bex. See our <a href="/privacy">privacy policy</a> for how long we keep data after you cancel.</p>
+
+<h2>5. Your data</h2>
+<ul><li>Your business data, such as items, prices, sales, staff and customer records, belongs to you. We use it only to run, support, secure and improve the Service, and as our privacy policy describes.</li>
+<li>You give us permission to store, copy and process your data for those purposes.</li>
+<li>Keep your own copies of important records. Bill Bex lets you download backups and reports at any time.</li></ul>
+
+<h2>6. Your customers and the law</h2>
+<p>You're responsible for how you use Bill Bex with your own customers and staff, and for following the laws that apply to your business. That includes:</p>
+<ul><li><b>Age-restricted products.</b> Bill Bex can help with ID checks, but you and your staff are responsible for checking age and following the rules on selling tobacco, vapor products, alcohol and other restricted items, including any rules on discounts, coupons and free items.</li>
+<li><b>Text and email marketing.</b> You must have your customers' consent before sending them marketing texts or emails, honour STOP and unsubscribe requests, and follow laws such as the Telephone Consumer Protection Act and CAN-SPAM. Bill Bex records consent and handles STOP, but the messages are sent on your behalf and in your name.</li>
+<li><b>Taxes.</b> You're responsible for setting the right tax rates and for filing and paying your taxes. Bill Bex's reports help, but you should check them.</li>
+<li><b>Customer privacy.</b> You must tell your customers how you use their information and have a lawful reason to collect it.</li></ul>
+
+<h2>7. Payments, hardware and other services</h2>
+<ul><li>Card payments are processed by your own payment processor and card terminal, under your agreement with them. Bill Bex isn't a payment processor and isn't responsible for their service, fees or payouts.</li>
+<li>If you connect other services, such as QuickBooks, Xero or WooCommerce, their own terms apply to them. You can disconnect them at any time.</li>
+<li>We aren't responsible for printers, scanners, terminals or other hardware, or for your internet connection.</li></ul>
+
+<h2>8. AI features</h2>
+<p>Some features use artificial intelligence, provided by Anthropic, to write summaries and answer questions about your business. AI answers can be wrong, so check anything important before you act on it. Bill Bex only acts when a person presses a button.</p>
+
+<h2>9. Acceptable use</h2>
+<p>Don't use the Service to break the law, to sell products you're not licensed to sell, to send messages people haven't agreed to receive, to try to get into other businesses' accounts, to interfere with the Service, or to copy or resell it.</p>
+
+<h2>10. Availability and changes</h2>
+<p>We work to keep Bill Bex running, and the register keeps working for a while when the internet drops. We can't promise the Service will never be interrupted or have errors. We may change or improve features. If we make a change that significantly reduces what the Service does, we'll tell you in advance.</p>
+
+<h2>11. Suspension and ending these terms</h2>
+<p>We may suspend or close an account that breaks these terms, puts others at risk, or isn't paid. Where we reasonably can, we'll warn you first and give you a chance to download your data.</p>
+
+<h2>12. No warranties</h2>
+<p>The Service is provided "as is" and "as available". To the extent the law allows, we disclaim all warranties, express or implied, including warranties of merchantability, fitness for a particular purpose and non-infringement.</p>
+
+<h2>13. Limit of liability</h2>
+<p>To the extent the law allows, Bill Bex LLC won't be liable for lost profits, lost sales, lost data or any indirect, special or consequential damages. Our total liability for any claim about the Service is limited to the amount you paid us in the 12 months before the claim.</p>
+
+<h2>14. Indemnity</h2>
+<p>You agree to defend and cover Bill Bex LLC against claims that arise from your business, your products, your messages to customers, or your breaking these terms or the law.</p>
+
+<h2>15. Governing law</h2>
+<p>These terms are governed by the laws of the State of Washington, without regard to its conflict-of-law rules. Any dispute will be handled in the state or federal courts located in Washington, and both parties agree to those courts' jurisdiction.</p>
+
+<h2>16. Changes to these terms</h2>
+<p>We may update these terms. If a change is significant, we'll tell you by email or in Bill Bex at least 30 days before it takes effect. If you keep using the Service after that, you accept the new terms.</p>
+
+<h2>17. Contact</h2>
+<p>Questions about these terms: ${legalMail()}.</p>
+<nav><a href="/privacy">Privacy policy</a><a href="/sms-terms">Text message terms</a><a href="/signup">Start free trial</a><a href="/">Bill Bex home</a></nav></div>`, 760);
+}
+
+function privacyPage() {
+  return signShell('Privacy policy', `${legalCss}<div class="doc"><h1>Privacy policy</h1><p class="upd">Last updated ${LEGAL_DATE}</p>
+<p>This policy explains how Bill Bex LLC ("Bill Bex", "we", "us") handles personal information. It covers two groups of people:</p>
+<ul><li><b>Businesses</b> that use Bill Bex, and their owners and staff.</li>
+<li><b>Shoppers</b> at those businesses, for example members of a store's rewards club.</li></ul>
+<p>When a store uses Bill Bex to keep records about its shoppers, the store decides what to collect and how to use it, and we process that information for the store. If you're a shopper with a question about your information, you can contact the store directly, or contact us and we'll pass your request on.</p>
+
+<h2>1. What we collect</h2>
+<p><b>About businesses and their staff</b></p>
+<ul><li>Account details: business name, store names and addresses, the owner's name and email.</li>
+<li>Staff names, roles, permissions, time-clock records and sign-in PINs. PINs are stored scrambled (hashed), not as plain numbers.</li>
+<li>Business records: items, prices, stock, suppliers, purchase orders, sales, refunds and reports.</li>
+<li>Billing details. These are handled by Stripe; we don't receive or store full card numbers.</li></ul>
+<p><b>About shoppers, when a store collects them</b></p>
+<ul><li>Phone number, and if given, name, email and birthday.</li>
+<li>Purchase history at that store, rewards points, member level, punch cards and savings.</li>
+<li>Whether they've agreed to receive texts or emails from the store, and when.</li>
+<li><b>ID checks:</b> when a store scans an ID for an age-restricted sale, Bill Bex keeps only the customer's age and the time of the check. It doesn't keep the name, address, ID number or a picture of the ID.</li>
+<li><b>Card payments:</b> the card terminal and the store's payment processor handle the card. Bill Bex keeps only the last 4 digits, the card type and the approval details.</li></ul>
+<p><b>Collected automatically</b></p>
+<ul><li>Basic technical information, such as IP address and browser type, used for security and to keep the Service running.</li>
+<li>A sign-in cookie on the member page, so shoppers can see their rewards without signing in every time. Bill Bex devices also store data in the browser so the register keeps working offline. We don't use advertising cookies or sell browsing data.</li></ul>
+
+<h2>2. How we use it</h2>
+<ul><li>To run the Service: ringing up sales, keeping stock, rewards, receipts, reports and purchase orders.</li>
+<li>To send receipts, rewards updates and the store's offers, only to shoppers who agreed to receive them.</li>
+<li>To bill businesses, provide support, keep accounts secure and prevent fraud.</li>
+<li>To improve Bill Bex, using information about how features are used.</li>
+<li>To meet legal obligations.</li></ul>
+<p>We don't sell personal information, and we don't use shoppers' information to advertise to them for anyone other than the store they shopped at.</p>
+
+<h2>3. Who we share it with</h2>
+<p>We share information only with service providers that help us run Bill Bex, and only what they need:</p>
+<ul><li><b>Render</b>, which hosts Bill Bex and its database.</li>
+<li><b>Twilio</b>, which sends and receives text messages.</li>
+<li><b>Resend</b>, which sends emails.</li>
+<li><b>Stripe</b>, which handles subscription payments.</li>
+<li><b>Anthropic</b>, which provides the AI features. The AI receives business summaries, such as sales totals and stock levels. It doesn't receive shoppers' phone numbers, emails, ID details or card data.</li>
+<li><b>Google Fonts</b>, which supplies the typefaces on our website.</li></ul>
+<p>If a store connects QuickBooks, Xero or WooCommerce, Bill Bex sends that service the information needed for the connection, under the store's own account with them.</p>
+<p>We may also share information if the law requires it, to protect people's safety or our rights, or as part of a sale or merger of our business, in which case this policy continues to apply.</p>
+
+<h2>4. Text messages and emails</h2>
+<p>Stores send marketing texts and emails only to shoppers who agreed to receive them. Reply STOP to any text, or use the unsubscribe link in any email, to stop. Reply HELP for help. Message and data rates may apply. We don't share phone numbers or consent records with anyone for their own marketing. See the <a href="/sms-terms">text message terms</a>.</p>
+
+<h2>5. How long we keep it</h2>
+<ul><li>We keep business data while the account is open, including after a trial ends, so the business can pick up where it left off.</li>
+<li>If a business cancels, or asks us to delete its account, we delete its data within 90 days, except records we must keep by law, such as billing records.</li>
+<li>A shopper's record stays with the store while its account is open. A store or shopper can ask us to delete a shopper's record, and we'll do it within 30 days.</li></ul>
+
+<h2>6. Security</h2>
+<p>Information is sent over encrypted connections (HTTPS). PINs are hashed, connection keys for other services stay on our servers and are never sent to devices, and staff only see what their role allows. No system is perfectly secure, but we work to protect your information and will tell affected businesses about a breach as the law requires.</p>
+
+<h2>7. Your choices and rights</h2>
+<ul><li>Shoppers can see and update their details, and turn texts and emails on or off, on the store's member page.</li>
+<li>Anyone can ask to see, correct or delete their personal information by contacting the store, or us at ${legalMail()}. We'll answer within 30 days. Depending on where you live, you may have further rights under your state's law, and we'll honour them.</li>
+<li>Businesses can download all their data at any time.</li></ul>
+
+<h2>8. Children</h2>
+<p>Bill Bex isn't for children, and we don't knowingly collect information from anyone under 13. If you think a child's information has been collected, contact us and we'll delete it.</p>
+
+<h2>9. Changes</h2>
+<p>We may update this policy. If a change is significant, we'll tell businesses by email or in Bill Bex before it takes effect, and update the date at the top.</p>
+
+<h2>10. Contact</h2>
+<p>Bill Bex LLC, Washington, USA. Privacy questions: ${legalMail()}.</p>
+<nav><a href="/terms">Terms of service</a><a href="/sms-terms">Text message terms</a><a href="/signup">Start free trial</a><a href="/">Bill Bex home</a></nav></div>`, 760);
+}
+
 async function signupPage(req, res, url) {
   const H = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' };
   if (req.method === 'GET') return send(res, 200, signShell('Start your free trial', `<h1>Start your free trial</h1><p>14 days free, no card needed. Then ${esch(process.env.PRICE_TEXT || 'a monthly price per store')}.</p>
@@ -2614,6 +2766,8 @@ async function handleReq(req, res) {
       res.writeHead(200, { 'Content-Type': r.rows[0].mime, 'Cache-Control': 'public, max-age=31536000, immutable' });
       return res.end(r.rows[0].data);
     }
+    if (req.method === 'GET' && url.pathname === '/terms') return send(res, 200, termsPage(), { 'Content-Type': 'text/html; charset=utf-8' });
+    if (req.method === 'GET' && url.pathname === '/privacy') return send(res, 200, privacyPage(), { 'Content-Type': 'text/html; charset=utf-8' });
     if (url.pathname === '/signup') { if (tooMany(req)) return send(res, 429, 'Too many requests'); return signupPage(req, res, url); }
     if (url.pathname === '/platform') return platform(req, res, url);
     if (url.pathname === '/api/stripe/hook' && req.method === 'POST') return stripeHook(req, res);
