@@ -39,23 +39,24 @@ nav button.on{background:var(--soft);color:var(--acc)}
 @media(max-width:700px){nav button{width:auto;flex:1;min-width:0;font-size:11px}}
 .modal>div:has(.eod){max-width:640px}
 @media print{.eod button{display:none!important}}
-.modal>div:has(.pay){max-width:880px;padding:0;gap:0}
-.pay{display:grid;grid-template-columns:320px minmax(0,1fr);min-height:420px}
-.payL{background:var(--bg);padding:24px;display:flex;flex-direction:column;gap:14px;border-right:1px solid var(--line);border-radius:16px 0 0 0}
+.modal>div:has(.pay){max-width:1060px;max-height:94vh;padding:0;gap:0}
+.pay{--pz:1;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);min-height:520px}
+.payL{background:var(--bg);padding:28px;display:flex;flex-direction:column;gap:14px;border-right:1px solid var(--line);border-radius:16px 0 0 0}
 .payTot{display:flex;flex-direction:column;gap:2px}.payTot span{font-size:14px;color:var(--mute);font-weight:600}
-.payTot b{font-size:46px;font-weight:800;letter-spacing:-.03em;line-height:1.05}.payTot small{color:var(--mute);font-size:14px}
+.payTot b{font-size:calc(52px*var(--pz));font-weight:800;letter-spacing:-.03em;line-height:1.05}.payTot small{color:var(--mute);font-size:14px}
 .paySum{display:flex;flex-direction:column;gap:4px;padding:10px 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)}.paySum .row{font-size:15px}
 .payLbl{font-size:13px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
-.payM{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.payM .pm{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;font-size:16px;font-weight:700;border-radius:14px;border:2px solid var(--line);background:var(--surf);color:var(--ink)}
-.payM .pm svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.8}
+.payM{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.payM .pm{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:calc(84px*var(--pz));padding:calc(14px*var(--pz)) 8px;font-size:calc(17px*var(--pz));overflow-wrap:anywhere;font-weight:700;border-radius:14px;border:2px solid var(--line);background:var(--surf);color:var(--ink)}
+.payM .pm.pbw{grid-column:1/-1;flex-direction:row;gap:10px}.payM .pm.pbh{min-height:calc(132px*var(--pz))}.payM .pm.pbh svg{width:calc(38px*var(--pz));height:calc(38px*var(--pz))}
+.payM .pm svg{flex:none;width:calc(30px*var(--pz));height:calc(30px*var(--pz));stroke:currentColor;fill:none;stroke-width:1.8}
 .payM .pm.on{border-color:var(--acc);background:var(--soft);color:var(--acc)}
 .payM .pm.pbc{background:var(--pbc);border-color:var(--pbc);color:var(--pbt)}.payM .pm.pbc.on{outline:3px solid var(--ink);outline-offset:2px}
 .pbedit{font-size:13px;color:var(--acc);text-align:center;margin-top:8px;display:block}
-.pbrow{display:flex;gap:6px;align-items:center}.pbrow input[type=text]{flex:1;min-width:0}.pbrow input[type=color]{width:44px;height:36px;padding:2px}.pbrow .pbup{width:36px;padding:6px 0}
-.payR{padding:24px;display:flex;flex-direction:column;gap:14px}
-.payIn{font-size:34px!important;font-weight:700;padding:14px 16px!important;text-align:right;border-radius:14px!important}
-.payQ{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}.payQ button{padding:16px 8px;font-size:18px;font-weight:700;border-radius:14px}
+.pbrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surf)}.pbrow.drag{opacity:.4}.pbrow.over{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}.pbrow .pbgrip{cursor:grab;color:var(--mute);font-size:18px;padding:0 4px;user-select:none}.pbrow select{width:auto;flex:1;min-width:110px}.pbsz{display:flex;gap:8px;flex-wrap:wrap}.pbsz select{flex:1;min-width:140px}.pbprev{padding:12px;border-radius:14px;background:var(--bg)}.pbrow input[type=text]{flex:1;min-width:0}.pbrow input[type=color]{width:44px;height:36px;padding:2px}.pbrow .pbup{width:36px;padding:6px 0}
+.payR{padding:28px;display:flex;flex-direction:column;gap:14px}
+.payIn{font-size:calc(36px*var(--pz))!important;font-weight:700;padding:14px 16px!important;text-align:right;border-radius:14px!important}
+.payQ{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}.payQ button{padding:calc(16px*var(--pz)) 8px;font-size:calc(18px*var(--pz));font-weight:700;border-radius:14px}
 .payChg{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-radius:14px;background:var(--soft)}.payChg span{font-size:17px;font-weight:600}.payChg b{font-size:34px;font-weight:800;color:var(--good)}
 .payRest b{font-size:22px}
 .payR .panel{padding:16px!important;gap:12px!important;border-radius:16px}.payR .panel .row{font-size:16px}.payR .panel>.row:first-child b{font-size:18px}
@@ -63,9 +64,12 @@ nav button.on{background:var(--soft);color:var(--acc)}
 .payIn::-webkit-outer-spin-button,.payIn::-webkit-inner-spin-button,.payR #spv::-webkit-outer-spin-button,.payR #spv::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}.payIn,.payR #spv{-moz-appearance:textfield}
 .payMsg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:var(--mute);font-size:16px;padding:24px;border:2px dashed var(--line);border-radius:16px}
 .payMsg svg{width:48px;height:48px;stroke:currentColor;fill:none;stroke-width:1.5}.payMsg b{font-size:34px;color:var(--ink)}
-.payF{display:grid;grid-template-columns:160px 1fr;gap:12px;padding:16px 24px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--surf)}
-.payF button{padding:18px;font-size:18px;font-weight:700;border-radius:14px}.payF .pri{font-size:20px}
-@media(max-width:760px){.pay{grid-template-columns:1fr}.payL{border-right:0;border-bottom:1px solid var(--line);border-radius:16px 16px 0 0}.payM{grid-template-columns:repeat(4,1fr)}.payM .pm{padding:12px 4px;font-size:14px}.payF{grid-template-columns:1fr 2fr}.payTot b{font-size:38px}}
+.payF{display:grid;grid-template-columns:180px 1fr;gap:12px;padding:16px 28px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--surf)}
+.payF button{padding:calc(18px*var(--pz));font-size:calc(18px*var(--pz));font-weight:700;border-radius:14px}.payF .pri{font-size:calc(21px*var(--pz))}
+@media(max-width:1000px) and (min-width:761px){.pay{grid-template-columns:minmax(260px,320px) minmax(0,1fr)}.payL,.payR{padding:20px}}
+@media(max-height:760px) and (min-width:761px){.pay{min-height:0}.payTot b{font-size:calc(42px*var(--pz))}.payL,.payR{padding:18px 22px}}
+@media(max-width:760px){.modal:has(.pay){padding:0}.modal>div:has(.pay){max-width:none;max-height:none;height:100%;border-radius:0!important}.pay{grid-template-columns:1fr;min-height:0}.payL{border-right:0;border-bottom:1px solid var(--line);border-radius:0;padding:16px}.payR{padding:16px}.payM{grid-template-columns:repeat(3,1fr);gap:8px}.payM .pm{min-height:calc(68px*var(--pz));padding:8px 4px;font-size:calc(14px*var(--pz))}.payM .pm.pbh{min-height:calc(96px*var(--pz))}.payF{grid-template-columns:1fr 2fr;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}.payTot b{font-size:calc(40px*var(--pz))}}
+@media(max-width:380px){.payM{grid-template-columns:1fr 1fr}}
 .locbar{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-bottom:8px}.locbar select{width:auto}
 main{padding:20px 24px;min-width:0}
 .top{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:6px;flex-wrap:wrap}
@@ -598,7 +602,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{if(typeof STG!=='undefined'&&STG){STG=0;stgBar()}window.PODIRTY={};S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave();if(typeof arqSoon==='function')arqSoon()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.bu&&p.bu.q>1?{bu:{n:p.bu.n||'Carton',q:p.bu.q}}:{}),...(Array.isArray(p.vs)&&p.vs.length?{vs:p.vs}:{}),...(+p.mp>0?{mp:+p.mp}:{}),...(p.mps&&Object.keys(p.mps).length?{mps:p.mps}:{}),...(p.dc?{dc:1}:{}),...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],reb:X.reb||[],rebc:X.rebc||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},buyCheap:X.buyCheap?1:0,negOff:X.negOff?1:0,cardOnlyTerm:X.cardOnlyTerm?1:0,payB:Array.isArray(X.payB)?X.payB:[],tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.bu&&p.bu.q>1?{bu:{n:p.bu.n||'Carton',q:p.bu.q}}:{}),...(Array.isArray(p.vs)&&p.vs.length?{vs:p.vs}:{}),...(+p.mp>0?{mp:+p.mp}:{}),...(p.mps&&Object.keys(p.mps).length?{mps:p.mps}:{}),...(p.dc?{dc:1}:{}),...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],reb:X.reb||[],rebc:X.rebc||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},buyCheap:X.buyCheap?1:0,negOff:X.negOff?1:0,cardOnlyTerm:X.cardOnlyTerm?1:0,payB:Array.isArray(X.payB)?X.payB:[],payUI:X.payUI||{},tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
   P.pos_gc={cards:X.gc||{}};
   P.pos_cpn={c:X.cpn||{}};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
@@ -610,7 +614,7 @@ function parts(X){
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),xfq:nn(g.xfq),orq:nn(g.orq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],reb:Array.isArray(g.reb)?g.reb:[],rebc:Array.isArray(g.rebc)?g.rebc:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),rev:nn(g.rev),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),ars:nn(g.ars),buyCheap:g.buyCheap?1:0,negOff:g.negOff?1:0,cardOnlyTerm:g.cardOnlyTerm?1:0,payB:Array.isArray(g.payB)?g.payB:[],tip:nn(g.tip),rptm:nn(g.rptm),acct:nn(g.acct),adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),xfq:nn(g.xfq),orq:nn(g.orq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],reb:Array.isArray(g.reb)?g.reb:[],rebc:Array.isArray(g.rebc)?g.rebc:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),rev:nn(g.rev),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),ars:nn(g.ars),buyCheap:g.buyCheap?1:0,negOff:g.negOff?1:0,cardOnlyTerm:g.cardOnlyTerm?1:0,payB:Array.isArray(g.payB)?g.payB:[],payUI:nn(g.payUI),tip:nn(g.tip),rptm:nn(g.rptm),acct:nn(g.acct),adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price),wh=nn(d.wh),ro=nn(d.ro);
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id];const r=ro[p.id];if(r&&r.rp>=0){p.L[l.id].rp=r.rp;if(r.up>r.rp)p.L[l.id].up=r.up}});
@@ -1213,23 +1217,31 @@ const PBK={cash:'Cash',credit:'Credit',debit:'Debit',split:'Split',gift:'Gift ca
 const PB=()=>{const s=(Array.isArray(S.payB)?S.payB:[]).filter(b=>b&&PBK[b.k]).filter((b,i,a)=>a.findIndex(x=>x.k===b.k)===i);return[...s,...Object.keys(PBK).filter(k=>!s.some(b=>b.k===k)).map(k=>({k,on:k==='offline'?0:1}))]};
 const pbLbl=b=>String(b.l||'').trim()||PBK[b.k];
 const pbTxt=c=>{const m=/^#([0-9a-f]{6})$/i.exec(c||'');if(!m)return'#fff';const n=parseInt(m[1],16),L=(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255;return L>.6?'#111':'#fff'};
+const PSZ=[[.9,'Small'],[1,'Normal'],[1.15,'Large'],[1.3,'Extra large']];const pzOf=()=>{const v=+((S.payUI||{}).sz);return PSZ.some(x=>x[0]===v)?v:1};
 const offOn=()=>PB().some(b=>b.k==='offline'&&b.on);
 const payPax=()=>paxOn()&&!cardOff; // this card goes to the connected card machine
 const cardBlk=()=>!!S.cardOnlyTerm&&!cardOff; // Offline card is allowed even when cards must go through the connected machine
 const pbIs=k=>k==='cash'?method==='cash':k==='credit'||k==='debit'?method==='card'&&!cardOff&&cardK===k:k==='offline'?method==='card'&&!!cardOff:k===method;
 function pbSel(k){cardOff=0;if(k==='credit'||k==='debit'){method='card';cardK=k}else if(k==='offline'){method='card';cardOff=1}else{method=k;if(k==='ebt')ebtAmt=null}}
 let PBED=null;
-function pbModal(){if(!document.querySelector('#layer .pay'))window.PBRET=0;PBED=PB().map(b=>({...b}));pbDraw()}
-function pbDraw(){modal(`<b>Payment buttons</b><span class="mute">Choose which buttons show on the payment screen, their order, name and colour. Offline card is for emergencies when the card machine isn't working: the cashier runs the card on the card machine by itself and ticks that it was approved.</span>
-  <div style="display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto">${PBED.map((b,i)=>`<div class="pbrow"><label class="chk" style="margin:0" title="Show this button"><input type="checkbox" style="width:auto" ${b.on?'checked':''} aria-label="Show ${esc(PBK[b.k])}" onchange="PBED[${i}].on=this.checked?1:0"></label>
-    <input type="text" value="${esc(b.l||'')}" placeholder="${esc(PBK[b.k])}" aria-label="Name for ${esc(PBK[b.k])}" maxlength="18" oninput="PBED[${i}].l=this.value">
-    <input type="color" value="${/^#[0-9a-f]{6}$/i.test(b.c||'')?b.c:'#ffffff'}" aria-label="Colour for ${esc(PBK[b.k])}" oninput="PBED[${i}].c=this.value">
+function pbModal(){if(!document.querySelector('#layer .pay'))window.PBRET=0;PBED=PB().map(b=>({...b}));PBSZ=pzOf();pbDraw()}
+let PBSZ=1,PBDR=-1;
+function pbDrop(j){const i=PBDR;PBDR=-1;if(i<0||i===j)return;const[b]=PBED.splice(i,1);PBED.splice(j,0,b);pbDraw()}
+function pbPrev(){const v=PBED.filter(b=>b.on);return`<div style="--pz:${PBSZ}"><div class="payM">${v.map(b=>`<div class="pm${b.w?' pbw':''}${b.h?' pbh':''}${/^#[0-9a-f]{6}$/i.test(b.c||'')&&b.c.toLowerCase()!=='#ffffff'?` pbc" style="--pbc:${b.c};--pbt:${pbTxt(b.c)}`:''}"><span>${esc(pbLbl(b))}</span></div>`).join('')||'<span class="mute">No buttons turned on.</span>'}</div></div>`}
+function pbPrevUp(){const e=$('#pbprev');if(e)e.innerHTML=pbPrev()}
+function pbDraw(){modal(`<b>Payment buttons</b><span class="mute">Choose which buttons show on the payment screen, their order, name, colour and size. Drag a button by ⠿ or use ↑ ↓ to move it. Offline card is for emergencies when the card machine isn't working: the cashier runs the card on the card machine by itself and ticks that it was approved.</span>
+  <div class="pbsz"><label class="f" for="pbsz" style="align-self:center">Size of everything on the payment screen</label><select id="pbsz" onchange="PBSZ=+this.value;pbPrevUp()">${PSZ.map(([v,t])=>`<option value="${v}" ${PBSZ===v?'selected':''}>${t}</option>`).join('')}</select></div>
+  <div style="display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto">${PBED.map((b,i)=>`<div class="pbrow" draggable="true" ondragstart="PBDR=${i};this.classList.add('drag')" ondragend="this.classList.remove('drag')" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="event.preventDefault();pbDrop(${i})"><span class="pbgrip" aria-hidden="true" title="Drag to move">⠿</span><label class="chk" style="margin:0" title="Show this button"><input type="checkbox" style="width:auto" ${b.on?'checked':''} aria-label="Show ${esc(PBK[b.k])}" onchange="PBED[${i}].on=this.checked?1:0;pbPrevUp()"></label>
+    <input type="text" value="${esc(b.l||'')}" placeholder="${esc(PBK[b.k])}" aria-label="Name for ${esc(PBK[b.k])}" maxlength="18" oninput="PBED[${i}].l=this.value;pbPrevUp()">
+    <input type="color" value="${/^#[0-9a-f]{6}$/i.test(b.c||'')?b.c:'#ffffff'}" aria-label="Colour for ${esc(PBK[b.k])}" oninput="PBED[${i}].c=this.value;pbPrevUp()">
     <button class="pbup" aria-label="Default colour for ${esc(PBK[b.k])}" title="Default colour" onclick="delete PBED[${i}].c;pbDraw()">⟲</button>
-    <button class="pbup" aria-label="Move ${esc(PBK[b.k])} up" ${i?'':'disabled'} onclick="pbMove(${i},-1)">↑</button><button class="pbup" aria-label="Move ${esc(PBK[b.k])} down" ${i<PBED.length-1?'':'disabled'} onclick="pbMove(${i},1)">↓</button></div>`).join('')}</div>
+    <button class="pbup" aria-label="Move ${esc(PBK[b.k])} up" ${i?'':'disabled'} onclick="pbMove(${i},-1)">↑</button><button class="pbup" aria-label="Move ${esc(PBK[b.k])} down" ${i<PBED.length-1?'':'disabled'} onclick="pbMove(${i},1)">↓</button>
+    <span style="flex-basis:100%;display:flex;gap:6px"><select aria-label="Width of ${esc(PBK[b.k])}" onchange="PBED[${i}].w=+this.value;pbPrevUp()"><option value="0">Half width</option><option value="1" ${b.w?'selected':''}>Full width</option></select><select aria-label="Height of ${esc(PBK[b.k])}" onchange="PBED[${i}].h=+this.value;pbPrevUp()"><option value="0">Normal height</option><option value="1" ${b.h?'selected':''}>Tall</option></select></span></div>`).join('')}</div>
+  <div class="payLbl">Preview</div><div id="pbprev" class="pbprev">${pbPrev()}</div>
   <span class="mute" style="font-size:13px">EBT shows only when the sale has EBT eligible items. Debit asks the customer for their PIN on the card machine.</span>
-  <button class="pri big" onclick="pbDone()">Done</button><button onclick="PBED=Object.keys(PBK).map(k=>({k,on:k==='offline'?0:1}));pbDraw()">Back to the standard buttons</button><button onclick="closeM();if(window.PBRET&&cart.length){window.PBRET=0;payModal()}">Cancel</button>`)}
+  <button class="pri big" onclick="pbDone()">Done</button><button onclick="PBED=Object.keys(PBK).map(k=>({k,on:k==='offline'?0:1}));PBSZ=1;pbDraw()">Back to the standard buttons</button><button onclick="closeM();if(window.PBRET&&cart.length){window.PBRET=0;payModal()}">Cancel</button>`)}
 function pbMove(i,d){const j=i+d;if(j<0||j>=PBED.length)return;[PBED[i],PBED[j]]=[PBED[j],PBED[i]];pbDraw()}
-function pbDone(){if(!PBED.some(b=>b.on&&b.k!=='ebt')){toast('Turn on at least one button');return}S.payB=PBED.map(b=>({k:b.k,on:b.on?1:0,...(String(b.l||'').trim()&&String(b.l).trim()!==PBK[b.k]?{l:String(b.l).trim().slice(0,18)}:{}),...(/^#[0-9a-f]{6}$/i.test(b.c||'')&&b.c.toLowerCase()!=='#ffffff'?{c:b.c}:{})}));PBED=null;closeM();stage();if(cart.length&&view==='sell'&&window.PBRET){window.PBRET=0;payModal()}else render();toast('Press Save changes to keep the new buttons')}
+function pbDone(){if(!PBED.some(b=>b.on&&b.k!=='ebt')){toast('Turn on at least one button');return}S.payB=PBED.map(b=>({k:b.k,on:b.on?1:0,...(String(b.l||'').trim()&&String(b.l).trim()!==PBK[b.k]?{l:String(b.l).trim().slice(0,18)}:{}),...(/^#[0-9a-f]{6}$/i.test(b.c||'')&&b.c.toLowerCase()!=='#ffffff'?{c:b.c}:{}),...(b.w?{w:1}:{}),...(b.h?{h:1}:{})}));S.payUI={...(S.payUI||{}),sz:PBSZ};PBED=null;closeM();stage();if(cart.length&&view==='sell'&&window.PBRET){window.PBRET=0;payModal()}else render();toast('Press Save changes to keep the new buttons')}
 function payModal(){if(!document.querySelector('#layer .pay')){CMAN={a:0};rcOne=null} // a fresh payment screen never starts ticked
   camStop();if(snNeed().length){snModal();return}
   if(exCredit){const c=exCredit;exCredit=null;const av=GC()[c]?gcAvail(c):0,due=payDue();if(av>0&&due>0&&!splits.some(p=>p.gc===c)){method='split';splits.push({m:'credit',a:Math.min(av,due),gc:c});if(av>due+.004)toast(money(R2(av-due))+' stays on store credit '+c+'. Give the customer that number.')}}
@@ -1245,10 +1257,10 @@ function payModal(){if(!document.querySelector('#layer .pay')){CMAN={a:0};rcOne=
     ebt:'<svg viewBox="0 0 24 24"><path d="M5 11h14l-1.5 9h-11z"/><path d="M8 11l4-7 4 7"/></svg>',
     debit:'<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><circle cx="7" cy="15" r="1"/><circle cx="11" cy="15" r="1"/><circle cx="15" cy="15" r="1"/></svg>',
     offline:'<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M3 3l18 18"/></svg>'};
-  const mb=b=>{const st=b.c?` pbc" style="--pbc:${b.c};--pbt:${pbTxt(b.c)}`:'';return b.k==='gift'?`<button class="pm${st}" onclick="gcPay()">${PI.gc}<span>${esc(pbLbl(b))}</span></button>`:`<button class="pm ${pbIs(b.k)?'on':''}${st}" aria-pressed="${pbIs(b.k)}" onclick="pbSel('${b.k}');payModal()">${PI[b.k==='credit'?'card':b.k]}<span>${esc(pbLbl(b))}</span></button>`};
+  const mb=b=>{const st=(b.w?' pbw':'')+(b.h?' pbh':'')+(b.c?` pbc" style="--pbc:${b.c};--pbt:${pbTxt(b.c)}`:'');return b.k==='gift'?`<button class="pm${st}" onclick="gcPay()">${PI.gc}<span>${esc(pbLbl(b))}</span></button>`:`<button class="pm ${pbIs(b.k)?'on':''}${st}" aria-pressed="${pbIs(b.k)}" onclick="pbSel('${b.k}');payModal()">${PI[b.k==='credit'?'card':b.k]}<span>${esc(pbLbl(b))}</span></button>`};
   const nItems=cart.reduce((a,l)=>a+l.qty,0),dueNow=SP?rest:E?rest:c.total;
   const sumRow=(l,v,st)=>`<div class="row"${st?` style="${st}"`:''}><span>${l}</span><span>${v}</span></div>`;
-  modal(`<div class="pay">
+  modal(`<div class="pay" style="--pz:${pzOf()}">
   <div class="payL">
     <div class="payTot"><span>Total to pay</span><b>${money(c.total)}</b><small>${nItems} item${nItems===1?'':'s'}${cust?' · '+esc(cust):''}</small></div>
     <div class="paySum">${sumRow('Subtotal',money(c.sub))}${c.d>.004?sumRow('Discounts','−'+money(c.d),'color:var(--good)'):''}${sumRow('Tax',money(c.tax))}${c.ebt>.004?sumRow('Paid by EBT','−'+money(c.ebt),'color:var(--good)'):''}</div>
@@ -1974,7 +1986,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
    +setCard('Rebates','Manufacturer rebates paid per unit sold (scan-based buydowns). Profit uses the lower cost, and Reports › Rebates shows what each manufacturer owes you.'+(RBA().length?' <b>'+RBA().length+' running</b>.':''),'<button onclick="rebModal()">Rebates</button>')
    +setCard('Receipt design','Logo, business name, addresses and the message at the bottom.','<button onclick="rcModal()">Receipt design</button>')
    +setCard('Receipt printer','The printer and cash drawer on this computer.','<button onclick="prnModal()">Receipt printer</button>')
-   +setCard('Payment buttons','Which buttons show on the payment screen (Cash, Credit, Debit, Split, Gift card, EBT, Offline card), their order, names and colours.'+(offOn()?' <b>Offline card is on.</b>':''),`<button onclick="pbModal()">Payment buttons</button>`)
+   +setCard('Payment buttons','Which buttons show on the payment screen (Cash, Credit, Debit, Split, Gift card, EBT, Offline card), their order, names, colours and sizes.'+(offOn()?' <b>Offline card is on.</b>':''),`<button onclick="pbModal()">Payment buttons</button>`)
    +setCard('Offline card (emergency)',offOn()?'<b>On.</b> Cashiers see an Offline card button. They run the card on the card machine by itself and tick that it was approved. Turn it off when the card machine works again.':'Off. Turn it on if the connected card machine stops working, so cashiers can still take cards.',`<label class="chk"><input type="checkbox" style="width:auto" ${offOn()?'checked':''} onchange="S.payB=PB().map(b=>b.k==='offline'?{...b,on:this.checked?1:0}:b);stage();render()"> Show the Offline card button</label>`)
    +setCard('Card terminal (PAX)','Send card amounts to the PAX terminal. Set on each computer.'+(paxOn()?' <b>Connected on this computer.</b>':' <b>Not connected on this computer.</b>'),'<button onclick="paxModal()">Card terminal</button>')
    +setCard('Card sales on registers without the card machine',S.cardOnlyTerm?'Blocked. Cards can only be taken on registers connected to the card machine.':'Allowed, but the cashier must key the amount into the card machine and tick that it was approved. Shown in Reports › Payments so you can check them against the batch.',`<label class="chk"><input type="checkbox" style="width:auto" ${S.cardOnlyTerm?'checked':''} onchange="if(this.checked)S.cardOnlyTerm=1;else delete S.cardOnlyTerm;stage();render()"> Only take cards through the connected card machine</label>`);
