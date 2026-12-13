@@ -1461,7 +1461,12 @@ const splitTags=s=>{const o=[];String(s||'').split(',').map(x=>x.trim()).filter(
 const fActive=()=>Object.keys(FB).some(k=>F[k]);
 const sameF=f=>Object.keys(FB).every(k=>(f[k]||'')===(F[k]||''));
 const selP=()=>S.products.filter(p=>psel.has(p.id));
-function fList(){const lo=parseFloat(F.min),hi=parseFloat(F.max),qq=F.q.toLowerCase();
+function fList(){const lo=parseFloat(F.min),hi=parseFloat(F.max),qq=F.q.trim().toLowerCase();
+const r=fList0(lo,hi,qq);if(!qq)return r;
+// best matches first: name starts with the search, then a word in the name starts with it, then name contains it, then tag or barcode matches
+const rk=p=>{const n=p.name.toLowerCase();return n.startsWith(qq)?0:(' '+n).includes(' '+qq)?1:n.includes(qq)?2:3};
+return r.map((p,i)=>[rk(p),i,p]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2])}
+function fList0(lo,hi,qq){
 return S.products.filter(p=>(!qq||p.name.toLowerCase().includes(qq)||(p.tags||[]).some(t=>t.toLowerCase().includes(qq))||(p.bc||[]).some(b=>b.toLowerCase().includes(qq))||(p.pk||[]).some(k=>k.c.toLowerCase().includes(qq)))&&(!F.cat||p.cat===F.cat)&&(!F.tag||(p.tags||[]).includes(F.tag))&&(!F.sup||(p.sup||'')===F.sup)
 &&(!F.stock||!p.nt&&(F.stock==='neg'?p.stock<0:F.stock==='low'?p.stock<=lowAt(p):F.stock==='out'?p.stock<=0:p.stock>lowAt(p)))&&(isNaN(lo)||p.price>=lo)&&(isNaN(hi)||p.price<=hi))}
 function fset(k,v){F[k]=v;INVN=INVPAGE;render()}
@@ -1492,7 +1497,7 @@ ${cq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-dire
 ${rq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px"><b>${rq.length} deliver${rq.length>1?'ies':'y'} from staff waiting for approval</b>${rq.map(([k,d])=>`<div class="row" style="align-items:center;gap:8px"><span><b>${esc(d.by)}</b> · ${esc(locName(d.loc))} · ${d.nw?'starting stock for new item '+esc((S.products.find(p=>p.id===d.lines[0].id)||{}).name||'')+' · ':''}${d.lines.reduce((a,l)=>a+l.qty,0)} units, ${d.lines.length} item${d.lines.length>1?'s':''} <span class="mute">· ${new Date(d.at).toLocaleString()}</span></span><span><button class="pri" onclick="rcvReview('${k}')">Review</button> <button onclick="rcvReject('${k}')">Reject</button></span></div>`).join('')}</div>`:''}
 ${xq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px"><b>${xq.length} stock move${xq.length>1?'s':''} between stores waiting for approval</b>${xq.map(([k,x])=>`<div class="row" style="align-items:center;gap:8px"><span><b>${esc(x.by)}</b> · ${x.q} × ${esc((pById(x.id)||{}).name||'deleted item')} · ${esc(locName(x.from))} → ${esc(locName(x.to))} <span class="mute">· ${new Date(x.at).toLocaleString()}</span></span><span><button class="pri" onclick="xqOk('${k}')">Approve</button> <button onclick="xqNo('${k}')">Reject</button></span></div>`).join('')}</div>`:''}
 ${attnBox()}${invTools()}<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:10px">
-<div class="fbar"><input id="fq" placeholder="Search items, tags or barcodes" aria-label="Search items" value="${esc(F.q)}" oninput="fqType(this.value)">
+<div class="fbar"><input id="fq" placeholder="Search items, tags or barcodes" aria-label="Search items" autocomplete="off" value="${esc(F.q)}" oninput="fqType(this.value)" onkeydown="if(event.key==='Escape'){this.value='';fqType('')}">
 <select aria-label="Category" onchange="fset('cat',this.value===''?'':INVC[this.value])">${opt(cats,F.cat,'All categories')}</select>
 <select aria-label="Tag" onchange="fset('tag',this.value===''?'':INVT[this.value])">${opt(tg,F.tag,'All tags')}</select>
 <select aria-label="Supplier" onchange="fset('sup',this.value===''?'':INVS[this.value])">${opt(sups,F.sup,'All suppliers')}</select>
