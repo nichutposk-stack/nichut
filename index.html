@@ -50,6 +50,9 @@ nav button.on{background:var(--soft);color:var(--acc)}
 .payM .pm{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;font-size:16px;font-weight:700;border-radius:14px;border:2px solid var(--line);background:var(--surf);color:var(--ink)}
 .payM .pm svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.8}
 .payM .pm.on{border-color:var(--acc);background:var(--soft);color:var(--acc)}
+.payM .pm.pbc{background:var(--pbc);border-color:var(--pbc);color:var(--pbt)}.payM .pm.pbc.on{outline:3px solid var(--ink);outline-offset:2px}
+.pbedit{font-size:13px;color:var(--acc);text-align:center;margin-top:8px;display:block}
+.pbrow{display:flex;gap:6px;align-items:center}.pbrow input[type=text]{flex:1;min-width:0}.pbrow input[type=color]{width:44px;height:36px;padding:2px}.pbrow .pbup{width:36px;padding:6px 0}
 .payR{padding:24px;display:flex;flex-direction:column;gap:14px}
 .payIn{font-size:34px!important;font-weight:700;padding:14px 16px!important;text-align:right;border-radius:14px!important}
 .payQ{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}.payQ button{padding:16px 8px;font-size:18px;font-weight:700;border-radius:14px}
@@ -595,7 +598,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{if(typeof STG!=='undefined'&&STG){STG=0;stgBar()}window.PODIRTY={};S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave();if(typeof arqSoon==='function')arqSoon()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.bu&&p.bu.q>1?{bu:{n:p.bu.n||'Carton',q:p.bu.q}}:{}),...(Array.isArray(p.vs)&&p.vs.length?{vs:p.vs}:{}),...(+p.mp>0?{mp:+p.mp}:{}),...(p.mps&&Object.keys(p.mps).length?{mps:p.mps}:{}),...(p.dc?{dc:1}:{}),...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],reb:X.reb||[],rebc:X.rebc||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},buyCheap:X.buyCheap?1:0,negOff:X.negOff?1:0,cardOnlyTerm:X.cardOnlyTerm?1:0,tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.bu&&p.bu.q>1?{bu:{n:p.bu.n||'Carton',q:p.bu.q}}:{}),...(Array.isArray(p.vs)&&p.vs.length?{vs:p.vs}:{}),...(+p.mp>0?{mp:+p.mp}:{}),...(p.mps&&Object.keys(p.mps).length?{mps:p.mps}:{}),...(p.dc?{dc:1}:{}),...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],reb:X.reb||[],rebc:X.rebc||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},buyCheap:X.buyCheap?1:0,negOff:X.negOff?1:0,cardOnlyTerm:X.cardOnlyTerm?1:0,payB:Array.isArray(X.payB)?X.payB:[],tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
   P.pos_gc={cards:X.gc||{}};
   P.pos_cpn={c:X.cpn||{}};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
@@ -607,7 +610,7 @@ function parts(X){
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),xfq:nn(g.xfq),orq:nn(g.orq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],reb:Array.isArray(g.reb)?g.reb:[],rebc:Array.isArray(g.rebc)?g.rebc:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),rev:nn(g.rev),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),ars:nn(g.ars),buyCheap:g.buyCheap?1:0,negOff:g.negOff?1:0,cardOnlyTerm:g.cardOnlyTerm?1:0,tip:nn(g.tip),rptm:nn(g.rptm),acct:nn(g.acct),adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),xfq:nn(g.xfq),orq:nn(g.orq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],reb:Array.isArray(g.reb)?g.reb:[],rebc:Array.isArray(g.rebc)?g.rebc:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),rev:nn(g.rev),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),ars:nn(g.ars),buyCheap:g.buyCheap?1:0,negOff:g.negOff?1:0,cardOnlyTerm:g.cardOnlyTerm?1:0,payB:Array.isArray(g.payB)?g.payB:[],tip:nn(g.tip),rptm:nn(g.rptm),acct:nn(g.acct),adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price),wh=nn(d.wh),ro=nn(d.ro);
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id];const r=ro[p.id];if(r&&r.rp>=0){p.L[l.id].rp=r.rp;if(r.up>r.rp)p.L[l.id].up=r.up}});
@@ -1188,6 +1191,7 @@ function closeM(){if(window.PDRAFT)vDraftDrop();camStop();tendV='';TCM=false;$('
 
 const idValid=()=>!!idOk&&Date.now()-idOk.at<6e5;
 let tendV='';
+let cardK='credit',cardOff=0; // card buttons: Credit or Debit (cardK), or Offline card (cardOff: the cashier keys it on the card machine by itself)
 let method='cash',ebtAmt=null,ebtRest='cash',splits=[],idOk=null,idErr='',idT=0,camS=null,camT=0;
 const curEbt=()=>method==='ebt'?(ebtAmt??calc(0).elig):null;
 const needId=()=>cart.some(l=>{if(l.gc)return false;const p=S.products.find(x=>x.id===l.id);return !p||!p.na});
@@ -1203,19 +1207,45 @@ const tipScr=()=>tipOk()&&TIP().where==='screen';const tipPax=()=>tipOk()&&TIP()
 // tips can be limited to chosen staff (S.tip.who = names); no list = everyone
 const tipOk=n=>{const T=TIP();return!!T.on&&(!Array.isArray(T.who)||T.who.includes(n||cashier||(me&&me.n)))};
 const payAmt=(s,m)=>s.pays?s.pays.filter(p=>p.m===m).reduce((a,p)=>a+p.a,0):s.method===m?s.total-(s.ebt||0):0;
+/* ---- Payment buttons on the payment screen: admins choose which show, their order, label and colour (S.payB).
+   Offline card is for emergencies when the connected card machine isn't working: off until an admin turns it on. ---- */
+const PBK={cash:'Cash',credit:'Credit',debit:'Debit',split:'Split',gift:'Gift card',ebt:'EBT',offline:'Offline card'};
+const PB=()=>{const s=(Array.isArray(S.payB)?S.payB:[]).filter(b=>b&&PBK[b.k]).filter((b,i,a)=>a.findIndex(x=>x.k===b.k)===i);return[...s,...Object.keys(PBK).filter(k=>!s.some(b=>b.k===k)).map(k=>({k,on:k==='offline'?0:1}))]};
+const pbLbl=b=>String(b.l||'').trim()||PBK[b.k];
+const pbTxt=c=>{const m=/^#([0-9a-f]{6})$/i.exec(c||'');if(!m)return'#fff';const n=parseInt(m[1],16),L=(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255;return L>.6?'#111':'#fff'};
+const offOn=()=>PB().some(b=>b.k==='offline'&&b.on);
+const payPax=()=>paxOn()&&!cardOff; // this card goes to the connected card machine
+const cardBlk=()=>!!S.cardOnlyTerm&&!cardOff; // Offline card is allowed even when cards must go through the connected machine
+const pbIs=k=>k==='cash'?method==='cash':k==='credit'||k==='debit'?method==='card'&&!cardOff&&cardK===k:k==='offline'?method==='card'&&!!cardOff:k===method;
+function pbSel(k){cardOff=0;if(k==='credit'||k==='debit'){method='card';cardK=k}else if(k==='offline'){method='card';cardOff=1}else{method=k;if(k==='ebt')ebtAmt=null}}
+let PBED=null;
+function pbModal(){if(!document.querySelector('#layer .pay'))window.PBRET=0;PBED=PB().map(b=>({...b}));pbDraw()}
+function pbDraw(){modal(`<b>Payment buttons</b><span class="mute">Choose which buttons show on the payment screen, their order, name and colour. Offline card is for emergencies when the card machine isn't working: the cashier runs the card on the card machine by itself and ticks that it was approved.</span>
+  <div style="display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto">${PBED.map((b,i)=>`<div class="pbrow"><label class="chk" style="margin:0" title="Show this button"><input type="checkbox" style="width:auto" ${b.on?'checked':''} aria-label="Show ${esc(PBK[b.k])}" onchange="PBED[${i}].on=this.checked?1:0"></label>
+    <input type="text" value="${esc(b.l||'')}" placeholder="${esc(PBK[b.k])}" aria-label="Name for ${esc(PBK[b.k])}" maxlength="18" oninput="PBED[${i}].l=this.value">
+    <input type="color" value="${/^#[0-9a-f]{6}$/i.test(b.c||'')?b.c:'#ffffff'}" aria-label="Colour for ${esc(PBK[b.k])}" oninput="PBED[${i}].c=this.value">
+    <button class="pbup" aria-label="Default colour for ${esc(PBK[b.k])}" title="Default colour" onclick="delete PBED[${i}].c;pbDraw()">⟲</button>
+    <button class="pbup" aria-label="Move ${esc(PBK[b.k])} up" ${i?'':'disabled'} onclick="pbMove(${i},-1)">↑</button><button class="pbup" aria-label="Move ${esc(PBK[b.k])} down" ${i<PBED.length-1?'':'disabled'} onclick="pbMove(${i},1)">↓</button></div>`).join('')}</div>
+  <span class="mute" style="font-size:13px">EBT shows only when the sale has EBT eligible items. Debit asks the customer for their PIN on the card machine.</span>
+  <button class="pri big" onclick="pbDone()">Done</button><button onclick="PBED=Object.keys(PBK).map(k=>({k,on:k==='offline'?0:1}));pbDraw()">Back to the standard buttons</button><button onclick="closeM();if(window.PBRET&&cart.length){window.PBRET=0;payModal()}">Cancel</button>`)}
+function pbMove(i,d){const j=i+d;if(j<0||j>=PBED.length)return;[PBED[i],PBED[j]]=[PBED[j],PBED[i]];pbDraw()}
+function pbDone(){if(!PBED.some(b=>b.on&&b.k!=='ebt')){toast('Turn on at least one button');return}S.payB=PBED.map(b=>({k:b.k,on:b.on?1:0,...(String(b.l||'').trim()&&String(b.l).trim()!==PBK[b.k]?{l:String(b.l).trim().slice(0,18)}:{}),...(/^#[0-9a-f]{6}$/i.test(b.c||'')&&b.c.toLowerCase()!=='#ffffff'?{c:b.c}:{})}));PBED=null;closeM();stage();if(cart.length&&view==='sell'&&window.PBRET){window.PBRET=0;payModal()}else render();toast('Press Save changes to keep the new buttons')}
 function payModal(){if(!document.querySelector('#layer .pay')){CMAN={a:0};rcOne=null} // a fresh payment screen never starts ticked
   camStop();if(snNeed().length){snModal();return}
   if(exCredit){const c=exCredit;exCredit=null;const av=GC()[c]?gcAvail(c):0,due=payDue();if(av>0&&due>0&&!splits.some(p=>p.gc===c)){method='split';splits.push({m:'credit',a:Math.min(av,due),gc:c});if(av>due+.004)toast(money(R2(av-due))+' stays on store credit '+c+'. Give the customer that number.')}}
   const c0=calc(0);if(method==='ebt'&&!c0.elig)method='cash';
+  const PBV=PB().filter(b=>b.on&&b.k!=='gift'&&(b.k!=='ebt'||c0.elig));if(PBV.length&&!PBV.some(b=>pbIs(b.k)))pbSel(PBV[0].k);if(cardOff&&!offOn())cardOff=0;
   const c=calc(curEbt()),E=method==='ebt',rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004,cashDue=SP?0:E?(rest>.004&&ebtRest==='cash'?rest:0):method==='cash'?c.total:0,t=cashDue;
-  const cardNow=!SP&&(method==='card'||(E&&rest>.004&&ebtRest==='card'))?rest:0,PX=paxOn()&&cardNow>.004;
+  const cardNow=!SP&&(method==='card'||(E&&rest>.004&&ebtRest==='card'))?rest:0,PX=payPax()&&cardNow>.004;
   if(!(tipScr()&&method==='card'&&!SP))tipA=0;
   const PI={cash:'<svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/></svg>',
     card:'<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>',
     split:'<svg viewBox="0 0 24 24"><path d="M12 3v7M12 10l-6 6v5M12 10l6 6v5"/></svg>',
     gc:'<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M3 12h18M12 8v13M12 8c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/></svg>',
-    ebt:'<svg viewBox="0 0 24 24"><path d="M5 11h14l-1.5 9h-11z"/><path d="M8 11l4-7 4 7"/></svg>'};
-  const mb=(m,l)=>`<button class="pm ${method===m?'on':''}" onclick="method='${m}';${m==='ebt'?'ebtAmt=null;':''}payModal()">${PI[m]}<span>${l}</span></button>`;
+    ebt:'<svg viewBox="0 0 24 24"><path d="M5 11h14l-1.5 9h-11z"/><path d="M8 11l4-7 4 7"/></svg>',
+    debit:'<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><circle cx="7" cy="15" r="1"/><circle cx="11" cy="15" r="1"/><circle cx="15" cy="15" r="1"/></svg>',
+    offline:'<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M3 3l18 18"/></svg>'};
+  const mb=b=>{const st=b.c?` pbc" style="--pbc:${b.c};--pbt:${pbTxt(b.c)}`:'';return b.k==='gift'?`<button class="pm${st}" onclick="gcPay()">${PI.gc}<span>${esc(pbLbl(b))}</span></button>`:`<button class="pm ${pbIs(b.k)?'on':''}${st}" aria-pressed="${pbIs(b.k)}" onclick="pbSel('${b.k}');payModal()">${PI[b.k==='credit'?'card':b.k]}<span>${esc(pbLbl(b))}</span></button>`};
   const nItems=cart.reduce((a,l)=>a+l.qty,0),dueNow=SP?rest:E?rest:c.total;
   const sumRow=(l,v,st)=>`<div class="row"${st?` style="${st}"`:''}><span>${l}</span><span>${v}</span></div>`;
   modal(`<div class="pay">
@@ -1223,7 +1253,7 @@ function payModal(){if(!document.querySelector('#layer .pay')){CMAN={a:0};rcOne=
     <div class="payTot"><span>Total to pay</span><b>${money(c.total)}</b><small>${nItems} item${nItems===1?'':'s'}${cust?' · '+esc(cust):''}</small></div>
     <div class="paySum">${sumRow('Subtotal',money(c.sub))}${c.d>.004?sumRow('Discounts','−'+money(c.d),'color:var(--good)'):''}${sumRow('Tax',money(c.tax))}${c.ebt>.004?sumRow('Paid by EBT','−'+money(c.ebt),'color:var(--good)'):''}</div>
     <div class="payLbl">Payment method</div>
-    <div class="payM">${mb('cash','Cash')}${mb('card','Card')}${mb('split','Split')}<button class="pm" onclick="gcPay()">${PI.gc}<span>Gift card</span></button>${c0.elig?mb('ebt','EBT'):''}</div>
+    <div class="payM">${PB().filter(b=>b.on&&(b.k!=='ebt'||c0.elig)).map(mb).join('')}</div>${isAdmin()?`<a href="#" class="pbedit" onclick="window.PBRET=1;pbModal();return false">✎ Edit payment buttons</a>`:''}
   </div>
   <div class="payR">
   ${E?`<div class="row"><span class="mute">EBT eligible items</span><b>${money(c.elig)}</b></div>
@@ -1232,12 +1262,12 @@ function payModal(){if(!document.querySelector('#layer .pay')){CMAN={a:0};rcOne=
     ${rest>.004?`<div class="row payRest"><span>Rest to pay</span><b>${money(rest)}</b></div><div class="payQ">${['cash','card','split'].map(k=>`<button class="${ebtRest===k?'pri':''}" onclick="ebtRest='${k}';payModal()">${{cash:'Rest in cash',card:'Rest by card',split:'Split the rest'}[k]}</button>`).join('')}</div>`:'<div class="mute">The EBT card covers the whole order.</div>'}`:''}
   ${SP?splitBox(rest):cashDue?`<label class="payLbl" for="tend">Cash received</label><input id="tend" class="payIn" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(tendV)}" oninput="chgDue(${t})">
     <div class="payQ"><button onclick="tend(${t})">Exact ${money(t)}</button>${[5,10,20,50,100].filter(n=>n>=t).slice(0,3).map(n=>`<button onclick="tend(${n})">$${n}</button>`).join('')}</div>
-    <div class="payChg"><span>Change due</span><b id="due">${money(0)}</b></div>`:E?'<div class="payMsg">Run the EBT card'+(rest>.004?(PX?' on your EBT reader, then tap the button below to send the rest to the card terminal.':' and then the card'):'')+(PX?'':' on your reader, then confirm.')+'</div>':method==='split'?'':PX?`<div class="payMsg">${PI.card}<b>${money(cardNow)}</b>Tap the button below to send the amount to the card terminal.</div>`:cardManH(dueNow)}
+    <div class="payChg"><span>Change due</span><b id="due">${money(0)}</b></div>`:E?'<div class="payMsg">Run the EBT card'+(rest>.004?(PX?' on your EBT reader, then tap the button below to send the rest to the card terminal.':' and then the card'):'')+(PX?'':' on your reader, then confirm.')+'</div>':method==='split'?'':PX?`<div class="payMsg">${PI[method==='card'&&cardK==='debit'?'debit':'card']}<b>${money(cardNow)}</b>${method==='card'&&cardK==='debit'?'Debit. Tap the button below to send the amount to the card terminal. The customer enters their PIN on the card machine.':'Tap the button below to send the amount to the card terminal.'}</div>`:cardManH(dueNow)}
   ${E&&cardNow>.004&&!PX?cardManH(cardNow):''}${tipScr()&&method==='card'&&!SP&&cardNow>.004?tipBox(cardNow):''}${tipPax()&&PX&&method==='card'&&!SP?'<div class="mute" style="font-size:13px;text-align:center">The card machine will ask the customer if they want to add a tip.</div>':''}
   ${needId()?(idValid()||(idOk=null),idBox()):''}
   </div></div>
   ${prnOn()?`<label class="chk payRc"><input type="checkbox" style="width:auto" ${(rcOne!=null?rcOne:rAuto())?'checked':''} onchange="rcOne=this.checked"> Print receipt</label>`:''}
-  <div class="payF"><button onclick="closeM()">Cancel</button><button id="fin" class="pri big" onclick="finish()" disabled>${PX?'Charge '+money(cardNow+tipA)+' on card terminal':'Complete sale'}</button></div>`);
+  <div class="payF"><button onclick="closeM()">Cancel</button><button id="fin" class="pri big" onclick="finish()" disabled>${PX?'Charge '+money(cardNow+tipA)+(method==='card'?' '+cardK:'')+' on card terminal':'Complete sale'}</button></div>`);
   if(tendV&&$('#tend'))chgDue(cashDueNow());
   chk();
   if(needId()&&!idValid()&&$('#idscan'))$('#idscan').focus();else if($('#tend'))$('#tend').focus();else if($('#spv'))$('#spv').select();
@@ -1248,20 +1278,20 @@ function splitBox(due){
   <div class="row"><b>Split payment</b><span class="mute">${money(due)} to pay</span></div>
   ${splits.map((p,i)=>`<div class="row" style="align-items:center"><span>${i+1}. ${p.m==='cash'?'Cash':p.m==='credit'?esc(gcName(p.gc)):p.card?esc(cardTxt(p.card)):'Card'} <b>${money(p.a)}</b>${p.t&&p.t-p.a>.004?` <span class="mute">(received ${money(p.t)}, change ${money(p.t-p.a)})</span>`:''}</span><button class="x" aria-label="Remove payment ${i+1}" onclick="spDel(${i})">✕</button></div>`).join('')||'<span class="mute">Add each payment the customer makes. Any mix of cards and cash works.</span>'}
   ${left>.004?`<div class="row"><span>Left to pay</span><b>${money(left)}</b></div>
-    <label class="mute" for="spv">Amount for the next payment</label><input id="spv" type="number" min="0" step="0.01" inputmode="decimal" value="${left.toFixed(2)}" onkeydown="if(event.key==='Enter'){event.preventDefault();spAdd('card')}">
-    <div class="two"><button onclick="spAdd('card')">Add card payment</button><button onclick="spAdd('cash')">Add cash payment</button></div><button onclick="gcPay()">Add gift card / store credit</button>
-    <span class="mute" style="font-size:13px">${paxOn()?'Add card payment sends that amount to the card terminal.':'Charge each card on your reader for its amount first, then tap Add card payment.'} For cash, type what the customer hands you and the change is worked out.</span>`
+    <label class="mute" for="spv">Amount for the next payment</label><input id="spv" type="number" min="0" step="0.01" inputmode="decimal" value="${left.toFixed(2)}" onkeydown="if(event.key==='Enter'){event.preventDefault();const b=PB().find(x=>x.on&&['credit','debit','offline'].includes(x.k));if(b)spAdd('card',b.k);else spAdd('cash')}">
+    <div class="two">${PB().filter(b=>b.on&&['credit','debit','offline'].includes(b.k)).map(b=>`<button onclick="spAdd('card','${b.k}')">Add ${esc(pbLbl(b).toLowerCase())}</button>`).join('')}<button onclick="spAdd('cash')">Add cash payment</button></div><button onclick="gcPay()">Add gift card / store credit</button>
+    <span class="mute" style="font-size:13px">${paxOn()?'Credit and debit send that amount to the card terminal (debit asks for the PIN).':'Charge each card on your reader for its amount first, then tap Add card payment.'} For cash, type what the customer hands you and the change is worked out.</span>`
   :left<-.004?`<div class="low">The payments add up to ${money(-left)} more than the total. Remove one to continue.</div>`
   :`<div class="row" style="color:var(--good)"><b>Fully paid</b>${chg>.004?`<b>Change due ${money(chg)}</b>`:''}</div>`}</div>`}
-function spAdd(m){
+function spAdd(m,k){k=k||'credit';
   const due=payDue(),left=r2(due-spPaid()),v=r2(+($('#spv')||{}).value||0);
   if(!(v>0)){toast('Enter an amount');return}
   if(left<=.004){toast('This sale is already fully paid');return}
   if(m==='card'&&v>left+.004){toast('A card payment can\'t be more than what is left: '+money(left));return}
-  if(m==='card'&&paxOn()){spCard(v);return}
-  if(m==='card'){if(S.cardOnlyTerm){toast('This register is not connected to the card machine');return}if(!confirm('Key '+money(v)+' into the card machine.\n\nPress OK only after the card machine says APPROVED.'))return;splits.push({m:'card',a:v,card:{man:1}});payModal();return}
+  if(m==='card'&&k!=='offline'&&paxOn()){spCard(v,k);return}
+  if(m==='card'){if(k!=='offline'&&S.cardOnlyTerm){toast('This register is not connected to the card machine');return}if(!confirm((k==='offline'?'Offline card: key ':'Key ')+money(v)+' into the card machine'+(k==='debit'?' as debit':'')+'.\n\nPress OK only after the card machine says APPROVED.'))return;splits.push({m:'card',a:v,card:{man:1,...(k==='offline'?{off:1}:{k})}});payModal();return}
   splits.push(m==='cash'?{m,a:Math.min(v,left),t:v}:{m,a:v});payModal()}
-function spDel(i){const p=splits[i];if(!p)return;if(p.card&&paxOn()){if(confirm('Refund this '+money(p.a)+' card payment on the card terminal?'))spUndo(i);return}if(p.m==='card'&&!confirm('Remove this '+money(p.a)+' card payment? If the card was already charged, refund it on the card reader.'))return;splits.splice(i,1);payModal()}
+function spDel(i){const p=splits[i];if(!p)return;if(p.card&&!p.card.man&&paxOn()){if(confirm('Refund this '+money(p.a)+' card payment on the card terminal?'))spUndo(i);return}if(p.m==='card'&&!confirm('Remove this '+money(p.a)+' card payment? If the card was already charged, refund it on the card reader.'))return;splits.splice(i,1);payModal()}
 /* Age check: the customer's photo ID must be scanned. Reads the PDF417 barcode on the back of US and Canadian driver's licences and ID cards (AAMVA). */
 function idBox(){
   if(idOk)return`<div class="row" style="color:var(--good);align-items:center"><b>✓ ${idOk.man?'Birth date typed in':'ID scanned'}: customer is ${idOk.age}</b><a href="#" style="color:var(--acc)" onclick="idOk=null;idErr='';payModal();return false">${idOk.man?'Check again':'Scan again'}</a></div>`;
@@ -1384,14 +1414,14 @@ function finish(){
   const c=calc(curEbt()),{elig,nets,mjoin,...cs}=c,rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004;
   if(SP&&Math.abs(rest-spPaid())>.004){toast('The payments must add up to '+money(rest));return}
   const cardNow=!SP&&(method==='card'||(method==='ebt'&&rest>.004&&ebtRest==='card'))?rest:0;
-  if(paxOn()&&cardNow>.004&&!(tCard&&Math.abs(tCard.a-cardNow)<.005)){payTerm(cardNow,tipA);return}
-  if(!paxOn()&&cardNow>.004){if(S.cardOnlyTerm){toast('This register is not connected to the card machine');return}if(!cardManOk(cardNow+(method==='card'?tipA:0))){toast('Run the card on the card machine, then tick that it was approved');return}}
-  const tc=tCard||(!paxOn()&&cardNow>.004?{...(method==='card'&&tipPax()&&CMAN.tip>0?{tip:CMAN.tip}:{}),card:{man:1,...(CMAN.auth?{auth:CMAN.auth}:{}),...(CMAN.l4?{l4:CMAN.l4}:{})}}:null);tCard=null;CMAN={a:0};
+  if(payPax()&&cardNow>.004&&!(tCard&&Math.abs(tCard.a-cardNow)<.005)){payTerm(cardNow,tipA);return}
+  if(!payPax()&&cardNow>.004){if(cardBlk()){toast('This register is not connected to the card machine');return}if(!cardManOk(cardNow+(method==='card'?tipA:0))){toast('Run the card on the card machine, then tick that it was approved');return}}
+  const tc=tCard||(!payPax()&&cardNow>.004?{...(method==='card'&&tipPax()&&CMAN.tip>0?{tip:CMAN.tip}:{}),card:{man:1,...(cardOff&&method==='card'?{off:1}:method==='card'?{k:cardK}:{}),...(CMAN.auth?{auth:CMAN.auth}:{}),...(CMAN.l4?{l4:CMAN.l4}:{})}}:null);tCard=null;CMAN={a:0};
   const due=cashDueNow(),pays=SP?splits.map(p=>({...p})):null;
   const m=SP?(pays.every(p=>p.m===pays[0].m)?pays[0].m:'split'):method==='ebt'?(rest>.004?ebtRest:'ebt'):method;
   const tendered=SP?r2(pays.reduce((a,p)=>a+(p.t||p.a),0)):due?+$('#tend').value:rest,change=SP?r2(tendered-rest):Math.max(0,tendered-(due||rest));
   const lines=cart.map((l0,i)=>{const{snSkip,...l}=l0,p=S.products.find(x=>x.id===l.id)||{};if(l.sns&&!l.sns.filter(Boolean).length)delete l.sns;return{...l,...(!l.gc&&nets[i]!=null?{n:r2(nets[i])}:{}),...(!l.gc?rbLine(l.id,Date.now()):{}),...(!l.gc&&Number.isFinite(p.cost)?{cost:p.cost}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{})}});
-  if(!cs.ebt)delete cs.ebt;if(method==='ebt'){method='cash';if(ebtRest==='split')ebtRest='cash'}if(method==='split')method='cash';ebtAmt=null;
+  if(!cs.ebt)delete cs.ebt;if(method==='ebt'){method='cash';if(ebtRest==='split')ebtRest='cash'}if(method==='split')method='cash';ebtAmt=null;cardOff=0;
   const tipV=m==='card'?R2((tc&&tc.tip!=null)?tc.tip:tipA):0;tipA=0;
   const sale={no:++S.receiptNo,at:Date.now(),...(tipV>.004?{tip:tipV}:{}),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines,...cs,method:m,...(pays?{pays}:{}),...(tc&&tc.card?{card:tc.card}:{}),tendered,change,cashier,cust,redeemed:!!disc.r,idChecked:needId()?(idOk&&idOk.man?'typed':'scan'):false,...(needId()?{idAge:idOk.age}:{}),loc:CUR};
   splits=[];idOk=null;idErr='';tendV='';
@@ -1944,6 +1974,8 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
    +setCard('Rebates','Manufacturer rebates paid per unit sold (scan-based buydowns). Profit uses the lower cost, and Reports › Rebates shows what each manufacturer owes you.'+(RBA().length?' <b>'+RBA().length+' running</b>.':''),'<button onclick="rebModal()">Rebates</button>')
    +setCard('Receipt design','Logo, business name, addresses and the message at the bottom.','<button onclick="rcModal()">Receipt design</button>')
    +setCard('Receipt printer','The printer and cash drawer on this computer.','<button onclick="prnModal()">Receipt printer</button>')
+   +setCard('Payment buttons','Which buttons show on the payment screen (Cash, Credit, Debit, Split, Gift card, EBT, Offline card), their order, names and colours.'+(offOn()?' <b>Offline card is on.</b>':''),`<button onclick="pbModal()">Payment buttons</button>`)
+   +setCard('Offline card (emergency)',offOn()?'<b>On.</b> Cashiers see an Offline card button. They run the card on the card machine by itself and tick that it was approved. Turn it off when the card machine works again.':'Off. Turn it on if the connected card machine stops working, so cashiers can still take cards.',`<label class="chk"><input type="checkbox" style="width:auto" ${offOn()?'checked':''} onchange="S.payB=PB().map(b=>b.k==='offline'?{...b,on:this.checked?1:0}:b);stage();render()"> Show the Offline card button</label>`)
    +setCard('Card terminal (PAX)','Send card amounts to the PAX terminal. Set on each computer.'+(paxOn()?' <b>Connected on this computer.</b>':' <b>Not connected on this computer.</b>'),'<button onclick="paxModal()">Card terminal</button>')
    +setCard('Card sales on registers without the card machine',S.cardOnlyTerm?'Blocked. Cards can only be taken on registers connected to the card machine.':'Allowed, but the cashier must key the amount into the card machine and tick that it was approved. Shown in Reports › Payments so you can check them against the batch.',`<label class="chk"><input type="checkbox" style="width:auto" ${S.cardOnlyTerm?'checked':''} onchange="if(this.checked)S.cardOnlyTerm=1;else delete S.cardOnlyTerm;stage();render()"> Only take cards through the connected card machine</label>`);
   else if(SETTAB==='labels')body=(srvOn()?eslPanel():'')+setCard('Online selling','WooCommerce, Uber Eats and DoorDash.','<button onclick="onlineModal()">Online selling</button>');
@@ -1977,7 +2009,7 @@ async function br(path,body){
   const j=await r.json().catch(()=>null);if(!j)throw new Error('The Bill Bex Bridge gave an answer Bill Bex could not read.');
   if(j.ok===false)throw new Error(j.error||j.message||'The card terminal reported a problem.');return j}
 const cardInfo=r=>({l4:r.last4||'',type:r.cardType||'',auth:r.auth||'',ref:r.hostRef||'',txn:r.txn||'',entry:r.entry||''});
-const cardTxt=k=>k?[k.type||'Card',k.l4?'•••• '+k.l4:'',k.auth?'Auth '+k.auth:'',k.man?'keyed on card machine':''].filter(Boolean).join(' · '):'';
+const cardTxt=k=>k?[k.type||'Card',(k.edc||k.k)==='debit'?'Debit':(k.edc||k.k)==='credit'?'Credit':'',k.off?'Offline':'',k.l4?'•••• '+k.l4:'',k.auth?'Auth '+k.auth:'',k.man?'keyed on card machine':''].filter(Boolean).join(' · '):'';
 function termWait(a,type){modal(`<b>Card terminal</b><div class="tot">${money(a)}</div>
   <div class="empty">${type==='return'?'Sending the refund to the card terminal. Ask the customer to tap, insert or swipe the card they paid with.':'Sent to the card terminal. Ask the customer to tap, insert or swipe their card.'}<br><br>To cancel, press the red ✕ on the terminal.</div>`)}
 function termMsg(msg,conn){modal(`<b>Card terminal</b><div class="low">${esc(msg)}</div>
@@ -1985,32 +2017,35 @@ function termMsg(msg,conn){modal(`<b>Card terminal</b><div class="low">${esc(msg
   ${conn&&tManual?`<button onclick="tManual&&tManual()">I put it through on the terminal myself, record it</button>`:''}
   <button onclick="tBack?tBack():payModal()">Back</button>`)}
 // Ask the terminal for amount a (dollars). Resolves {a: approved dollars, card} or null (problem already shown, with Try again).
-async function termCharge(a,ref,type,retry,manual,back,tipReq){
-  tRetry=retry;tManual=manual;tBack=back;termWait(a,type);
+const verGE=(v,w)=>{const a=String(v||'0').split('.').map(Number),b=String(w).split('.').map(Number);for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return true};
+async function termCharge(a,ref,type,retry,manual,back,tipReq,edc){
+  tRetry=retry;tManual=manual;tBack=back;termWait(a,type);edc=edc==='debit'?'debit':'credit';
   try{await br('/config',{ip:PAX.ip,port:PAX.port,mode:PAX.mode});
-    const r=await br('/pax/sale',{cents:Math.round(a*100),ref:String(ref),type:type||'sale',...(tipReq?{tip:1}:{})});
+    // Debit needs Bridge 1.6+: an older Bridge would run it as credit without asking for the PIN, so check before sending
+    if(edc==='debit'){const st=await br('/status');if(!verGE(st.version,'1.6')){tManual=null;termMsg('Debit needs the new Bill Bex Bridge (1.6). Download it in Settings › Payments and receipts › Card terminal, close the old black Bridge window and open the new one. Or go Back and take it as Credit.');return null}}
+    const r=await br('/pax/sale',{cents:Math.round(a*100),ref:String(ref),type:type||'sale',edc,...(tipReq?{tip:1}:{})});
     if(tipReq&&!r.tipReq&&!brOld){brOld=1;setTimeout(()=>toast('To have the card machine ask for tips, download the new Bill Bex Bridge in Settings › Payments and receipts › Card terminal'),600)}
     if(!r.approved){termMsg((type==='return'?'Refund':'Card')+' not approved: '+(r.hostMessage||r.message||'declined')+'.');return null}
     let ac=r.approvedCents||Math.round(a*100);if(r.tipCents>0&&ac<=Math.round(a*100))ac+=r.tipCents; // some terminals give the tip separately
-    return{a:r2(ac/100),card:cardInfo(r)}}
+    return{a:r2(ac/100),card:{...cardInfo(r),edc}}}
   catch(e){termMsg(e.message,1);return null}}
 // One card pays the whole amount (Card, or the rest after EBT)
 function payTerm(a,tip){tip=tip||0;
-  termCharge(a+tip,S.receiptNo+1,'sale',()=>payTerm(a,tip),()=>{tCard={a,card:null,tip};finish()},()=>payModal(),method==='card'&&!tip&&tipPax()).then(r=>{if(!r)return;
+  termCharge(a+tip,S.receiptNo+1,'sale',()=>payTerm(a,tip),()=>{tCard={a,card:null,tip};finish()},()=>payModal(),method==='card'&&!tip&&tipPax(),method==='card'?cardK:'credit').then(r=>{if(!r)return;
     if(r.a>a+.004){tCard={a,card:r.card,tip:R2(r.a-a)};finish();return} // the terminal added a tip (or ours)
     if(r.a<a-.004){splits=[{m:'card',a:r.a,card:r.card}];if(method==='ebt')ebtRest='split';else method='split';payModal();toast('The card was approved for '+money(r.a)+' only. Take the rest another way.');return}
     tCard={a:r.a,card:r.card};finish()})}
 // One card part of a split payment
-function spCard(v){
-  termCharge(v,S.receiptNo+1,'sale',()=>spCard(v),()=>{splits.push({m:'card',a:v});payModal()},()=>payModal()).then(r=>{if(!r)return;
+function spCard(v,k){
+  termCharge(v,S.receiptNo+1,'sale',()=>spCard(v,k),()=>{splits.push({m:'card',a:v});payModal()},()=>payModal(),false,k).then(r=>{if(!r)return;
     splits.push({m:'card',a:r.a,card:r.card});payModal();if(r.a<v-.004)toast('The card was approved for '+money(r.a)+' only.')})}
 function spUndo(i){const p=splits[i];
-  termCharge(p.a,S.receiptNo+1,'return',()=>spUndo(i),()=>{splits.splice(i,1);payModal()},()=>payModal()).then(r=>{if(!r)return;splits.splice(i,1);payModal();toast('Card payment refunded')})}
+  termCharge(p.a,S.receiptNo+1,'return',()=>spUndo(i),()=>{splits.splice(i,1);payModal()},()=>payModal(),false,(p.card||{}).edc).then(r=>{if(!r)return;splits.splice(i,1);payModal();toast('Card payment refunded')})}
 // Refund a finished sale's card payments on the terminal, one after another
 function refundTerm(s,parts,i){
   if(i>=parts.length){doRefund(s);toast('Refunded on the card terminal');return}
   const p=parts[i];
-  termCharge(p.a,s.no,'return',()=>refundTerm(s,parts,i),()=>refundTerm(s,parts,i+1),()=>receipt(s)).then(r=>{if(!r)return;(s.cardRef=s.cardRef||[]).push({a:r.a,...r.card,at:Date.now()});refundTerm(s,parts,i+1)})}
+  termCharge(p.a,s.no,'return',()=>refundTerm(s,parts,i),()=>refundTerm(s,parts,i+1),()=>receipt(s),false,(p.card||{}).edc).then(r=>{if(!r)return;(s.cardRef=s.cardRef||[]).push({a:r.a,...r.card,at:Date.now()});refundTerm(s,parts,i+1)})}
 function paxModal(){modal(`<b>Card terminal (PAX)</b>
   <span class="mute">Sends card amounts from Bill Bex straight to your PAX terminal (S300, A35 and similar) by its IP address. This setting is for this computer only, and each computer that runs Bill Bex needs the Bill Bex Bridge.</span>
   <label class="row" style="justify-content:flex-start;gap:10px"><input id="pxon" type="checkbox" style="width:auto" ${PAX.on?'checked':''}>Use the card terminal with Bill Bex on this computer</label>
@@ -4167,11 +4202,11 @@ function sellV2(){
 // Card payments on a register that isn't connected to the card machine (no PAX set up here): Bill Bex can't see the
 // result, so the cashier keys the amount into the card machine and ticks that it was approved. Sales are marked card.man.
 let CMAN={a:0}; // the amount the cashier confirmed, with optional approval code and last 4 digits
-function cardManDue(){if(paxOn()||!$('#fin'))return 0;const c=calc(curEbt()),rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004;const n=!SP&&(method==='card'||(method==='ebt'&&rest>.004&&ebtRest==='card'))?rest:0;return n>.004?R2(n+(method==='card'?tipA:0)):0}
-const cardManOk=a=>!S.cardOnlyTerm&&CMAN.a>0&&Math.abs(CMAN.a-a)<.005;
-function cardManH(a){if(S.cardOnlyTerm)return`<div class="payMsg cmw"><b>Card can't be taken on this register</b>This register isn't connected to the card machine, and your settings only allow cards through the connected card machine. Ask an admin to connect it in Settings › Payments and receipts › Card terminal, or take another payment method.</div>`;
+function cardManDue(){if(payPax()||!$('#fin'))return 0;const c=calc(curEbt()),rest=r2(c.total-c.ebt),SP=isSplit()&&rest>.004;const n=!SP&&(method==='card'||(method==='ebt'&&rest>.004&&ebtRest==='card'))?rest:0;return n>.004?R2(n+(method==='card'?tipA:0)):0}
+const cardManOk=a=>!cardBlk()&&CMAN.a>0&&Math.abs(CMAN.a-a)<.005;
+function cardManH(a){if(cardBlk())return`<div class="payMsg cmw"><b>Card can't be taken on this register</b>This register isn't connected to the card machine, and your settings only allow cards through the connected card machine. Ask an admin to connect it in Settings › Payments and receipts › Card terminal, or take another payment method.</div>`;
   const amt=R2(a+(method==='card'?tipA:0)),ok=cardManOk(amt);
-  return`<div class="payMsg cmw ${ok?'ok':''}"><b>Key ${money(amt)} into the card machine</b>This register isn't connected to the card machine, so Bill Bex can't see if the card went through. Charge the card on the machine first.
+  return`<div class="payMsg cmw ${ok?'ok':''}"><b>${cardOff&&method==='card'?'Offline card: key':'Key'} ${money(amt)} into the card machine${method==='card'&&!cardOff&&cardK==='debit'?' as debit':''}</b>${cardOff&&method==='card'?'Use this only when the connected card machine isn\'t working. Run the card on the card machine by itself first. Bill Bex can\'t see if it went through.':'This register isn\'t connected to the card machine, so Bill Bex can\'t see if the card went through. Charge the card on the machine first.'}
   <label class="chk cmok"><input id="cmok" type="checkbox" style="width:auto" ${ok?'checked':''} onchange="CMAN=this.checked?{a:${amt},auth:($('#cmau')||{}).value||'',l4:($('#cml4')||{}).value||'',tip:Math.max(0,Math.round((parseFloat(($('#cmtip')||{}).value)||0)*100)/100)}:{a:0,tip:CMAN.tip||0};chk();this.closest('.cmw').classList.toggle('ok',this.checked)"> The card machine approved <b>${money(amt)}</b>${tipPax()&&method==='card'?' plus any tip':''}</label>
   ${tipPax()&&method==='card'?`<label class="cmtl">Tip added on the card machine <span><span class="mute">$</span><input id="cmtip" type="number" min="0" step="0.01" placeholder="0.00" aria-label="Tip added on the card machine" value="${CMAN.tip||''}" oninput="CMAN.tip=Math.max(0,Math.round((parseFloat(this.value)||0)*100)/100)"></span></label>`:''}
   <div class="two"><input id="cmau" maxlength="12" placeholder="Approval code (optional)" aria-label="Approval code" value="${esc(CMAN.auth||'')}" oninput="if(CMAN.a)CMAN.auth=this.value.trim()"><input id="cml4" maxlength="4" inputmode="numeric" placeholder="Last 4 digits (optional)" aria-label="Last 4 digits of the card" value="${esc(CMAN.l4||'')}" oninput="this.value=this.value.replace(/\D/g,'');if(CMAN.a)CMAN.l4=this.value"></div></div>`}

@@ -20,7 +20,7 @@ exit /b
 # If it is stopped, Bill Bex starts it again by itself (billbex-bridge: link registered below).
 # ---------------------------------------------------------------------------------------------
 $ErrorActionPreference = 'Stop'
-$Ver  = '1.5'
+$Ver  = '1.6'
 $Port = 17890
 $Dir  = Join-Path $env:APPDATA 'BillBexBridge'
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
@@ -187,13 +187,20 @@ function PaxDetect {
   $Cfg.mode = $keep
   throw ("The card terminal at " + $Cfg.ip + ':' + $Cfg.port + " didn't answer on any connection type. Check its IP address and port, and that it is on and not busy with a payment.")
 }
-function PaxCredit([string]$type, [int]$cents, [string]$ref, [bool]$tip = $false) {
-  # T00 DoCredit: command, version, transaction type (01 sale, 02 return), amount in cents,
-  # account info, trace info (ECR reference = Bill Bex receipt number), then empty optional groups.
-  $f = @('T00', $Cfg.ver, $type, [string]$cents, '', $ref, '', '', '', '', '')
-  # Additional information: TIPREQ=1 asks the terminal to show its tip screen to the customer (sales only)
-  if ($tip -and $type -eq '01') { $f[10] = 'TIPREQ=1' }
-  Log ("Sending " + $(if ($type -eq '02') { 'refund' } else { 'sale' }) + ' of ' + ('{0:N2}' -f ($cents / 100)) + ' (ref ' + $ref + ') to ' + $Cfg.ip)
+function PaxCredit([string]$type, [int]$cents, [string]$ref, [bool]$tip = $false, [string]$edc = 'credit') {
+  if ($edc -eq 'debit') {
+    # T02 DoDebit: command, version, transaction type (01 sale, 02 return), amount in cents, account info,
+    # trace info (ECR reference = Bill Bex receipt number), cashier info, additional info. The terminal asks the customer for their PIN.
+    $f = @('T02', $Cfg.ver, $type, [string]$cents, '', $ref, '', '')
+    if ($tip -and $type -eq '01') { $f[7] = 'TIPREQ=1' }
+  } else {
+    # T00 DoCredit: command, version, transaction type (01 sale, 02 return), amount in cents,
+    # account info, trace info (ECR reference = Bill Bex receipt number), then empty optional groups.
+    $f = @('T00', $Cfg.ver, $type, [string]$cents, '', $ref, '', '', '', '', '')
+    # Additional information: TIPREQ=1 asks the terminal to show its tip screen to the customer (sales only)
+    if ($tip -and $type -eq '01') { $f[10] = 'TIPREQ=1' }
+  }
+  Log ("Sending " + $edc + ' ' + $(if ($type -eq '02') { 'refund' } else { 'sale' }) + ' of ' + ('{0:N2}' -f ($cents / 100)) + ' (ref ' + $ref + ') to ' + $Cfg.ip)
   $r = Ans (Unpack (SendPax (Pack $f) 180000))
   $code = Part $r 2; $hi = Sub (Part $r 4); $am = Sub (Part $r 6); $ac = Sub (Part $r 7); $tr = Sub (Part $r 8)
   $acct = Part $ac 0; $digits = ($acct -replace '[^0-9]', '')
@@ -205,7 +212,7 @@ function PaxCredit([string]$type, [int]$cents, [string]$ref, [bool]$tip = $false
   $res = @{
     ok = $true; approved = $ok; code = $code; message = (Part $r 3)
     hostCode = (Part $hi 0); hostMessage = (Part $hi 1); auth = (Part $hi 2); hostRef = (Part $hi 3)
-    approvedCents = $appr; dueCents = $due; tipCents = $tipc; tipReq = $tip
+    approvedCents = $appr; dueCents = $due; tipCents = $tipc; tipReq = $tip; edc = $edc
     last4 = $(if ($digits.Length -ge 4) { $digits.Substring($digits.Length - 4) } else { $digits })
     entry = $EntryModes[(Part $ac 1)]; cardType = $(if ($CardTypes[(Part $ac 6)]) { $CardTypes[(Part $ac 6)] } else { '' })
     txn = (Part $tr 0); ecrRef = (Part $tr 1)
@@ -319,7 +326,8 @@ function Handle($client) {
       $type = $(if ($body.type -eq 'return') { '02' } else { '01' })
       $ref = ([string]$body.ref) -replace '[^A-Za-z0-9-]', ''; if (-not $ref) { $ref = [string](Get-Date -Format 'HHmmss') }
       if ($ref.Length -gt 16) { $ref = $ref.Substring(0, 16) }
-      Reply $st 200 (PaxCredit $type $cents $ref ([string]$body.tip -eq '1')) $o; return
+      $edc = $(if ([string]$body.edc -eq 'debit') { 'debit' } else { 'credit' })
+      Reply $st 200 (PaxCredit $type $cents $ref ([string]$body.tip -eq '1') $edc) $o; return
     }
     Reply $st 404 @{ ok = $false; error = 'Not found' } $o
   } catch {
