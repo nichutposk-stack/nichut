@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { Pool } = require('pg');
+const backup = require('./backup'); // nightly encrypted backup to Cloudflare R2 (see backup.js)
 
 const PORT = process.env.PORT || 3000;
 const SESSION_HOURS = 12;
@@ -1532,6 +1533,7 @@ async function platform(req, res, url) {
     if (f.act === 'dps') await rawPool.query(`UPDATE bb_biz SET dps=$2 WHERE id=$1`, [id, Math.min(50, Math.max(1, parseInt(f.v) || 3))]);
     if (f.act === 'stores' && !(await bizRow(id, 1) || {}).sub) await rawPool.query(`UPDATE bb_biz SET stores=$2 WHERE id=$1`, [id, Math.min(100, Math.max(1, parseInt(f.v) || 1))]);
     if (f.act === 'unlink') await rawPool.query(`DELETE FROM bb_dev WHERE id=$1`, [String(f.dev || '')]);
+    if (f.act === 'backup') { backup.runNow(rawPool, { sendMail }).catch(() => {}); res.writeHead(303, { Location: '/platform' }); return res.end(); }
     bizCache.delete(id); res.writeHead(303, { Location: '/platform' + (f.back ? '?id=' + encodeURIComponent(id) : '') }); return res.end();
   }
   const rows = (await rawPool.query('SELECT * FROM bb_biz ORDER BY created DESC')).rows, devs = (await rawPool.query('SELECT id,biz,loc,name,seen,ip,created FROM bb_dev')).rows, now = Date.now();
@@ -1552,7 +1554,12 @@ async function platform(req, res, url) {
     return send(res, 200, bizPage(r.name, `<p><a href="/platform">← All businesses</a></p><h1>${esch(r.name)}</h1><table style="width:100%;font-size:14px">${card(r)}</table><h2>Tills</h2><table style="width:100%;font-size:14px"><tr><th align=left>Till</th><th align=left>Store</th><th align=left>Last seen</th><th align=left>Network</th><th></th></tr>${d.map(x => `<tr><td>${esch(x.name || '')}</td><td>${esch(x.loc)}</td><td>${x.seen ? new Date(Number(x.seen)).toLocaleString() : '–'}</td><td>${esch(x.ip || '')}</td><td>${btn(one, 'unlink', 'Unlink', '<input type="hidden" name="dev" value="' + esch(x.id) + '">')}</td></tr>`).join('')}</table>`).replace('max-width:520px', 'max-width:1000px'), H);
   }
   const act = rows.filter(r => r.status === 'active'), mrr = act.reduce((a, r) => a + r.stores * price, 0);
-  return send(res, 200, bizPage('Bill Bex platform', `<h1>Businesses</h1><p>${rows.length} businesses · ${act.length} paying · ${rows.filter(r => r.status === 'trial').length} on trial${price ? ' · about $' + mrr.toFixed(0) + '/month' : ''}</p>
+  const bk = await backup.status(rawPool), when = t => t ? new Date(Number(t)).toLocaleString('en-US', { timeZone: process.env.BACKUP_TZ || 'America/Los_Angeles' }) : '';
+  const bkHtml = `<div style="padding:12px 14px;border:1px solid #ddd;border-radius:10px;margin:0 0 16px;font-size:14px"><b>Backups</b> · ${!bk.on ? `<span style="color:#c00">off: set ${esch(bk.missing)} in Render › Environment</span>`
+    : bk.busy ? 'backing up now… (refresh in a minute)' : bk.lastOk ? `last saved ${esch(when(bk.lastOk.at))}, ${(Number(bk.lastOk.bytes) / 1048576).toFixed(1)} MB · kept ${bk.keep} days` : 'on, no backup yet'}
+    ${bk.last && !bk.last.ok ? `<br><span style="color:#c00">Last try failed ${esch(when(bk.last.at))}: ${esch(bk.last.err || '')}</span>` : ''}
+    ${bk.on && !bk.busy ? `<form method="post" style="display:inline;margin-left:8px"><input type="hidden" name="act" value="backup"><button>Back up now</button></form>` : ''}</div>`;
+  return send(res, 200, bizPage('Bill Bex platform', `${bkHtml}<h1>Businesses</h1><p>${rows.length} businesses · ${act.length} paying · ${rows.filter(r => r.status === 'trial').length} on trial${price ? ' · about $' + mrr.toFixed(0) + '/month' : ''}</p>
 <table style="width:100%;font-size:14px;border-collapse:collapse" border="0" cellpadding="6"><tr><th align=left>Business</th><th align=left>Status</th><th align=left>Stores</th><th align=left>Tills</th><th align=left>Joined</th><th></th></tr>${rows.map(card).join('')}</table>`).replace('max-width:520px', 'max-width:1100px'), H);
 }
 
@@ -2842,5 +2849,5 @@ async function handleReq(req, res) {
 
 server.requestTimeout = 60000; server.headersTimeout = 20000; // slow or stuck connections are closed
 for (const f of [INDEX, SITE]) try { sendPage({ req: { headers: {} }, writeHead() {}, end() {} }, f); } catch (e) {} // warm the page cache
-initGlobal().then(() => initDb()).then(() => server.listen(PORT, () => console.log('Till POS on port ' + PORT)))
+initGlobal().then(() => initDb()).then(() => server.listen(PORT, () => { console.log('Till POS on port ' + PORT); backup.start(rawPool, { sendMail }); }))
   .catch(e => { console.error('Database setup failed', e); process.exit(1); });
