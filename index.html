@@ -602,7 +602,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{if(typeof STG!=='undefined'&&STG){STG=0;stgBar()}window.PODIRTY={};S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave();if(typeof arqSoon==='function')arqSoon()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.bu&&p.bu.q>1?{bu:{n:p.bu.n||'Carton',q:p.bu.q}}:{}),...(Array.isArray(p.vs)&&p.vs.length?{vs:p.vs}:{}),...(+p.mp>0?{mp:+p.mp}:{}),...(p.mps&&Object.keys(p.mps).length?{mps:p.mps}:{}),...(p.dc?{dc:1}:{}),...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],reb:X.reb||[],rebc:X.rebc||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},buyCheap:X.buyCheap?1:0,negOff:X.negOff?1:0,cardOnlyTerm:X.cardOnlyTerm?1:0,payB:Array.isArray(X.payB)?X.payB:[],payUI:X.payUI||{},tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.bu&&p.bu.q>1?{bu:{n:p.bu.n||'Carton',q:p.bu.q}}:{}),...(Array.isArray(p.vs)&&p.vs.length?{vs:p.vs}:{}),...(+p.mp>0?{mp:+p.mp}:{}),...(p.mps&&Object.keys(p.mps).length?{mps:p.mps}:{}),...(p.dc?{dc:1}:{}),...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],reb:X.reb||[],rebc:X.rebc||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},buyCheap:X.buyCheap?1:0,negOff:X.negOff?1:0,cardOnlyTerm:X.cardOnlyTerm?1:0,payB:Array.isArray(X.payB)?X.payB:[],disp:X.disp||{},payUI:X.payUI||{},tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
   P.pos_gc={cards:X.gc||{}};
   P.pos_cpn={c:X.cpn||{}};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
@@ -614,7 +614,7 @@ function parts(X){
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),xfq:nn(g.xfq),orq:nn(g.orq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],reb:Array.isArray(g.reb)?g.reb:[],rebc:Array.isArray(g.rebc)?g.rebc:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),rev:nn(g.rev),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),ars:nn(g.ars),buyCheap:g.buyCheap?1:0,negOff:g.negOff?1:0,cardOnlyTerm:g.cardOnlyTerm?1:0,payB:Array.isArray(g.payB)?g.payB:[],payUI:nn(g.payUI),tip:nn(g.tip),rptm:nn(g.rptm),acct:nn(g.acct),adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),xfq:nn(g.xfq),orq:nn(g.orq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],reb:Array.isArray(g.reb)?g.reb:[],rebc:Array.isArray(g.rebc)?g.rebc:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),rev:nn(g.rev),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),ars:nn(g.ars),buyCheap:g.buyCheap?1:0,negOff:g.negOff?1:0,cardOnlyTerm:g.cardOnlyTerm?1:0,payB:Array.isArray(g.payB)?g.payB:[],disp:nn(g.disp),payUI:nn(g.payUI),tip:nn(g.tip),rptm:nn(g.rptm),acct:nn(g.acct),adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price),wh=nn(d.wh),ro=nn(d.ro);
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id];const r=ro[p.id];if(r&&r.rp>=0){p.L[l.id].rp=r.rp;if(r.up>r.rp)p.L[l.id].up=r.up}});
@@ -1448,7 +1448,7 @@ function finish(){
   gcApply(sale);S.sales.push(sale);save();cart=[];disc={type:'%',val:0};cust='';pcR='';
   receipt(sale,true);render();if(tierUp)setTimeout(()=>toast('🎉 Customer reached '+tierUp.n+' member level!'),400);revAsk(sale);
   const cashIn=payAmt(sale,'cash')>0||sale.change>0,pr=rcOne!=null?rcOne:rAuto();rcOne=null;if(prnOn()&&pr)prnSale(sale,PRN.drawer&&cashIn);else if(cashIn)drawerOpen();
-  dispSend({total:sale.total,change:sale.change});
+  dispSend({total:sale.total,change:sale.change,mem:sale.mem||0,member:!!sale.cust});
 }
 // Gift receipt: same header and footer, items and quantities only, no prices or payment details
 function giftRcpt(no){const s=S.sales.find(x=>x.no==no);if(!s)return;
@@ -1987,6 +1987,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
    +setCard('Receipt design','Logo, business name, addresses and the message at the bottom.','<button onclick="rcModal()">Receipt design</button>')
    +setCard('Receipt printer','The printer and cash drawer on this computer.','<button onclick="prnModal()">Receipt printer</button>')
    +setCard('Payment buttons','Which buttons show on the payment screen (Cash, Credit, Debit, Split, Gift card, EBT, Offline card), their order, names, colours and sizes.'+(offOn()?' <b>Offline card is on.</b>':''),`<button onclick="pbModal()">Payment buttons</button>`)
+   +setCard('Customer display','What customers see on the customer screen: the sale with member prices, and your slides with deals, promotions and member benefits.'+((DSP().slides||[]).length?' '+DSP().slides.length+' slide'+(DSP().slides.length>1?'s':'')+'.':' No slides yet.'),`<button onclick="dspModal()">Customer display and slides</button>`)
    +setCard('Offline card (emergency)',offOn()?'<b>On.</b> Cashiers see an Offline card button. They run the card on the card machine by itself and tick that it was approved. Turn it off when the card machine works again.':'Off. Turn it on if the connected card machine stops working, so cashiers can still take cards.',`<label class="chk"><input type="checkbox" style="width:auto" ${offOn()?'checked':''} onchange="S.payB=PB().map(b=>b.k==='offline'?{...b,on:this.checked?1:0}:b);stage();render()"> Show the Offline card button</label>`)
    +setCard('Card terminal (PAX)','Send card amounts to the PAX terminal. Set on each computer.'+(paxOn()?' <b>Connected on this computer.</b>':' <b>Not connected on this computer.</b>'),'<button onclick="paxModal()">Card terminal</button>')
    +setCard('Card sales on registers without the card machine',S.cardOnlyTerm?'Blocked. Cards can only be taken on registers connected to the card machine.':'Allowed, but the cashier must key the amount into the card machine and tick that it was approved. Shown in Reports › Payments so you can check them against the batch.',`<label class="chk"><input type="checkbox" style="width:auto" ${S.cardOnlyTerm?'checked':''} onchange="if(this.checked)S.cardOnlyTerm=1;else delete S.cardOnlyTerm;stage();render()"> Only take cards through the connected card machine</label>`);
@@ -2386,22 +2387,163 @@ function cioSave(t){const a=R2($('#cioa').value),r=($('#cior').value||'').trim()
   const d=DY()[dkey(Date.now())]=DY()[dkey(Date.now())]||{};(d.cio=d.cio||[]).push({at:Date.now(),by:cashier,t,a,r:r.slice(0,80)});save();closeM();drawerOpen();toast('Cash '+t+' of '+money(a)+' saved')}
 const cioOf=(k,n)=>((DY()[k]||{}).cio||[]).filter(x=>!n||x.by===n).reduce((a,x)=>a+(x.t==='in'?x.a:-x.a),0);
 
-/* ---- Customer screen: a second window that shows the sale to the customer ---- */
+/* ---- Customer screen: a second window that shows the sale to the customer, member prices, and marketing slides.
+   S.disp = {on: show slides, sec: seconds per slide, side: slides beside the sale, mp: show member prices to non-members,
+   slides: [{id, t: img|vid|text|deal|member, on, h: headline, s: text, k: small label, bg: colour, m: uploaded media id,
+   u: video link, pid: item for a deal, dp: deal text, d: seconds, from, to: dates, locs: stores (empty = every store)}]} ---- */
 const DISP=typeof BroadcastChannel==='function'?new BroadcastChannel('billbex-display'):null;
-function dispOpen(){closeM();const w=window.open('/pos#display','billbex-display','popup,width=1000,height=700');if(!w){toast('Allow pop-ups for Bill Bex to open the customer screen');return}toast('Drag the new window to the customer screen and press F11 for full screen');setTimeout(dispSend,800)}
-function dispSend(done){if(!DISP)return;try{const c=calc(curEbt());DISP.postMessage(done?{t:'done',...done}:{t:'cart',lines:cart.map(l=>({n:l.name,q:l.qty,a:R2(l.price*l.qty)})),sub:c.sub,d:c.d,tax:c.tax,total:c.total,promos:c.promos||[],...(cust?{g:greetTxt(cust)}:{}),...(c.mjoin?{mj:c.mjoin}:{})})}catch(e){}}
-function dispInit(){document.title='Bill Bex';document.body.innerHTML=`<style>body{margin:0;background:#111;color:#fff;font:22px/1.35 "Bricolage Grotesque",system-ui,sans-serif;height:100vh;display:flex}
-  #cdd{flex:1;display:flex;flex-direction:column;padding:32px 40px;gap:14px}#cdd .cdls{flex:1;overflow:hidden;display:flex;flex-direction:column;gap:8px;justify-content:flex-end}
-  .cdr{display:flex;justify-content:space-between;gap:20px}.cdm{opacity:.65}.cdt{font-size:54px;font-weight:800}.cdbig{flex:1;display:flex;align-items:center;justify-content:center;text-align:center}.cdbig>div{display:flex;flex-direction:column;align-items:center;gap:14px}.cdlogo{font-size:64px;line-height:1.1;font-weight:800;color:#FF5A1F;white-space:nowrap}.cdt{line-height:1.1}</style><div id="cdd"></div>`;
-  const D=document.getElementById('cdd');let tm=0;
-  const idle=()=>{D.innerHTML='<div class="cdbig"><div><div class="cdlogo">BILL BEX</div><div class="cdm">Welcome</div></div></div>'};idle();
-  if(!DISP){D.innerHTML='<div class="cdbig">This browser cannot show the customer screen.</div>';return}
-  DISP.onmessage=e=>{const m=e.data||{};clearTimeout(tm);
-    if(m.t==='done'){D.innerHTML=`<div class="cdbig"><div><div class="cdlogo">Thank you!</div><div class="cdt">${money(m.total)}</div>${m.change?`<div>Your change: <b>${money(m.change)}</b></div>`:''}</div></div>`;tm=setTimeout(idle,9000);return}
-    if(!m.lines||!m.lines.length){idle();return}
-    D.innerHTML=`${m.g?`<div class="cdr" style="font-weight:800;font-size:30px;color:#FF5A1F"><span>${esc(m.g)}</span></div>`:''}${m.mj?`<div class="cdr" style="color:#FFD60A"><span>Members save ${money(m.mj)} today. Ask to join!</span></div>`:''}<div class="cdls">${m.lines.slice(-12).map(l=>`<div class="cdr"><span>${l.q} × ${esc(l.n)}</span><span>${money(l.a)}</span></div>`).join('')}</div>
-     <div class="cdr cdm"><span>Subtotal</span><span>${money(m.sub)}</span></div>${(m.promos||[]).map(p=>`<div class="cdr" style="color:#7CE38B"><span>${esc(p.n)}</span><span>−${money(p.a)}</span></div>`).join('')}${m.d-(m.promos||[]).reduce((a,p)=>a+p.a,0)>.004?`<div class="cdr" style="color:#7CE38B"><span>Discount</span><span>−${money(m.d-(m.promos||[]).reduce((a,p)=>a+p.a,0))}</span></div>`:''}
-     <div class="cdr cdm"><span>Tax</span><span>${money(m.tax)}</span></div><div class="cdr cdt"><span>Total</span><span>${money(m.total)}</span></div>`}}
+const DSP=()=>({on:1,sec:8,side:1,mp:1,slides:[],...(S.disp||{})});
+const mUrl=id=>'/media/'+id+(BIZ!=='main'?'?b='+BIZ:'');
+const ytId=u=>{const m=/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/.exec(u||'');return m?m[1]:''};
+const vLink=u=>/^https:\/\/\S+\.(mp4|webm)(\?\S*)?$/i.test(u||'')?u:'';
+let JQR=null;async function jqrGet(){if(JQR)return JQR;try{const r=await api('GET','/api/joinqr');if(r&&r.ok)JQR=r.j}catch(e){}return JQR}
+function memBen(){const L=LOY(),M=MPS(),o=[];if(+L.rate>0)o.push('Earn '+L.rate+' point'+(+L.rate===1?'':'s')+' on every $1');if(+L.need>0&&+L.val>0)o.push(L.need+' points = '+money(+L.val)+' off');
+  const bd=L.bd||{};if(!bd.off&&bd.t&&+bd.v>0)o.push('Birthday reward: '+(bd.t==='pts'?bd.v+' bonus points':bd.t==='$'?money(+bd.v)+' off':bd.v+'% off'));
+  if(M.on){const n=S.products.filter(p=>mpOf(p,CUR)>0).length,c=Object.values(M.cat||{}).filter(x=>+x>0).length;if(n||c)o.push('Member prices on '+(n?n+' item'+(n>1?'s':''):'')+(n&&c?' and ':'')+(c?c+' categor'+(c>1?'ies':'y'):''))}
+  (LOY().tiers||[]).length&&o.push('Reach '+LOY().tiers.map(t=>t.n).slice(0,3).join(', ')+' for bigger rewards');o.push('Free to join');return o}
+const slLive=x=>x.on!==0&&(!x.from||dkey(Date.now())>=x.from)&&(!x.to||dkey(Date.now())<=x.to)&&(!x.locs||!x.locs.length||x.locs.includes(CUR));
+function slData(x){const b={t:x.t,h:x.h||'',s:x.s||'',k:x.k||'',bg:/^#[0-9a-f]{6}$/i.test(x.bg||'')?x.bg:'',d:Math.max(0,Math.min(600,+x.d||0))};
+  if(x.t==='img')return x.m?{...b,src:mUrl(x.m)}:null;
+  if(x.t==='vid'){const y=ytId(x.u),v=x.m?mUrl(x.m):vLink(x.u);return y||v?{...b,src:v,yt:y}:null}
+  if(x.t==='deal'){const p=S.products.find(q=>q.id===x.pid);if(!p)return null;const mp=MPS().on?mpOf(p,CUR):0;
+    return{...b,h:x.h||p.name,pr:+p.price||0,mp:mp>0&&mp<p.price-.004?mp:0,dp:x.dp||'',src:p.img?`/img/${p.id}.jpg?v=${p.img}${BIZ!=='main'?'&b='+BIZ:''}`:''}}
+  if(x.t==='member')return{...b,h:x.h||'Become a member',s:x.s||'Join free today and save every visit.',ben:memBen()};
+  if(x.t==='text')return b.h||b.s?b:null;return null}
+async function dispCfg(){if(!DISP)return;const D=DSP(),q=await jqrGet(),r=RCD();
+  try{DISP.postMessage({t:'cfg',on:D.on?1:0,sec:Math.max(3,Math.min(60,+D.sec||8)),side:D.side?1:0,mp:D.mp?1:0,name:r.name||'',logo:r.logo||'',qr:q&&q.svg||'',slides:D.on?(D.slides||[]).filter(slLive).map(slData).filter(Boolean):[]})}catch(e){}}
+if(DISP&&location.hash!=='#display')DISP.onmessage=e=>{if(e.data&&e.data.t==='hello'){dispCfg();if(view==='sell')dispSend()}};
+function dispOpen(){closeM();const w=window.open('/pos#display','billbex-display','popup,width=1280,height=800');if(!w){toast('Allow pop-ups for Bill Bex to open the customer screen');return}toast('Drag the new window to the customer screen and press F11 for full screen');setTimeout(()=>{dispCfg();dispSend()},900)}
+function dispSend(done){if(!DISP)return;try{const c=calc(curEbt()),P=id=>S.products.find(x=>x.id===id);DISP.postMessage(done?{t:'done',...done}:{t:'cart',
+  lines:cart.map(l=>({n:l.name,q:l.qty,a:R2(l.price*l.qty),u:l.price,m:l.gc?0:mpPrice(P(l.id),l)})),sub:c.sub,d:c.d,tax:c.tax,total:c.total,promos:c.promos||[],member:!!cust,mem:c.mem||0,
+  ...(cust?{g:greetTxt(cust)}:{}),...(c.mjoin?{mj:c.mjoin}:{})})}catch(e){}}
+
+/* ---- slide editor (admins): Settings › Payments and receipts › Customer display ---- */
+let DSED=null;
+const SLT={img:'Picture',vid:'Video',text:'Message',deal:'Item deal',member:'Become a member'};
+const slTitle=x=>x.t==='deal'?((S.products.find(p=>p.id===x.pid)||{}).name||'Item deal'):x.h||(x.t==='member'?'Become a member':SLT[x.t]);
+function dspModal(){DSED=JSON.parse(JSON.stringify(DSP()));dspDraw()}
+function dspDraw(){const D=DSED,L=D.slides;
+  modal(`<b>Customer display</b><span class="mute">The customer screen shows the sale as you ring it up, with member prices, and plays your slides: deals, promotions and the benefits of becoming a member. Open it on the Register: More › Customer screen.</span>
+  <label class="chk"><input type="checkbox" style="width:auto" ${D.mp?'checked':''} onchange="DSED.mp=this.checked?1:0"> Show member prices to customers who aren't members, and how much they would save</label>
+  <label class="chk"><input type="checkbox" style="width:auto" ${D.on?'checked':''} onchange="DSED.on=this.checked?1:0"> Play slides when the screen is free</label>
+  <label class="chk"><input type="checkbox" style="width:auto" ${D.side?'checked':''} onchange="DSED.side=this.checked?1:0"> Keep playing slides beside the sale while ringing up</label>
+  <div class="two"><div><label class="f" for="dssec">Seconds per slide</label><input id="dssec" type="number" min="3" max="60" value="${D.sec}" onchange="DSED.sec=Math.max(3,Math.min(60,+this.value||8))"></div><div></div></div>
+  <div class="payLbl">Slides (${L.length})</div>
+  <div style="display:flex;flex-direction:column;gap:8px;max-height:40vh;overflow:auto">${L.length?L.map((x,i)=>`<div class="pbrow"><label class="chk" style="margin:0" title="Show this slide"><input type="checkbox" style="width:auto" ${x.on!==0?'checked':''} aria-label="Show ${esc(slTitle(x))}" onchange="DSED.slides[${i}].on=this.checked?1:0"></label>
+    <span style="flex:1;min-width:120px"><b>${esc(slTitle(x))}</b><br><span class="mute" style="font-size:12px">${SLT[x.t]}${x.from||x.to?' · '+(x.from||'…')+' to '+(x.to||'…'):''}${x.locs&&x.locs.length?' · '+x.locs.map(locName).map(esc).join(', '):''}${slData(x)?'':' · <b style="color:var(--warn)">not ready</b>'}</span></span>
+    <button class="pbup" aria-label="Move up" ${i?'':'disabled'} onclick="dspMove(${i},-1)">↑</button><button class="pbup" aria-label="Move down" ${i<L.length-1?'':'disabled'} onclick="dspMove(${i},1)">↓</button>
+    <button onclick="slEdit(${i})">Edit</button><button class="x" aria-label="Delete slide" onclick="if(confirm('Delete this slide?')){DSED.slides.splice(${i},1);dspDraw()}">✕</button></div>`).join(''):'<span class="mute">No slides yet. Add one below.</span>'}</div>
+  <div class="payLbl">Add a slide</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">${Object.entries(SLT).map(([k,t])=>`<button onclick="slEdit(-1,'${k}')">+ ${t}</button>`).join('')}</div>
+  <button class="pri big" onclick="dspDone()">Done</button><button onclick="closeM()">Cancel</button>`)}
+function dspMove(i,d){const L=DSED.slides,j=i+d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];dspDraw()}
+function dspDone(){S.disp=DSED;DSED=null;closeM();stage();render();dispCfg();toast('Press Save changes to keep the customer display')}
+let SLED=null,SLI=-1;
+function slEdit(i,t){SLI=i;SLED=i>=0?JSON.parse(JSON.stringify(DSED.slides[i])):{id:Date.now().toString(36),t,on:1,...(t==='text'?{bg:'#ff5a1f',k:'This week'}:t==='member'?{bg:'#111827'}:t==='deal'?{k:'Member deal'}:{})};slDraw()}
+function slDraw(){const x=SLED,inp=(id,lbl,v,ph,extra)=>`<label class="f" for="${id}">${lbl}</label><input id="${id}" value="${esc(v||'')}" placeholder="${esc(ph||'')}" ${extra||''} oninput="SLED.${id.slice(2)}=this.value;slPrev()">`;
+  const deal=x.t==='deal'?`<label class="f" for="slpq">Item</label><input id="slpq" placeholder="Type to find an item" autocomplete="off" oninput="slFind(this.value)"><div id="slpl" style="display:flex;flex-direction:column;gap:4px">${x.pid?`<span class="mute">Chosen: <b>${esc((S.products.find(p=>p.id===x.pid)||{}).name||'')}</b></span>`:''}</div>
+    ${inp('sldp','Deal text (optional)',x.dp,'2 for $5')}<span class="mute" style="font-size:12px">Shows the item's picture, price and member price. Add a deal text for multi-buy deals.</span>`:'';
+  const media=x.t==='img'||x.t==='vid'?`<label class="f">${x.t==='img'?'Picture':'Video file'}</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" id="slfile" accept="${x.t==='img'?'image/jpeg,image/png,image/webp':'video/mp4,video/webm'}" style="flex:1;min-width:180px" onchange="slUp(this)">${x.m?'<span class="mute">Uploaded ✓</span>':''}</div>
+    <span class="mute" style="font-size:12px">${x.t==='img'?'JPG, PNG or WebP, up to 5 MB. Wide pictures (16:9) look best.':'MP4 or WebM, up to 25 MB. Plays without sound.'}</span>`:'';
+  const vlink=x.t==='vid'?`${inp('slu','Or a video link',x.u,'YouTube link or https://…/video.mp4','onchange="slDraw()"')}${ytId(x.u)?inp('sld','Seconds to play this video',x.d,'30','type="number" min="5" max="600"'):''}`:'';
+  modal(`<b>${SLI>=0?'Edit':'New'} slide: ${SLT[x.t]}</b>${media}${vlink}${deal}
+  ${x.t!=='vid'?inp('slk','Small label (optional)',x.k,'New, This week, Member deal'):''}
+  ${inp('slh',x.t==='deal'?'Headline (optional, the item name by default)':'Headline',x.h,x.t==='member'?'Become a member':x.t==='deal'?'':'Fresh coffee, 2 for $5')}
+  ${inp('sls',x.t==='member'?'Text':'Text (optional)',x.s,x.t==='member'?'Join free today and save every visit.':'')}
+  ${x.t==='text'||x.t==='member'||x.t==='deal'?`<label class="f" for="slbg">Background colour</label><input id="slbg" type="color" value="${x.bg||'#111827'}" oninput="SLED.bg=this.value;slPrev()">`:''}
+  ${x.t==='member'?`<span class="mute" style="font-size:12px">The benefits come from your rewards settings: ${esc(memBen().join(' · '))}. A QR code to join is shown too.</span>`:''}
+  <div class="two"><div><label class="f" for="slfrom">Show from (optional)</label><input id="slfrom" type="date" value="${x.from||''}" onchange="SLED.from=this.value"></div><div><label class="f" for="slto">Until (optional)</label><input id="slto" type="date" value="${x.to||''}" onchange="SLED.to=this.value"></div></div>
+  ${S.locs.length>1?`<label class="f">Stores (none ticked = every store)</label><div style="display:flex;gap:10px;flex-wrap:wrap">${S.locs.map(l=>`<label class="chk" style="margin:0"><input type="checkbox" style="width:auto" ${(x.locs||[]).includes(l.id)?'checked':''} onchange="SLED.locs=[...document.querySelectorAll('.sllc:checked')].map(e=>e.value)" class="sllc" value="${l.id}"> ${esc(l.name)}</label>`).join('')}</div>`:''}
+  <div class="payLbl">Preview</div><div id="slprev" style="position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000"></div>
+  <button class="pri big" onclick="slDone()">${SLI>=0?'Done':'Add slide'}</button><button onclick="dspDraw()">Back</button>`);slPrev()}
+function slFind(q){q=q.trim().toLowerCase();const e=$('#slpl');if(!e)return;if(!q){e.innerHTML='';return}
+  e.innerHTML=S.products.filter(p=>!p.gc&&(p.name.toLowerCase().includes(q)||String(p.bc||'').includes(q))).slice(0,8).map(p=>`<button style="text-align:left" onclick="SLED.pid=${p.id};slDraw()">${esc(p.name)} · ${money(p.price)}${mpOf(p,CUR)>0?' · member '+money(mpOf(p,CUR)):''}</button>`).join('')||'<span class="mute">No item found</span>'}
+async function slUp(inp){const f=inp.files&&inp.files[0];if(!f)return;const vid=SLED.t==='vid',max=(vid?25:5)*1024*1024;if(f.size>max){toast(vid?'Video is too large (max 25 MB)':'Picture is too large (max 5 MB)');inp.value='';return}
+  toast('Uploading…');const data=await new Promise((ok,bad)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=bad;r.readAsDataURL(f)}).catch(()=>null);if(!data){toast('Could not read the file');return}
+  const r=await api('POST','/api/media',{data}).catch(()=>null);if(!r||!r.ok){toast(r&&r.j&&r.j.error||'Could not upload');return}SLED.m=r.j.id;if(vid)SLED.u='';toast('Uploaded');slDraw()}
+function slPrev(){const e=$('#slprev');if(!e)return;const d=slData(SLED);e.innerHTML=d?`<div style="position:absolute;inset:0;container-type:size;color:#fff;font-family:'Bricolage Grotesque',Inter,sans-serif">${slHtml(d,{qr:JQR&&JQR.svg,prev:1})}</div><style>${SLCSS}</style>`:'<div class="mute" style="color:#aaa;padding:20px">'+(SLED.t==='deal'?'Choose an item':SLED.t==='img'?'Upload a picture':SLED.t==='vid'?'Upload a video or paste a link':'Type a headline')+'</div>';jqrGet().then(q=>{if(q&&SLED&&SLED.t==='member'&&!e.dataset.q){e.dataset.q=1;slPrev()}})}
+function slDone(){const x=SLED;if(!slData(x)){toast(x.t==='deal'?'Choose an item':x.t==='img'?'Upload a picture':x.t==='vid'?'Upload a video or paste a YouTube or MP4 link':'Type a headline');return}
+  ['h','s','k','dp','u'].forEach(f=>{if(x[f]!=null){x[f]=String(x[f]).trim().slice(0,f==='u'?400:f==='s'?160:80);if(!x[f])delete x[f]}});if(x.d)x.d=Math.max(5,Math.min(600,+x.d||0));
+  if(SLI>=0)DSED.slides[SLI]=x;else DSED.slides.push(x);SLED=null;dspDraw()}
+
+/* one slide's HTML: used by the customer screen and by the editor preview */
+const SLCSS=`.bxs{position:absolute;inset:0;overflow:hidden}.bxk{position:absolute;inset:-3%;background:center/cover no-repeat;animation:bxkb 16s ease-out forwards}@keyframes bxkb{from{transform:scale(1)}to{transform:scale(1.07) translate(-1%,-1%)}}
+.bxs video,.bxs iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0;background:#000}.bxs iframe{pointer-events:none}
+.bxo{position:absolute;left:0;right:0;bottom:0;padding:7cqh 6cqw;background:linear-gradient(180deg,transparent,rgba(0,0,0,.78))}
+.bxs h1{font-size:clamp(20px,7.4cqw,96px);line-height:1;margin:0;font-weight:800;letter-spacing:-.035em}.bxs p{font-size:clamp(13px,2.7cqw,36px);margin:.5em 0 0;opacity:.88;line-height:1.25}
+.bxc{display:inline-block;align-self:flex-start;padding:.4em 1em;border-radius:99px;background:#FFD60A;color:#111;font-weight:800;font-size:clamp(10px,1.6cqw,20px);letter-spacing:.1em;text-transform:uppercase;margin-bottom:1.1em}
+.bxt{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:8cqh 8cqw;background:radial-gradient(120% 140% at 100% 0%,color-mix(in srgb,var(--a) 55%,#fff) 0%,var(--a) 45%,color-mix(in srgb,var(--a) 55%,#000) 100%)}
+.bxt:after{content:"";position:absolute;right:-12cqw;bottom:-30cqh;width:60cqw;height:60cqw;border-radius:50%;background:rgba(255,255,255,.08)}
+.bxd{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:4cqw;padding:7cqh 7cqw;background:radial-gradient(130% 130% at 0% 100%,color-mix(in srgb,var(--a) 70%,#000),var(--a))}
+.bxd.bxnp{grid-template-columns:1fr}.bxd .bxpi{aspect-ratio:1;border-radius:50%;background:#fff center/72% no-repeat;box-shadow:0 30px 80px -20px rgba(0,0,0,.6);animation:bxpop 1s cubic-bezier(.2,1.4,.4,1) both}@keyframes bxpop{from{transform:scale(.7);opacity:0}}
+.bxd .bxrp{font-size:clamp(14px,3.4cqw,42px);opacity:.75;margin-top:.6em}.bxd .bxrp s{opacity:.8}.bxd .bxmp{font-size:clamp(30px,11cqw,150px);font-weight:800;letter-spacing:-.04em;line-height:1;color:#FFD60A}.bxd .bxml{font-size:clamp(11px,2cqw,24px);font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#FFD60A;margin-top:1em}
+.bxd .bxsv{display:inline-block;margin-top:.8em;padding:.35em .9em;border-radius:12px;background:#22c55e;color:#04210f;font-weight:800;font-size:clamp(12px,2.4cqw,30px)}
+.bxm{position:absolute;inset:0;display:grid;grid-template-columns:1.4fr 1fr;gap:5cqw;align-items:center;padding:7cqh 7cqw;background:linear-gradient(135deg,var(--a),color-mix(in srgb,var(--a) 60%,#FF5A1F))}
+.bxm ul{list-style:none;padding:0;margin:1.2em 0 0;display:flex;flex-direction:column;gap:.55em;font-size:clamp(12px,2.5cqw,30px)}.bxm li{display:flex;gap:.6em;align-items:baseline}.bxm li:before{content:"✓";flex:none;width:1.4em;height:1.4em;border-radius:50%;background:#FFD60A;color:#111;font-weight:800;display:grid;place-items:center;font-size:.8em}
+.bxq{background:#fff;border-radius:6%;padding:5%;aspect-ratio:1;display:grid;place-items:center}.bxq svg{width:100%;height:auto;display:block}.bxqt{text-align:center;margin-top:.7em;font-size:clamp(11px,2cqw,24px);font-weight:700}
+@container (max-aspect-ratio:1/1){.bxd,.bxm{grid-template-columns:1fr;align-content:center}.bxd .bxpi{width:55cqw;justify-self:center}.bxm .bxqw{width:42cqw;justify-self:center}}`;
+function slHtml(d,o){o=o||{};const ch=d.k?`<span class="bxc">${esc(d.k)}</span>`:'',hs=`${ch}${d.h?`<h1>${esc(d.h)}</h1>`:''}${d.s?`<p>${esc(d.s)}</p>`:''}`,bg=d.bg||'#111827';
+  if(d.t==='img')return`<div class="bxs"><div class="bxk" style="background-image:url('${d.src}')"></div>${d.h||d.s||d.k?`<div class="bxo">${hs}</div>`:''}</div>`;
+  if(d.t==='vid')return`<div class="bxs">${d.yt?(o.prev?`<div class="bxk" style="background-image:url('https://i.ytimg.com/vi/${d.yt}/hqdefault.jpg');animation:none"></div>`:`<iframe src="https://www.youtube-nocookie.com/embed/${d.yt}?autoplay=1&mute=1&controls=0&loop=1&playlist=${d.yt}&modestbranding=1&rel=0&playsinline=1" allow="autoplay; encrypted-media" title=""></iframe>`):`<video src="${esc(d.src)}" autoplay muted playsinline ${o.prev?'loop':''}></video>`}${d.h||d.s?`<div class="bxo">${hs}</div>`:''}</div>`;
+  if(d.t==='text')return`<div class="bxs"><div class="bxt" style="--a:${bg}">${hs}</div></div>`;
+  if(d.t==='deal')return`<div class="bxs"><div class="bxd ${d.src?'':'bxnp'}" style="--a:${d.bg||'#0f172a'}">${d.src?`<div class="bxpi" style="background-image:url('${d.src}')"></div>`:''}<div>${ch}<h1>${esc(d.h)}</h1>${d.s?`<p>${esc(d.s)}</p>`:''}
+    ${d.dp?`<div class="bxmp" style="margin-top:.3em">${esc(d.dp)}</div>`:''}${d.mp?`<div class="bxml">Member price</div><div class="bxmp">${money(d.mp)}</div><div class="bxrp">Regular <s>${money(d.pr)}</s></div><span class="bxsv">Save ${money(d.pr-d.mp)}</span>`:d.dp?'':`<div class="bxmp" style="margin-top:.3em">${money(d.pr)}</div>`}</div></div></div>`;
+  if(d.t==='member')return`<div class="bxs"><div class="bxm" style="--a:${bg}"><div>${ch}<h1>${esc(d.h)}</h1><p>${esc(d.s)}</p><ul>${(d.ben||[]).map(b=>`<li>${esc(b)}</li>`).join('')}</ul></div>${o.qr?`<div class="bxqw"><div class="bxq">${o.qr}</div><div class="bxqt">Scan to join, or ask us</div></div>`:''}</div></div>`;
+  return''}
+
+/* ---- the customer screen window (/pos#display) ---- */
+function dispInit(){document.title='Bill Bex';document.body.innerHTML=`<style>*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0b0d12;color:#fff;font:22px/1.35 "Bricolage Grotesque",Inter,system-ui,sans-serif;cursor:none}
+  #root{position:fixed;inset:0;display:grid;grid-template-columns:1fr;transition:padding .5s}
+  #root.sale{grid-template-columns:minmax(440px,56%) 1fr;gap:clamp(12px,1.8vw,28px);padding:clamp(12px,1.8vw,28px)}#root.sale.ns{grid-template-columns:minmax(0,980px);justify-content:center}#root.sale.ns #stage{display:none}
+  #root.idle #cart{display:none}#stage{position:relative;overflow:hidden;background:#000;container-type:size}#root.sale #stage{border-radius:28px}
+  .bxs{opacity:0;transition:opacity 1s ease}.bxs.in{opacity:1}.qr{background:#fff;border-radius:6%;padding:5%;aspect-ratio:1;display:grid;place-items:center}.qr svg{width:100%;height:auto;display:block}${SLCSS}
+  #pg{position:absolute;left:0;bottom:0;height:5px;background:#FF5A1F;width:0;z-index:3}#brand{position:absolute;top:3cqh;left:3cqw;z-index:4;display:flex;align-items:center;gap:12px;padding:10px 18px;border-radius:99px;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);font-weight:800;font-size:clamp(14px,1.8cqw,26px)}#brand img{height:1.6em;max-width:8em;object-fit:contain}#root.sale #brand{display:none}
+  .bw{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqh;text-align:center;background:radial-gradient(90% 90% at 50% 0%,#24140c,#0b0d12)}.bw img{max-height:22cqh;max-width:60cqw}.bw b{font-size:clamp(40px,9cqw,140px);color:#FF5A1F;letter-spacing:-.03em;line-height:1}.bw span{opacity:.7;font-size:clamp(18px,3cqw,40px)}
+  #cart{background:#fff;color:#111;border-radius:28px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px -30px rgba(0,0,0,.6)}
+  .ch{padding:clamp(16px,2.4vh,28px) clamp(18px,2vw,32px);border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;gap:12px}.ch b{font-size:clamp(20px,2vw,30px);letter-spacing:-.02em}.ch .gr{color:#FF5A1F;font-weight:800}
+  .ls{flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:8px clamp(18px,2vw,32px)}
+  .li{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:clamp(8px,1.3vh,14px) 0;border-bottom:1px solid #f0f0f0;animation:li .35s ease both}@keyframes li{from{opacity:0;transform:translateY(8px)}}
+  .q{min-width:2.1em;height:2.1em;border-radius:12px;background:#f3f4f6;display:grid;place-items:center;font-weight:800;font-size:.8em}.nm{font-weight:600;line-height:1.2}.am{text-align:right;font-weight:700;white-space:nowrap}
+  .mtag{display:inline-block;margin-top:4px;font-size:.62em;font-weight:800;padding:2px 9px;border-radius:99px;background:#FFF2B3;color:#6b4e00;letter-spacing:.02em}.mtag.g{background:#DCFCE7;color:#14532d}.am s{display:block;color:#9ca3af;font-weight:500;font-size:.75em}.am .g{color:#15803d}
+  .tt{padding:clamp(14px,2vh,24px) clamp(18px,2vw,32px);background:#fafafa;border-top:1px solid #eee;display:flex;flex-direction:column;gap:6px}.r{display:flex;justify-content:space-between;gap:16px}.r.m{color:#6b7280;font-size:.85em}.r.g{color:#15803d;font-size:.85em;font-weight:700}
+  .r.t{font-size:clamp(34px,4.4vw,64px);font-weight:800;letter-spacing:-.03em;line-height:1.05;margin-top:4px}
+  .jn{display:flex;gap:16px;align-items:center;margin:0 clamp(18px,2vw,32px) 14px;padding:14px 18px;border-radius:18px;background:linear-gradient(135deg,#FFD60A,#FFB703);color:#2a1f00}.jn b{font-size:1.05em;display:block}.jn span{font-size:.75em;font-weight:600}.jn .qr{width:clamp(70px,8vw,110px);flex:none;padding:6px;border-radius:10px}
+  .sv{margin:0 clamp(18px,2vw,32px) 14px;padding:12px 18px;border-radius:18px;background:#DCFCE7;color:#14532d;font-weight:800}
+  #done{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;text-align:center;background:radial-gradient(100% 100% at 50% 0%,#3a1a08,#0b0d12)}#done.on{display:flex;animation:li .5s ease both}
+  #done h1{font-size:clamp(56px,9vw,150px);margin:0;color:#FF5A1F;letter-spacing:-.04em;line-height:1}#done .t{font-size:clamp(32px,5vw,80px);font-weight:800}#done .c{font-size:clamp(22px,3vw,44px)}#done .g{color:#4ade80;font-weight:800;font-size:clamp(20px,2.6vw,38px)}
+  #done .jw{display:flex;gap:20px;align-items:center;justify-content:center;margin-top:24px;font-size:clamp(18px,2.2vw,32px)}#done .qr{width:clamp(110px,12vw,180px)}
+  @media (max-aspect-ratio:1/1){#root.sale{grid-template-columns:1fr;grid-template-rows:38% 1fr}#root.sale #stage{order:-1}#root.sale.ns{grid-template-rows:1fr}}</style>
+  <div id="root" class="idle"><div id="cart"></div><div id="stage"><div id="brand"></div><div id="pg"></div></div></div><div id="done"></div>`;
+  const R=document.getElementById('root'),CT=document.getElementById('cart'),ST=document.getElementById('stage'),DN=document.getElementById('done'),PG=document.getElementById('pg'),BR=document.getElementById('brand');
+  let C={on:0,sec:8,side:1,mp:1,slides:[],name:'',logo:'',qr:''},si=-1,tm=0,dtm=0,key='',last=null;
+  const brandHtml=()=>`<div class="bxs in"><div class="bw">${C.logo?`<img src="${C.logo}" alt="">`:`<b>${esc(C.name||'Welcome')}</b>`}<span>Welcome</span></div></div>`;
+  const prog=s=>{PG.style.transition='none';PG.style.width='0';void PG.offsetWidth;if(s){PG.style.transition=`width ${s}s linear`;PG.style.width='100%'}};
+  function next(){clearTimeout(tm);const L=C.on?C.slides:[];ST.querySelectorAll('.bxs').forEach(e=>{e.classList.remove('in');setTimeout(()=>e.remove(),1100)});
+    if(!L.length){ST.insertAdjacentHTML('beforeend',brandHtml());prog(0);return}
+    si=(si+1)%L.length;const d=L[si],w=document.createElement('div');w.innerHTML=slHtml(d,{qr:C.qr});const el=w.firstElementChild;if(!el){tm=setTimeout(next,500);return}ST.appendChild(el);requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('in')));
+    const v=el.querySelector('video');let s=d.d||C.sec;if(d.t==='vid'&&d.yt)s=d.d||30;
+    if(v&&L.length>1){v.onended=next;v.onerror=()=>{tm=setTimeout(next,1000)};v.onloadedmetadata=()=>prog(isFinite(v.duration)?v.duration:0);tm=setTimeout(next,180000);return}
+    if(v)v.loop=true;prog(L.length>1?s:0);if(L.length>1)tm=setTimeout(next,s*1000)}
+  const restart=()=>{BR.innerHTML=C.logo?`<img src="${C.logo}" alt="">`:esc(C.name||'');BR.style.display=C.on&&C.slides.length&&(C.logo||C.name)?'':'none';const k=JSON.stringify([C.on,C.slides,C.logo,C.name]);if(k===key)return;key=k;si=-1;next()};
+  const qrBox=()=>C.qr?`<div class="qr">${C.qr}</div>`:'';
+  function cartView(m){const mem=!!m.member,pr=(m.promos||[]).filter(p=>!(mem&&p.n==='Member prices')),od=m.d-(m.promos||[]).reduce((a,p)=>a+p.a,0);
+    CT.innerHTML=`<div class="ch"><b>${esc(C.name||'Your order')}</b>${m.g?`<span class="gr">${esc(m.g)}</span>`:''}</div>
+     <div class="ls">${m.lines.slice(-14).map(l=>{const mp=l.m>0&&l.m<l.u-.004;return`<div class="li"><span class="q">${l.q}</span><span><span class="nm">${esc(l.n)}</span>${mp&&!mem&&C.mp?`<br><span class="mtag">Member price ${money(l.m)}</span>`:''}${mp&&mem?`<br><span class="mtag g">Member price</span>`:''}</span>
+       <span class="am">${mp&&mem?`<s>${money(l.a)}</s><span class="g">${money(R2(l.m*l.q))}</span>`:money(l.a)}</span></div>`}).join('')}</div>
+     ${mem&&m.mem>.004?`<div class="sv">You save ${money(m.mem)} today with member prices ★</div>`:''}
+     ${!mem&&C.mp&&m.mj>.004?`<div class="jn">${qrBox()}<div><b>Members save ${money(m.mj)} on this order</b><span>Join free in seconds${C.qr?': scan the code':''}, or ask the cashier.</span></div></div>`:''}
+     <div class="tt"><div class="r m"><span>Subtotal</span><span>${money(m.sub)}</span></div>${pr.map(p=>`<div class="r g"><span>${esc(p.n)}</span><span>−${money(p.a)}</span></div>`).join('')}${mem&&m.mem>.004?`<div class="r g"><span>Member savings</span><span>−${money(m.mem)}</span></div>`:''}${od>.004?`<div class="r g"><span>Discount</span><span>−${money(od)}</span></div>`:''}
+     <div class="r m"><span>Tax</span><span>${money(m.tax)}</span></div><div class="r t"><span>Total</span><span>${money(m.total)}</span></div></div>`}
+  const mode=(a)=>{R.className=a;R.classList.toggle('ns',a==='sale'&&!(C.side&&C.on&&C.slides.length))};
+  if(!DISP){document.body.innerHTML='<div style="padding:40px">This browser cannot show the customer screen.</div>';return}
+  DISP.onmessage=e=>{const m=e.data||{};
+    if(m.t==='cfg'){C={...C,...m};restart();if(last)DISP.onmessage({data:last});else mode('idle');return}
+    if(m.t==='done'){last=null;clearTimeout(dtm);DN.innerHTML=`<div><h1>Thank you!</h1><div class="t">${money(m.total)}</div>${m.change?`<div class="c">Your change: <b>${money(m.change)}</b></div>`:''}${m.member&&m.mem>.004?`<div class="g">You saved ${money(m.mem)} as a member ★</div>`:''}
+      ${!m.member&&C.mp&&C.qr?`<div class="jw">${qrBox()}<div style="text-align:left"><b>Join our rewards</b><br><span style="opacity:.75">Save next time. Scan to join free.</span></div></div>`:''}</div>`;DN.classList.add('on');mode('idle');dtm=setTimeout(()=>DN.classList.remove('on'),9000);return}
+    if(m.t!=='cart')return;
+    if(!m.lines||!m.lines.length){last=null;mode('idle');return}
+    last=m;clearTimeout(dtm);DN.classList.remove('on');mode('sale');cartView(m)};
+  restart();DISP.postMessage({t:'hello'});setInterval(()=>DISP.postMessage({t:'hello'}),300000)}
 
 /* ---- Accounting export: one row per store per day ---- */
 function acctCsv(){const [since,until]=rpRange(),rows=new Map(),L0=S.locs[0].id;
@@ -4177,7 +4319,7 @@ function sellV2(){
   const tile=sellTile;
   const line=l=>{const p=P(l.id),tg=l.gc?['Gift card']:[p.ebt?'EBT':'',p.tx?'No tax':'',p.na?'':'ID'].filter(Boolean);
     const mpr=mpPrice(p,l);return`<div class="sl ${l.id===sel?'sel':''}" onclick="sel=${l.id};buf='';render()">
-      <span class="li"><span class="nm" title="${esc(l.name)}">${esc(l.name)}</span><span class="mt">${mpr&&cust?`<s>${money(l.price)}</s> <b style="color:var(--good)">${money(mpr)} member price</b>`:money(l.price)+' each'}${mpr&&!cust?`<span class="tg">Member ${money(mpr)}</span>`:''}${tg.map(t=>`<span class="tg">${t}</span>`).join('')}${disc.val&&noDisc(l.id)?'<span class="tg">No discount</span>':''}</span></span>
+      <span class="li"><span class="nm" title="${esc(l.name)}">${esc(l.name)}</span><span class="mt">${mpr&&cust?`<s>${money(l.price)}</s> <b style="color:var(--good)">${money(mpr)} member price</b>`:money(l.price)+' each'+(mpr?` · <span style="color:#8a6500;font-weight:600">member ${money(mpr)}</span>`:'')}${mpr&&!cust?`<span class="tg">Member ${money(mpr)}</span>`:''}${tg.map(t=>`<span class="tg">${t}</span>`).join('')}${disc.val&&noDisc(l.id)?'<span class="tg">No discount</span>':''}</span></span>
       <span class="qs" onclick="event.stopPropagation()"><button onclick="chg(${l.id},-1)" aria-label="One less ${esc(l.name)}">−</button><span>${l.qty}</span><button onclick="chg(${l.id},1)" aria-label="One more ${esc(l.name)}">+</button></span>
       <span class="lt">${money(l.price*l.qty)}</span>
       <button class="rmv" onclick="event.stopPropagation();rm(${l.id})" aria-label="Remove ${esc(l.name)}" title="Remove">✕</button></div>`};
