@@ -2403,7 +2403,7 @@ function memBen(){const L=LOY(),M=MPS(),o=[];if(+L.rate>0)o.push('Earn '+L.rate+
   (LOY().tiers||[]).length&&o.push('Reach '+LOY().tiers.map(t=>t.n).slice(0,3).join(', ')+' for bigger rewards');o.push('Free to join');return o}
 const slLive=x=>x.on!==0&&(!x.from||dkey(Date.now())>=x.from)&&(!x.to||dkey(Date.now())<=x.to)&&(!x.locs||!x.locs.length||x.locs.includes(CUR));
 function slData(x){const b={t:x.t,h:x.h||'',s:x.s||'',k:x.k||'',bg:/^#[0-9a-f]{6}$/i.test(x.bg||'')?x.bg:'',d:Math.max(0,Math.min(600,+x.d||0))};
-  if(x.t==='img')return x.m?{...b,src:mUrl(x.m)}:null;
+  if(x.t==='img')return x.m?{...b,src:mUrl(x.m),...(x.fill?{fill:1}:{})}:null;
   if(x.t==='vid'){const y=ytId(x.u),v=x.m?mUrl(x.m):vLink(x.u);return y||v?{...b,src:v,yt:y}:null}
   if(x.t==='deal'){const p=S.products.find(q=>q.id===x.pid);if(!p)return null;const mp=MPS().on?mpOf(p,CUR):0;
     return{...b,h:x.h||p.name,pr:+p.price||0,mp:mp>0&&mp<p.price-.004?mp:0,dp:x.dp||'',src:p.img?`/img/${p.id}.jpg?v=${p.img}${BIZ!=='main'?'&b='+BIZ:''}`:''}}
@@ -2444,7 +2444,8 @@ function slDraw(){const x=SLED,inp=(id,lbl,v,ph,extra)=>`<label class="f" for="$
   const deal=x.t==='deal'?`<label class="f" for="slpq">Item</label><input id="slpq" placeholder="Type to find an item" autocomplete="off" oninput="slFind(this.value)"><div id="slpl" style="display:flex;flex-direction:column;gap:4px">${x.pid?`<span class="mute">Chosen: <b>${esc((S.products.find(p=>p.id===x.pid)||{}).name||'')}</b></span>`:''}</div>
     ${inp('sldp','Deal text (optional)',x.dp,'2 for $5')}<span class="mute" style="font-size:12px">Shows the item's picture, price and member price. Add a deal text for multi-buy deals.</span>`:'';
   const media=x.t==='img'||x.t==='vid'?`<label class="f">${x.t==='img'?'Picture':'Video file'}</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" id="slfile" accept="${x.t==='img'?'image/jpeg,image/png,image/webp':'video/mp4,video/webm'}" style="flex:1;min-width:180px" onchange="slUp(this)">${x.m?'<span class="mute">Uploaded ✓</span>':''}</div>
-    <span class="mute" style="font-size:12px">${x.t==='img'?'JPG, PNG or WebP, up to 5 MB. Wide pictures (16:9) look best.':'MP4 or WebM, up to 25 MB. Plays without sound.'}</span>`:'';
+    <span class="mute" style="font-size:12px">${x.t==='img'?'JPG, PNG or WebP, up to 5 MB. When the screen is free the whole picture is shown; beside a sale it fills its box. Wide pictures (16:9) look best.':'MP4 or WebM, up to 25 MB. Plays without sound.'}</span>
+    ${x.t==='img'?`<label class="chk"><input type="checkbox" style="width:auto" ${x.fill?'checked':''} onchange="SLED.fill=this.checked?1:0;slPrev()"> Fill the whole screen (crops the edges and slowly zooms)</label>`:''}`:'';
   const vlink=x.t==='vid'?`${inp('slu','Or a video link',x.u,'YouTube link or https://…/video.mp4','onchange="slDraw()"')}${ytId(x.u)?inp('sld','Seconds to play this video',x.d,'30','type="number" min="5" max="600"'):''}`:'';
   modal(`<b>${SLI>=0?'Edit':'New'} slide: ${SLT[x.t]}</b>${media}${vlink}${deal}
   ${x.t!=='vid'?inp('slk','Small label (optional)',x.k,'New, This week, Member deal'):''}
@@ -2468,6 +2469,7 @@ function slDone(){const x=SLED;if(!slData(x)){toast(x.t==='deal'?'Choose an item
 
 /* one slide's HTML: used by the customer screen and by the editor preview */
 const SLCSS=`.bxs{position:absolute;inset:0;overflow:hidden}.bxk{position:absolute;inset:-3%;background:center/cover no-repeat;animation:bxkb 16s ease-out forwards}@keyframes bxkb{from{transform:scale(1)}to{transform:scale(1.07) translate(-1%,-1%)}}
+.bxbl{position:absolute;inset:-8%;background:center/cover no-repeat;filter:blur(40px) brightness(.55);transform:scale(1.1)}.bxk.bxfit{inset:0;background-size:contain;animation:none}
 .bxs video,.bxs iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0;background:#000}.bxs iframe{pointer-events:none}
 .bxo{position:absolute;left:0;right:0;bottom:0;padding:7cqh 6cqw;background:linear-gradient(180deg,transparent,rgba(0,0,0,.78))}
 .bxs h1{font-size:clamp(20px,7.4cqw,96px);line-height:1;margin:0;font-weight:800;letter-spacing:-.035em}.bxs p{font-size:clamp(13px,2.7cqw,36px);margin:.5em 0 0;opacity:.88;line-height:1.25}
@@ -2483,7 +2485,7 @@ const SLCSS=`.bxs{position:absolute;inset:0;overflow:hidden}.bxk{position:absolu
 .bxq{background:#fff;border-radius:6%;padding:5%;aspect-ratio:1;display:grid;place-items:center}.bxq svg{width:100%;height:auto;display:block}.bxqt{text-align:center;margin-top:.7em;font-size:clamp(11px,2cqw,24px);font-weight:700}
 @container (max-aspect-ratio:1/1){.bxd,.bxm{grid-template-columns:1fr;align-content:center}.bxd .bxpi{width:55cqw;justify-self:center}.bxm .bxqw{width:42cqw;justify-self:center}}`;
 function slHtml(d,o){o=o||{};const ch=d.k?`<span class="bxc">${esc(d.k)}</span>`:'',hs=`${ch}${d.h?`<h1>${esc(d.h)}</h1>`:''}${d.s?`<p>${esc(d.s)}</p>`:''}`,bg=d.bg||'#111827';
-  if(d.t==='img')return`<div class="bxs"><div class="bxk" style="background-image:url('${d.src}')"></div>${d.h||d.s||d.k?`<div class="bxo">${hs}</div>`:''}</div>`;
+  if(d.t==='img')return`<div class="bxs">${d.fill?`<div class="bxk" style="background-image:url('${d.src}')"></div>`:`<div class="bxbl" style="background-image:url('${d.src}')"></div><div class="bxk bxfit" style="background-image:url('${d.src}')"></div>`}${d.h||d.s||d.k?`<div class="bxo">${hs}</div>`:''}</div>`;
   if(d.t==='vid')return`<div class="bxs">${d.yt?(o.prev?`<div class="bxk" style="background-image:url('https://i.ytimg.com/vi/${d.yt}/hqdefault.jpg');animation:none"></div>`:`<iframe src="https://www.youtube-nocookie.com/embed/${d.yt}?autoplay=1&mute=1&controls=0&loop=1&playlist=${d.yt}&modestbranding=1&rel=0&playsinline=1" allow="autoplay; encrypted-media" title=""></iframe>`):`<video src="${esc(d.src)}" autoplay muted playsinline ${o.prev?'loop':''}></video>`}${d.h||d.s?`<div class="bxo">${hs}</div>`:''}</div>`;
   if(d.t==='text')return`<div class="bxs"><div class="bxt" style="--a:${bg}">${hs}</div></div>`;
   if(d.t==='deal')return`<div class="bxs"><div class="bxd ${d.src?'':'bxnp'}" style="--a:${d.bg||'#0f172a'}">${d.src?`<div class="bxpi" style="background-image:url('${d.src}')"></div>`:''}<div>${ch}<h1>${esc(d.h)}</h1>${d.s?`<p>${esc(d.s)}</p>`:''}
@@ -2495,7 +2497,7 @@ function slHtml(d,o){o=o||{};const ch=d.k?`<span class="bxc">${esc(d.k)}</span>`
 function dispInit(){document.title='Bill Bex';document.body.innerHTML=`<style>*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0b0d12;color:#fff;font:22px/1.35 "Bricolage Grotesque",Inter,system-ui,sans-serif;cursor:none}
   #root{position:fixed;inset:0;display:grid;grid-template-columns:1fr;transition:padding .5s}
   #root.sale{grid-template-columns:minmax(440px,56%) 1fr;gap:clamp(12px,1.8vw,28px);padding:clamp(12px,1.8vw,28px)}#root.sale.ns{grid-template-columns:minmax(0,980px);justify-content:center}#root.sale.ns #stage{display:none}
-  #root.idle #cart{display:none}#stage{position:relative;overflow:hidden;background:#000;container-type:size}#root.sale #stage{border-radius:28px}
+  #root.idle #cart{display:none}#stage{position:relative;overflow:hidden;background:#000;container-type:size}#root.sale #stage{border-radius:28px}#root.sale .bxk.bxfit{background-size:cover}#root.sale .bxbl{display:none}
   .bxs{opacity:0;transition:opacity 1s ease}.bxs.in{opacity:1}.qr{background:#fff;border-radius:6%;padding:5%;aspect-ratio:1;display:grid;place-items:center}.qr svg{width:100%;height:auto;display:block}${SLCSS}
   #pg{position:absolute;left:0;bottom:0;height:5px;background:#FF5A1F;width:0;z-index:3}#brand{position:absolute;top:3cqh;left:3cqw;z-index:4;display:flex;align-items:center;gap:12px;padding:10px 18px;border-radius:99px;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);font-weight:800;font-size:clamp(14px,1.8cqw,26px)}#brand img{height:1.6em;max-width:8em;object-fit:contain}#root.sale #brand{display:none}
   .bw{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqh;text-align:center;background:radial-gradient(90% 90% at 50% 0%,#24140c,#0b0d12)}.bw img{max-height:22cqh;max-width:60cqw}.bw b{font-size:clamp(40px,9cqw,140px);color:#FF5A1F;letter-spacing:-.03em;line-height:1}.bw span{opacity:.7;font-size:clamp(18px,3cqw,40px)}
