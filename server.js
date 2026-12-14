@@ -14,7 +14,7 @@ const rawPool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: loca
 const { AsyncLocalStorage } = require('async_hooks');
 const bctx = new AsyncLocalStorage(); // which business this request / job belongs to (see "Businesses" below)
 const rwSql = sql => { const st = bctx.getStore(), b = st && st.b; if (!b || b === 'main') return sql; const s = 't_' + b; let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0;
-  return sql.replace(/\bpos_(docs|img|inv|sig|sessions|esl|audit|seq)\b/g, s + '.pos_$1').replace('pg_advisory_xact_lock(7171)', 'pg_advisory_xact_lock(7171, ' + h + ')'); };
+  return sql.replace(/\bpos_(docs|img|media|inv|sig|sessions|esl|audit|seq)\b/g, s + '.pos_$1').replace('pg_advisory_xact_lock(7171)', 'pg_advisory_xact_lock(7171, ' + h + ')'); };
 const pool = { query: (sql, args) => rawPool.query(rwSql(sql), args), connect: async () => { const c = await rawPool.connect(); return { query: (s, a) => c.query(rwSql(s), a), release: () => c.release() }; } };
 const LEGACY = 'main';
 const biz = () => (bctx.getStore() || {}).b || LEGACY;
@@ -61,10 +61,13 @@ const newSalt = () => crypto.randomBytes(16).toString('hex');
 const tokHash = t => crypto.createHash('sha256').update(t).digest('hex'); // sessions are stored hashed
 
 // ---------- database ----------
+// pictures and videos for the customer display slides
+const MEDIA_SQL = `CREATE TABLE IF NOT EXISTS pos_media (id text PRIMARY KEY, mime text NOT NULL, data bytea NOT NULL, at bigint NOT NULL)`;
 async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_docs (id text PRIMARY KEY, data jsonb NOT NULL, seq bigint NOT NULL)`);
   await pool.query(`CREATE SEQUENCE IF NOT EXISTS pos_seq`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_img (id integer PRIMARY KEY, mime text NOT NULL, data bytea NOT NULL, ver text NOT NULL)`);
+  await pool.query(MEDIA_SQL);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_inv (id text PRIMARY KEY, name text NOT NULL, pages integer NOT NULL, at bigint NOT NULL, data bytea NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sig (id text PRIMARY KEY, name text NOT NULL, data text NOT NULL, at bigint NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sessions (token text PRIMARY KEY, name text NOT NULL, exp bigint NOT NULL)`);
@@ -2323,6 +2326,28 @@ const routes = {
   },
 
   // Admin: set or remove an item's picture. body: {id, data: 'data:image/jpeg;base64,...' | null}
+  // Customer display slide media: a picture (JPG, PNG, WebP, max 5 MB) or a video (MP4 or WebM, max 25 MB). Admins only.
+  'POST /api/media': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    await pool.query(MEDIA_SQL); // businesses made before slides existed get the table on first use
+    if (b.del) { if (/^[a-f0-9]{16}$/.test(String(b.del))) await pool.query('DELETE FROM pos_media WHERE id=$1', [String(b.del)]); return { ok: true }; }
+    const m = /^data:((image\/(jpeg|png|webp))|(video\/(mp4|webm)));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.data || ''));
+    if (!m) return [400, { error: 'Use a JPG, PNG or WebP picture, or an MP4 or WebM video' }];
+    const buf = Buffer.from(m[6], 'base64'), vid = !!m[4];
+    if (buf.length > (vid ? 25 : 5) * 1024 * 1024) return [413, { error: vid ? 'Video is too large (max 25 MB). Make it shorter or smaller.' : 'Picture is too large (max 5 MB)' }];
+    const ok = m[3] === 'jpeg' ? buf[0] === 0xff && buf[1] === 0xd8 : m[3] === 'png' ? buf[0] === 0x89 && buf[1] === 0x50 : m[3] === 'webp' ? buf.subarray(0, 4).toString() === 'RIFF' && buf.subarray(8, 12).toString() === 'WEBP'
+      : m[5] === 'mp4' ? buf.subarray(4, 8).toString() === 'ftyp' : buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
+    if (!ok) return [400, { error: 'That file is not a real ' + (vid ? 'video' : 'picture') }];
+    const id = crypto.randomBytes(8).toString('hex');
+    await pool.query('INSERT INTO pos_media (id,mime,data,at) VALUES ($1,$2,$3,$4)', [id, m[1], buf, Date.now()]);
+    return { id, vid };
+  },
+  // QR code for the rewards sign-up page, shown on the customer display
+  'GET /api/joinqr': async (req, b, who) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    const u = base() + '/join' + bq();
+    return { url: u, svg: QR.svg(u, 240) };
+  },
   'POST /api/img': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
     const id = parseInt(b.id);
@@ -2707,7 +2732,7 @@ const routes = {
 // Security headers on every response. The pages may only talk to this server (connect-src 'self'), cannot be shown
 // inside another site (clickjacking), and browsers must use HTTPS. Inline code is allowed because the till is one file.
 const CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com",
-  "img-src 'self' data: blob:", "connect-src 'self' http://127.0.0.1:17890", "frame-src 'self' blob:", "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
+  "img-src 'self' data: blob:", "connect-src 'self' http://127.0.0.1:17890", "frame-src 'self' blob: https://www.youtube-nocookie.com", "media-src 'self' blob: https:", "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
 function secure(res) {
   res.setHeader('Content-Security-Policy', CSP);
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -2759,6 +2784,20 @@ async function handleReq(req, res) {
       res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="BillBexBridge.cmd"', 'Cache-Control': 'no-cache' });
       return res.end(fs.readFileSync(path.join(__dirname, 'public', 'bridge', 'BillBexBridge.cmd')));
     }
+    const md = req.method === 'GET' && /^\/media\/([a-f0-9]{16})$/.exec(url.pathname);
+    if (md) { // customer display slide pictures and videos (public, like product pictures; videos support Range for Safari)
+      const r = await pool.query('SELECT mime,data FROM pos_media WHERE id=$1', [md[1]]).catch(() => ({ rows: [] }));
+      if (!r.rows[0]) return send(res, 404, 'Not found');
+      const { mime, data } = r.rows[0], H = { 'Content-Type': mime, 'Cache-Control': 'public, max-age=31536000, immutable', 'Accept-Ranges': 'bytes' };
+      const rg = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+      if (rg && (rg[1] || rg[2])) {
+        let a = rg[1] ? +rg[1] : data.length - +rg[2], z = rg[1] && rg[2] ? Math.min(+rg[2], data.length - 1) : data.length - 1;
+        if (a < 0) a = 0;
+        if (a > z || a >= data.length) { res.writeHead(416, { 'Content-Range': 'bytes */' + data.length }); return res.end(); }
+        res.writeHead(206, { ...H, 'Content-Range': `bytes ${a}-${z}/${data.length}`, 'Content-Length': z - a + 1 }); return res.end(data.subarray(a, z + 1));
+      }
+      res.writeHead(200, { ...H, 'Content-Length': data.length }); return res.end(data);
+    }
     const im = req.method === 'GET' && /^\/img\/(\d+)\.jpg$/.exec(url.pathname);
     if (im) { // product pictures are public so online shops can show them
       const r = await pool.query('SELECT mime,data FROM pos_img WHERE id=$1', [parseInt(im[1])]);
@@ -2787,7 +2826,7 @@ async function handleReq(req, res) {
     if (!h) return send(res, 404, 'Not found');
     if (tooMany(req)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' }, { 'Retry-After': '60' });
     if (url.pathname === '/api/setup' && hasAdmin(await users())) return send(res, 409, { error: 'This POS is already set up. Sign in instead.' });
-    const lim = { '/api/invoice': 28 * 1024 * 1024, '/api/ai/invoice': 28 * 1024 * 1024, '/api/login': 4096, '/api/logout': 4096, '/api/logout-all': 4096, '/api/users': 8192, '/api/login-email': 4096, '/api/login-code': 4096, '/api/forgot': 4096, '/api/reset': 4096, '/api/account/start': 4096, '/api/account/confirm': 4096, '/api/account/password': 4096, '/api/account/backup': 4096 }[url.pathname];
+    const lim = { '/api/media': 36 * 1024 * 1024, '/api/invoice': 28 * 1024 * 1024, '/api/ai/invoice': 28 * 1024 * 1024, '/api/login': 4096, '/api/logout': 4096, '/api/logout-all': 4096, '/api/users': 8192, '/api/login-email': 4096, '/api/login-code': 4096, '/api/forgot': 4096, '/api/reset': 4096, '/api/account/start': 4096, '/api/account/confirm': 4096, '/api/account/password': 4096, '/api/account/backup': 4096 }[url.pathname];
     const body = req.method === 'POST' ? await readBody(req, lim) : {};
     const who = url.pathname === '/api/status' || url.pathname === '/api/setup' || url.pathname === '/api/login' || AUTH_ROUTES.has(url.pathname) ? null : await whoIs(req);
     const out = await h(req, body, who, url);
