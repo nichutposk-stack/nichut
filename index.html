@@ -571,6 +571,7 @@ body.bo :is(#app,#layer) button.porow,.porow{display:flex;align-items:center;gap
 .pomore{display:flex;gap:8px;flex-wrap:wrap}
 .poact{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--bg)}.poact.dirty{border:1px dashed var(--acc);background:var(--soft)}.podirty{font-weight:700;margin-right:auto}.pomain{margin-left:auto;padding:11px 18px!important;font-size:15px}
 @media(max-width:700px){.poact button{flex:1 1 auto}.pomain{flex-basis:100%!important;margin-left:0}}
+#netbar{position:fixed;left:0;right:0;top:0;z-index:150;padding:9px 16px;font-size:14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.15)}#netbar.off{background:#7c2d12;color:#fff}#netbar.sending{background:#fef3c7;color:#713f12}body.netoff{padding-top:40px}
 .sethelp summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:14px;margin-top:10px}
 .setsave{position:sticky;bottom:12px;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px 10px 16px;border-radius:14px;border:1px solid var(--line);background:var(--surf);font-weight:600;color:var(--mute);box-shadow:0 8px 24px -12px rgba(0,0,0,.35)}
 .setsave.dirty{background:#1f1a17;color:#fff;border-color:#1f1a17}
@@ -627,7 +628,7 @@ const cp=o=>JSON.parse(JSON.stringify(o));
 const enc=k=>encodeURIComponent(k).replace(/\./g,'%2E'),dec=k=>decodeURIComponent(k);
 const sj=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:1)):v);
 const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
-const save=()=>{if(typeof STG!=='undefined'&&STG){STG=0;stgBar()}window.PODIRTY={};S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave();if(typeof arqSoon==='function')arqSoon()};
+const save=()=>{if(typeof STG!=='undefined'&&STG){STG=0;stgBar()}window.PODIRTY={};S.updated=Date.now();if(typeof obxCapture==='function')obxCapture();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave();if(typeof arqSoon==='function')arqSoon()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
   P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.bu&&p.bu.q>1?{bu:{n:p.bu.n||'Carton',q:p.bu.q}}:{}),...(Array.isArray(p.vs)&&p.vs.length?{vs:p.vs}:{}),...(+p.mp>0?{mp:+p.mp}:{}),...(p.mps&&Object.keys(p.mps).length?{mps:p.mps}:{}),...(p.dc?{dc:1}:{}),...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],reb:X.reb||[],rebc:X.rebc||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},buyCheap:X.buyCheap?1:0,negOff:X.negOff?1:0,cardOnlyTerm:X.cardOnlyTerm?1:0,payB:Array.isArray(X.payB)?X.payB:[],disp:X.disp||{},payUI:X.payUI||{},tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{}};
@@ -735,6 +736,7 @@ function checkMe(){if(!me||(srvState!=='off'&&!Object.keys(SD).length))return;co
 function signIn(u){me={n:u.n,role:u.role};try{sessionStorage.setItem('till-me',JSON.stringify(me))}catch(e){}
   cashier=u.n;lk={u:null,pin:'',msg:''};fails=0;if(!canSee(view))view='sell';poke();render()}
 async function lockNow(){
+  if(srvOn()&&OBX.length&&stok&&NET)await srvFlush();OPIN='';
   if(srvOn()&&stok){await srvFlush();api('POST','/api/logout').catch(()=>{});stok='';clearInterval(spollT);try{sessionStorage.removeItem('till-tok')}catch(e){}}
   me=null;try{sessionStorage.removeItem('till-me')}catch(e){}closeM();lk={u:null,pin:'',msg:''};render();
   if(srvOn()&&await srvStatus())drawLock()}
@@ -769,11 +771,14 @@ function lkKey(k){if(k==='<')lk.pin=lk.pin.slice(0,-1);else if(k==='C')lk.pin=''
 async function lkGo(){if(lk.m||!$('#lock .padk'))return;
   if(Date.now()<waitTil){lk.pin='';lk.msg='Too many wrong tries. Wait '+Math.ceil((waitTil-Date.now())/1000)+' seconds.';drawLock();return}
   if(lk.pin.length<4){lk.msg='Enter your full PIN';drawLock();return}
-  if(srvOn()){const r=await api('POST','/api/login',{pin:lk.pin}).catch(()=>null);
-    if(!r){lk.msg='Cannot reach the server. Check the internet connection.';drawLock();return}
+  if(srvOn()){const pin=lk.pin,r=NET?await api('POST','/api/login',{pin}).catch(()=>null):null;
+    if(!r){const u=await offSignIn(pin);
+      if(!u){if(++fails>=5){fails=0;waitTil=Date.now()+60000}lk.pin='';lk.msg='No internet. Only people who signed in on this till in the last '+OFF_DAYS+' days can sign in until it is back.';netDown();drawLock();return}
+      fails=0;NET=false;me={n:u.n,role:u.role};OPIN=pin;stok='';cashier=me.n;try{sessionStorage.setItem('till-me',JSON.stringify(me));sessionStorage.removeItem('till-tok')}catch(e){}
+      lk={u:null,pin:'',msg:''};if(!canSee(view))view='sell';render();netBar();netRetry(10000);toast('Signed in offline as '+me.n);return}
     if(!r.ok&&r.j.email){lk={u:null,m:'email',pin:'',msg:''};drawLock();return}
     if(!r.ok){lk.pin='';lk.msg=r.j.error||'Sign in failed';drawLock();return}
-    await srvSignIn(r.j);return}
+    NET=true;OPIN=pin;offRemember(r.j.me,pin);await srvSignIn(r.j);return}
   const hit=await pinOwnersLocal(lk.pin);
   if(!hit.length){if(++fails>=5){fails=0;waitTil=Date.now()+30000}lk.pin='';lk.msg='Wrong PIN';drawLock();return}
   if(hit.length>1){lk.pin='';lk.msg='This PIN is used by more than one person. Ask an admin to give you a new PIN.';drawLock();return}
@@ -784,7 +789,7 @@ async function setupAdmin(){if(srvOn()?SRV.setup:admins().length)return;
   if(!n){toast('Enter your name');return}if(!okAdminPin(p)){toast('Your admin PIN must be 6 to 8 digits');return}if(p!==p2){toast('The PINs do not match');return}
   if(srvOn()){const r=await api('POST','/api/setup',{name:n,pin:p,docs:parts()}).catch(()=>null);
     if(!r){toast('Cannot reach the server');return}if(!r.ok){toast(r.j.error||'Setup failed');await srvStatus();drawLock();return}
-    SRV.setup=true;await srvSignIn(r.j);toast('Admin account created. Your data now saves to Render.');return}
+    SRV.setup=true;OPIN=p;offRemember(r.j.me,p);await srvSignIn(r.j);toast('Admin account created. Your data now saves to Render.');return}
   let u=users().find(x=>x.n.toLowerCase()===n.toLowerCase());if(!u){u={n,role:'admin'};users().unshift(u)}
   u.role='admin';await setPin(u,p);syncStaff();save();signIn(u);toast('Admin account created. Add your staff under Staff.')}
 /* ---- Admin sign-in: email + password + authenticator app code. Employees keep PINs. ---- */
@@ -1069,16 +1074,20 @@ function ddiff(a,b){if(isO(a)&&isO(b)){const o={};let any=false;for(const k in b
 async function api(m,u,b){const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json',...(stok?{Authorization:'Bearer '+stok}:{})},body:b?JSON.stringify(b):undefined});
   let j={};try{j=await r.json()}catch(e){}if(r.status===401&&j.link&&u!=='/api/link'){try{localStorage.removeItem('bb-dev')}catch(e){}DEV='';SRV={ok:true,link:1};me=null;stok='';render();return{ok:false,status:401,j}}if(r.status===401&&stok&&u!=='/api/login')srvLost();return{ok:r.ok,status:r.status,j}}
 async function srvStatus(){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),70000);const r=await fetch('/api/status',{signal:c.signal,cache:'no-store'});clearTimeout(t);
-  if(!r.ok)throw 0;const j=await r.json();if(!j||!j.ok)throw 0;SRV=j;hwApply();return true}catch(e){return false}}
+  if(!r.ok)throw 0;const j=await r.json();if(!j||!j.ok)throw 0;SRV=j;try{localStorage.setItem(KEY+'-srvinfo',JSON.stringify(j))}catch(e){}hwApply();return true}catch(e){return false}}
 async function srvInit(){
   if(srvState==='off'){cloudInit();return}
-  if(!(await srvStatus())){srvState='off';render();cloudInit();return}
+  if(!(await srvStatus())){
+    if((()=>{try{return localStorage.getItem(SOKEY)==='1'}catch(e){return false}})()){ // this till saves to the server: sell offline until it's back
+      srvState='on';NET=false;try{SRV=JSON.parse(localStorage.getItem(KEY+'-srvinfo'))}catch(e){}SRV=SRV||{ok:true,setup:true,staff:[]};last=parts();if(me)cashier=me.n;render();netBar();netRetry(10000);return}
+    srvState='off';render();cloudInit();return}
   cset('☁ Saved to Render');
   if(me&&stok){if(!(await srvLoadAll()))return;srvState='on';startPoll()}else{srvState='on';{me=null;stok='';try{sessionStorage.removeItem('till-me');sessionStorage.removeItem('till-tok')}catch(e){}}}
   render()}
 async function srvLoadAll(){const was=srvState;srvState='checking';render();
+  if(OBX.length&&stok){srvState='on';last=parts();await srvPush();srvState='checking'} // waiting offline sales go first
   while(!(await srvLoad(true))){if(!stok){srvState='on';render();return false}cset('Offline, retrying…');await new Promise(r=>setTimeout(r,5000))}
-  srvState='on';return true}
+  srvState='on';NET=true;try{localStorage.setItem(SOKEY,'1')}catch(e){}netBar();return true}
 const wrapDocs=()=>Object.entries(SD).map(([id,v])=>({id,data:()=>v}));
 async function srvLoad(full){
   try{const r=await api('GET','/api/docs?since='+(full?0:sseq));if(!r.ok)return false;
@@ -1088,27 +1097,85 @@ async function srvLoad(full){
     const X=fromDocs(wrapDocs());if(!X)return true;
     if(full||sj(parts(X))!==sj(parts(S))){cart=full?[]:cart;applyRemote(X);arqSoon();if(full||!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))render();if(!full)cset('☁ Updated from another Bill Bex device')}
     return true}catch(e){cset('Offline, will retry');return false}}
-function startPoll(){clearInterval(spollT);spollT=setInterval(()=>{if(srvOn()&&stok&&me&&!sdirty&&!ctimer&&!pushing&&!STG&&!window.PDRAFT&&!Object.keys(window.PODIRTY||{}).length&&document.visibilityState!=='hidden')srvLoad(false)},5000)}
-function srvSave(){sdirty=true;clearTimeout(ctimer);cset('Saving…');ctimer=setTimeout(()=>{ctimer=0;srvPush()},800)}
+function startPoll(){clearInterval(spollT);spollT=setInterval(()=>{if(srvOn()&&NET&&!OBX.length&&stok&&me&&!sdirty&&!ctimer&&!pushing&&!STG&&!window.PDRAFT&&!Object.keys(window.PODIRTY||{}).length&&document.visibilityState!=='hidden')srvLoad(false)},5000)}
+/* ---- Saving to the server, safe when the internet drops ----
+   Every change is turned into a save (ops) straight away and put on this till's waiting list (OBX), kept in
+   localStorage, so it survives a reload, closing Bill Bex or restarting the computer. The list is sent in order;
+   each save has an id (bid) so the server applies it only once, even if it is sent again.
+   local copy of S = what the server had (last) + the waiting list, so after a restart last = parts(S). */
+const OKEY=KEY+'-outbox',SOKEY=KEY+'-srv',OPKEY=KEY+'-offpin';
+let OBX=[];try{OBX=JSON.parse(localStorage.getItem(OKEY))||[]}catch(e){OBX=[]}
+let NET=true,OPIN='',netT=0,obxErr='';
+const obxSave=()=>{try{localStorage.setItem(OKEY,JSON.stringify(OBX))}catch(e){toast('This till is full: free up space so offline sales can be kept')}netBar()};
+const obxSales=()=>OBX.reduce((a,b)=>a+(b.n||0),0);
+function buildOps(A,P){const ops=[];
+  for(const id in P){const a=A[id]||{},b=P[id],op={id};
+    if(id.startsWith('pos_L_')){const sa=a.stock||{},sb=b.stock||{},inc={};new Set([...Object.keys(sa),...Object.keys(sb)]).forEach(k=>{const d=(sb[k]||0)-(sa[k]||0);if(d)inc[k]=d});
+      if(Object.keys(inc).length)op.inc={stock:inc};const m=ddiff({...a,stock:0},{...b,stock:0});if(m)op.merge=m}
+    else if(id==='pos_cust'){const ca=a.cust||{},cb=b.cust||{},inc={},NUM=['pts','spent','visits'],strip=o=>{const x={};for(const k in o){const v={...(o[k]||{})};NUM.forEach(f=>delete v[f]);delete v.pc;delete v.ys;delete v.sv;x[k]=v}return x};
+      for(const k in cb){const A=ca[k]||{},B=cb[k]||{},d={};NUM.forEach(f=>{const v=(+B[f]||0)-(+A[f]||0);if(Math.abs(v)>1e-9)d[f]=f==='spent'?r2(v):v});
+        const pa=A.pc||{},pb=B.pc||{},pd={};new Set([...Object.keys(pa),...Object.keys(pb)]).forEach(i=>{const v=(+pb[i]||0)-(+pa[i]||0);if(v)pd[i]=v});if(Object.keys(pd).length)d.pc=pd;
+        ['ys','sv'].forEach(f=>{const ya=A[f]||{},yb=B[f]||{},yd={};new Set([...Object.keys(ya),...Object.keys(yb)]).forEach(y=>{const v=r2((+yb[y]||0)-(+ya[y]||0));if(Math.abs(v)>.004)yd[y]=v});if(Object.keys(yd).length)d[f]=yd});
+        if(Object.keys(d).length)inc[k]=d}
+      if(Object.keys(inc).length)op.inc={cust:inc};const m=ddiff({cust:strip(ca)},{cust:strip(cb)});if(m)op.merge=m}
+    else{const m=ddiff(a,b);if(m)op.merge=m}
+    if(op.merge||op.inc)ops.push(op)}
+  return ops}
+// turn what changed since the last save into one waiting save (no internet needed)
+function obxCapture(){if(!srvOn()||srvState!=='on')return;const P=parts(),ops=buildOps(last,P);if(!ops.length)return;
+  let n=0;ops.forEach(o=>{if(o.id.startsWith('pos_S_')&&o.merge&&o.merge.sales)n+=Object.keys(o.merge.sales).filter(k=>!((last[o.id]||{}).sales||{})[k]).length});
+  OBX.push({bid:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12),ops,at:Date.now(),n});last=P;obxSave()}
+function srvSave(){sdirty=true;obxCapture();clearTimeout(ctimer);cset(NET?'Saving…':'Saved on this till, waiting for internet');ctimer=setTimeout(()=>{ctimer=0;srvPush()},300)}
+// send the waiting list, oldest first; stop at the first problem and try again later
 async function srvPush(){
   if(pushing){again=true;return false}pushing=true;let ok=true;
-  try{const P=parts(),ops=[];
-    for(const id in P){const a=last[id]||{},b=P[id],op={id};
-      if(id.startsWith('pos_L_')){const sa=a.stock||{},sb=b.stock||{},inc={};new Set([...Object.keys(sa),...Object.keys(sb)]).forEach(k=>{const d=(sb[k]||0)-(sa[k]||0);if(d)inc[k]=d});
-        if(Object.keys(inc).length)op.inc={stock:inc};const m=ddiff({...a,stock:0},{...b,stock:0});if(m)op.merge=m}
-      else if(id==='pos_cust'){const ca=a.cust||{},cb=b.cust||{},inc={},NUM=['pts','spent','visits'],strip=o=>{const x={};for(const k in o){const v={...(o[k]||{})};NUM.forEach(f=>delete v[f]);delete v.pc;delete v.ys;delete v.sv;x[k]=v}return x};
-        for(const k in cb){const A=ca[k]||{},B=cb[k]||{},d={};NUM.forEach(f=>{const v=(+B[f]||0)-(+A[f]||0);if(Math.abs(v)>1e-9)d[f]=f==='spent'?r2(v):v});
-          const pa=A.pc||{},pb=B.pc||{},pd={};new Set([...Object.keys(pa),...Object.keys(pb)]).forEach(i=>{const v=(+pb[i]||0)-(+pa[i]||0);if(v)pd[i]=v});if(Object.keys(pd).length)d.pc=pd;
-          ['ys','sv'].forEach(f=>{const ya=A[f]||{},yb=B[f]||{},yd={};new Set([...Object.keys(ya),...Object.keys(yb)]).forEach(y=>{const v=r2((+yb[y]||0)-(+ya[y]||0));if(Math.abs(v)>.004)yd[y]=v});if(Object.keys(yd).length)d[f]=yd});
-          if(Object.keys(d).length)inc[k]=d}
-        if(Object.keys(inc).length)op.inc={cust:inc};const m=ddiff({cust:strip(ca)},{cust:strip(cb)});if(m)op.merge=m}
-      else{const m=ddiff(a,b);if(m)op.merge=m}
-      if(op.merge||op.inc)ops.push(op)}
-    if(ops.length){const r=await api('POST','/api/push',{ops});if(!r.ok)throw new Error(r.status)}
-    last=P;sdirty=false;cset('☁ Saved to Render')
-  }catch(e){ok=false;if(stok){cset('Not saved yet, retrying…');clearTimeout(ctimer);ctimer=setTimeout(()=>{ctimer=0;srvPush()},10000)}}
+  try{obxCapture();
+    while(OBX.length){if(!stok){ok=false;if(OPIN)await offRelogin();if(!stok)break}
+      const b=OBX[0];let r=null;try{r=await api('POST','/api/push',{ops:b.ops,bid:b.bid})}catch(e){r=null}
+      if(!r){netDown();ok=false;break}
+      if(r.status===401){ok=false;break}
+      if(!r.ok){ok=false;obxErr=(r.j&&r.j.error)||('The server said '+r.status);if(r.status>=500||r.status===402||r.status===429){netRetry(30000);break}
+        // the server refused this save outright: keep it aside so the rest can go through
+        b.bad=obxErr;try{const k=KEY+'-refused',x=JSON.parse(localStorage.getItem(k)||'[]');x.push(b);localStorage.setItem(k,JSON.stringify(x.slice(-50)))}catch(e){}OBX.shift();obxSave();continue}
+      OBX.shift();obxErr='';obxSave();netUp()}
+    sdirty=!!OBX.length;cset(OBX.length?(NET?'Not saved yet, retrying…':'Saved on this till, waiting for internet'):'☁ Saved to Render')
+  }catch(e){ok=false}
+  if(OBX.length&&!ctimer){ctimer=setTimeout(()=>{ctimer=0;srvPush()},NET?10000:15000)}
   pushing=false;if(again){again=false;return srvPush()}return ok}
-async function srvFlush(){clearTimeout(ctimer);ctimer=0;if(sdirty||pushing)await srvPush()}
+async function srvFlush(){clearTimeout(ctimer);ctimer=0;obxCapture();if(OBX.length||pushing)await srvPush()}
+// internet up and down
+function netDown(){if(!NET)return;NET=false;netBar();netRetry(10000)}
+function netUp(){if(NET)return;NET=true;netBar()}
+function netRetry(ms){clearTimeout(netT);netT=setTimeout(netCheck,ms||10000)}
+async function netCheck(){clearTimeout(netT);if(!(await srvStatus())){NET=false;netBar();netRetry(15000);return}
+  const was=NET;NET=true;netBar();
+  if(!stok&&OPIN)await offRelogin();
+  if(stok){await srvPush();if(!OBX.length){if(!was||!sseq)await srvLoad(false);startPoll()}}
+  else render();
+  if(OBX.length)netRetry(15000)}
+addEventListener('online',()=>netCheck());addEventListener('offline',()=>{if(srvOn())netDown()});
+// the bar at the top of the screen while there is no internet or sales are still waiting
+function netBar(){let el=document.getElementById('netbar');const n=obxSales(),w=OBX.length,show=srvOn()&&(!NET||w>0);
+  if(!show){if(el){el.remove();document.body.classList.remove('netoff')}return}
+  if(!el){el=document.createElement('div');el.id='netbar';el.setAttribute('role','status');document.body.appendChild(el)}document.body.classList.add('netoff');
+  el.className=NET?'sending':'off';
+  el.innerHTML=!NET?`<b>⚠ No internet.</b> Bill Bex keeps selling: ${n?`<b>${n} sale${n===1?'':'s'}</b> ${n===1?'is':'are'} saved on this till and will`:'sales are saved on this till and'} send by themselves when the internet is back.${stok||OPIN?'':' Sign-in works for anyone who signed in on this till recently.'}`
+    :!stok&&!OPIN?`<b>Internet is back.</b> Sign in to send the ${n||w} waiting ${n===1?'sale':'saves'}.`
+    :obxErr?`<b>⚠ Not sent yet:</b> ${esc(obxErr)}. Trying again…`:`Sending ${n?n+' waiting sale'+(n===1?'':'s'):'waiting changes'}…`}
+/* ---- Signing in with no internet ----
+   After a cashier signs in online on this till, a locked copy of their PIN check is kept here for 14 days
+   (PBKDF2, 150,000 rounds), so they can sign in again if the internet is down. Their saves are sent once the
+   internet is back (Bill Bex signs them in online again by itself). */
+const OFF_DAYS=14;
+async function offHash(pin,salt){try{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
+  const b=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:150000,hash:'SHA-256'},k,256);return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return''}}
+const offList=()=>{try{return JSON.parse(localStorage.getItem(OPKEY))||{}}catch(e){return{}}};
+async function offRemember(u,pin){if(!u||!pin)return;const L=offList(),salt=crypto.getRandomValues(new Uint32Array(4)).join('-'),h=await offHash(pin,salt);if(!h)return;
+  for(const k in L)if(Date.now()-L[k].at>OFF_DAYS*864e5)delete L[k];L[u.n]={s:salt,h,role:u.role,at:Date.now()};try{localStorage.setItem(OPKEY,JSON.stringify(L))}catch(e){}}
+async function offSignIn(pin){const L=offList();for(const n in L){const x=L[n];if(Date.now()-x.at>OFF_DAYS*864e5)continue;if(await offHash(pin,x.s)===x.h)return{n,role:x.role}}return null}
+async function offRelogin(){if(!OPIN||!NET)return false;const r=await api('POST','/api/login',{pin:OPIN}).catch(()=>null);
+  if(r&&r.ok&&r.j.token&&me&&r.j.me&&r.j.me.n===me.n){stok=r.j.token;me.role=r.j.me.role;try{sessionStorage.setItem('till-tok',stok);sessionStorage.setItem('till-me',JSON.stringify(me))}catch(e){}netBar();return true}
+  if(r&&!r.ok&&r.status!==429)OPIN='';netBar();return false}
 async function srvSignIn(j){setTimeout(hwFirst,1500);if(j.dev){DEV=j.dev;BIZ=j.biz||'main';try{localStorage.setItem('bb-dev',DEV);localStorage.setItem('bb-biz',BIZ)}catch(e){}}stok=j.token;me=j.me;try{sessionStorage.setItem('till-tok',stok);sessionStorage.setItem('till-me',JSON.stringify(me))}catch(e){}
   lk={u:null,pin:'',msg:''};fails=0;if(!(await srvLoadAll()))return;cashier=me.n;if(!canSee(view))view='sell';poke();startPoll();render()}
 function srvLost(){stok='';me=null;clearInterval(spollT);try{sessionStorage.removeItem('till-tok');sessionStorage.removeItem('till-me')}catch(e){}closeM();render();toast('Signed out. Please sign in again.')}

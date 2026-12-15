@@ -52,3 +52,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Checkout, deals, points, refunds, reports, purchase orders
         run: python tests/browser_test.py
+      - name: Offline selling (internet off, reload, PIN sign-in, back online)
+        env:
+          DATABASE_URL: postgres://till:till@localhost:5432/till
+        run: python tests/offline_test.py
