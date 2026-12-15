@@ -106,6 +106,7 @@ def main():
             check('The offline bar goes away', wait(pg, "!document.getElementById('netbar')", 10))
 
             # what the server has
+            pg.evaluate(f"window.TID={tid}")
             srvd = pg.evaluate("""async()=>{const r=await api('GET','/api/docs?since=0');const D={};r.j.docs.forEach(d=>D[d.id]=d.data);
               const sales=[];for(const id in D)if(id.startsWith('pos_S_'))Object.values(D[id].sales||{}).forEach(s=>sales.push(s.id));
               const L=D['pos_L_'+S.locs[0].id]||{};return{sales,stock:(L.stock||{})[TID]}}""")
