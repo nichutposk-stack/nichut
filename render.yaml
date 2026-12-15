@@ -12,6 +12,8 @@ services:
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /healthz
+    # Deploy by itself after a change reaches main, but only when the GitHub checks (.github/workflows/checks.yml) pass
+    autoDeployTrigger: checksPass
     envVars:
       - key: DATABASE_URL
         fromDatabase:

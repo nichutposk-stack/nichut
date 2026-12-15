@@ -1,0 +1,54 @@
+# Bill Bex automatic checks. Runs on every pull request and every change to main.
+# A red X on a pull request means something broke: don't merge it until it's green.
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    name: Bill Bex checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: till
+          POSTGRES_PASSWORD: till
+          POSTGRES_DB: till
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U till" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Code has no syntax errors
+        run: |
+          node --check server.js
+          node --check backup.js
+          node --check tools/open-backup.js
+          node -e "const h=require('fs').readFileSync('index.html','utf8');let bad=0;[...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((x,i)=>{try{new Function(x[1])}catch(e){bad++;console.log('index.html script',i,e.message)}});process.exit(bad?1:0)"
+      - name: Barcode reader
+        run: node tests/barcode_test.js
+      - name: Install
+        run: npm install --no-audit --no-fund
+      - name: Server starts with a real database
+        env:
+          DATABASE_URL: postgres://till:till@localhost:5432/till
+        run: node tests/server_test.js
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the test browser
+        run: |
+          pip install playwright==1.49.1
+          python -m playwright install --with-deps chromium
+      - name: Checkout, deals, points, refunds, reports, purchase orders
+        run: python tests/browser_test.py
