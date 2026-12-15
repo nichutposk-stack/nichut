@@ -3749,7 +3749,7 @@ function rpTab(t){RTAB=t;RPN=50;render()}
 function repV(){
   const [a0,a1,p0,p1]=rpRange(),R=rpCalc(a0,a1),P=rpCalc(p0,p1),SC=seeCost(),M=S.locs.length>1,days=Math.round((a1-a0)/864e5);
   const pr=[['today','Today'],['yest','Yesterday'],['tw','This week'],['week','Last 7 days'],['month','This month'],['lm','Last month'],['year','This year']];
-  const tabs=[['over','Overview'],['items','Items'],['cats','Categories'],['staff','Employees'],['time','Hours & days'],['pay','Payments'],['tax','Tax'],['cust','Customers'],['sup','Suppliers'],...(M?[['stores','Stores']]:[]),['sales','Sales list'],['refs','Refunds & returns'],['disc','Discounts'],['gift','Gift cards & credit'],...(SC?[['stock','Stock value']]:[]),['alerts','Low & out of stock'],...(SC&&(S.reb||[]).length?[['reb','Rebates']]:[])];
+  const tabs=[['over','Overview'],['items','Items'],['cats','Categories'],['staff','Employees'],['time','Hours & days'],['pay','Payments'],['tax','Tax'],['cust','Customers'],['sup','Suppliers'],...(M?[['stores','Stores'],['vol','Volume']]:[]),['sales','Sales list'],['refs','Refunds & returns'],['disc','Discounts'],['gift','Gift cards & credit'],...(SC?[['stock','Stock value']]:[]),['alerts','Low & out of stock'],...(SC&&(S.reb||[]).length?[['reb','Rebates']]:[])];
   if(!tabs.some(t=>t[0]===RTAB))RTAB='over';
   const head=`<div class="top"><h2>Reports</h2><span style="display:flex;gap:6px;flex-wrap:wrap"><button onclick="csv()">⬇ Sales (CSV)</button><button onclick="acctCsv()" title="One row per store per day, for QuickBooks, Xero or your accountant">⬇ Accounting file</button><button onclick="repModal('sales')">Sales PDF</button><button onclick="repModal('tax')">Tax PDF</button>${isAdmin()&&srvOn()?`<button onclick="rptModal()">📧 Monthly emails${(S.rptm||{}).on?' · on':''}</button><button onclick="acctModal()">🔗 QuickBooks / Xero</button>`:''}</span></div>
   <div class="panel" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
@@ -3758,7 +3758,7 @@ function repV(){
    <label class="mute" style="display:flex;gap:6px;align-items:center">To <input type="date" style="width:auto" value="${rTo}" onchange="setRange(rFrom,this.value,1)"></label>
    ${M?`<select style="width:auto;margin-left:auto" aria-label="Store" onchange="RPL=this.value;render()"><option value="all" ${rpLoc()==='all'?'selected':''}>All stores</option>${S.locs.map(l=>`<option value="${l.id}" ${rpLoc()===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select>`:''}</div>
   <div class="seg rptabs" style="flex-wrap:wrap;margin-bottom:12px">${tabs.map(t=>`<button class="${RTAB===t[0]?'on':''}" onclick="rpTab('${t[0]}')">${t[1]}</button>`).join('')}</div><label class="rpsel"><span class="mute">Report</span><select aria-label="Report" onchange="rpTab(this.value)">${tabs.map(t=>`<option value="${t[0]}" ${RTAB===t[0]?'selected':''}>${t[1]}</option>`).join('')}</select></label>`;
-  return head+`<div class="row" style="justify-content:flex-end;margin:-4px 0 8px"><button onclick="rpTabCsv()">⬇ Download this report (CSV)</button></div><div id="rpbody">`+({over:rpOver,items:rpItems,staff:rpStaff,cats:rpCats,time:rpTime,pay:rpPay,tax:rpTax,cust:rpCust,sup:rpSup,stores:rpStores,sales:rpSales,refs:rpRefs,disc:rpDisc,gift:rpGift,stock:rpStock,alerts:rpAlerts,reb:rpReb}[RTAB])(R,P,SC,days)+(isAdmin()&&RTAB==='over'?commPanel(R.list):'')+'</div>'}
+  return head+`<div class="row" style="justify-content:flex-end;margin:-4px 0 8px"><button onclick="rpTabCsv()">⬇ Download this report (CSV)</button></div><div id="rpbody">`+({over:rpOver,items:rpItems,staff:rpStaff,cats:rpCats,time:rpTime,pay:rpPay,tax:rpTax,cust:rpCust,sup:rpSup,stores:rpStores,sales:rpSales,refs:rpRefs,disc:rpDisc,gift:rpGift,stock:rpStock,alerts:rpAlerts,reb:rpReb,vol:rpVol}[RTAB])(R,P,SC,days)+(isAdmin()&&RTAB==='over'?commPanel(R.list):'')+'</div>'}
 function rpOver(R,P,SC,days){
   const kpi=(l,v,d,sub)=>`<div class="panel kpi"><span class="mute">${l}</span><b>${v}</b><span style="display:flex;gap:6px;align-items:center">${d||''}<span class="mute" style="font-size:12px">${sub||''}</span></span></div>`,vs='vs '+(days===1?'day before':'previous '+days+' days');
   const L=(a,b,c)=>`<div class="row" style="padding:5px 0;${c?'border-top:1px solid var(--line);font-weight:700':''}"><span>${a}</span><span>${b}</span></div>`;
@@ -3771,6 +3771,39 @@ function rpOver(R,P,SC,days){
    <div class="panel"><div class="row"><b>Best sellers</b><a href="#" style="color:var(--acc)" onclick="rpTab('items');return false">All items →</a></div>${top.length?`<div class="hbl">${top.map(i=>`<div class="hb"><span class="hbn">${esc(i.name)} <span class="mute">× ${i.u}</span></span><span class="hbt"><i style="width:${i.rev/top[0].rev*100}%;background:var(--acc)"></i></span><span>${money(i.rev)}</span></div>`).join('')}</div>`:'<div class="empty">No sales in this period.</div>'}</div>
    ${all.length>1?`<div class="panel span3"><b>Net sales by day</b><div style="display:flex;align-items:flex-end;gap:2px;height:140px;margin-top:8px">${all.map(([k,v])=>`<div title="${new Date(k+'T12:00').toLocaleDateString()} · ${money(v)}" style="flex:1;min-width:2px;height:${Math.max(1,Math.abs(v)/mx*100)}%;background:${v<0?'var(--bad)':'var(--s1)'};border-radius:3px 3px 0 0"></div>`).join('')}</div><div class="row mute" style="font-size:12px"><span>${new Date(all[0][0]+'T12:00').toLocaleDateString()}</span><span>${new Date(all[all.length-1][0]+'T12:00').toLocaleDateString()}</span></div></div>`:''}</div>`}
 function rpSortBy(k){RSORT=RSORT===k?'-'+k:k;render()}
+/* Volume: units sold of each item (or category) at each store, side by side. Refunds and returns are taken off. Ignores the store picker. */
+let VSORT='-t',VBY='item',VSHOW='u',VQS='',VCAT='';
+function volCalc(a0,a1){const V={},inR=t=>t>=a0&&t<a1;
+  const add=(l,loc,u,r)=>{const v=V[l.id]=V[l.id]||{id:l.id,name:l.name,cat:(pById(l.id)||{}).cat||'Other',u:{},r:{}};v.u[loc]=(v.u[loc]||0)+u;v.r[loc]=(v.r[loc]||0)+r};
+  S.sales.forEach(s=>{const loc=s.loc||S.locs[0].id;
+    if(inR(s.at))s.lines.forEach(l=>{if(!l.gc)add(l,loc,l.qty,lnNet(l,s))});
+    if(s.refunded&&inR(s.refAt||s.at))s.lines.forEach(l=>{if(!l.gc)add(l,loc,-l.qty,-lnNet(l,s))});
+    (s.returns||[]).forEach(x=>{if(inR(x.at))x.lines.forEach(l=>add(l,loc,-l.qty,-retNet(l,s)))})});
+  return V}
+function volSort(k){VSORT=VSORT===('-'+k)?k:'-'+k;render()}
+function rpVol(){const [a0,a1]=rpRange(),V=volCalc(a0,a1),locs=S.locs,f=VSHOW==='u'?'u':'r',fmt=x=>f==='u'?String(Math.round(x*100)/100):money(x);
+  let L=Object.values(V);
+  if(VBY==='cat'){const C={};L.forEach(v=>{const c=C[v.cat]=C[v.cat]||{id:v.cat,name:v.cat,cat:'',u:{},r:{}};locs.forEach(l=>{c.u[l.id]=(c.u[l.id]||0)+(v.u[l.id]||0);c.r[l.id]=(c.r[l.id]||0)+(v.r[l.id]||0)})});L=Object.values(C)}
+  const cats=[...new Set(Object.values(V).map(v=>v.cat))].sort();
+  if(VCAT&&VBY==='item')L=L.filter(v=>v.cat===VCAT);
+  const q=VQS.toLowerCase();if(q)L=L.filter(v=>v.name.toLowerCase().includes(q)||String(v.cat).toLowerCase().includes(q));
+  L=L.map(v=>({...v,t:locs.reduce((a,l)=>a+(v[f][l.id]||0),0)})).filter(v=>locs.some(l=>Math.abs(v.u[l.id]||0)>1e-9));
+  const k=VSORT.replace('-',''),dir=VSORT[0]==='-'?-1:1,val=v=>k==='name'?v.name:k==='t'?v.t:(v[f][k]||0);
+  L.sort((a,b)=>{const x=val(a),y=val(b);return(typeof x==='string'?x.localeCompare(y):x-y)*dir});
+  const th=(key,t,n)=>`<th class="${n?'num':''}" style="cursor:pointer;white-space:nowrap" onclick="volSort('${key}')">${t}${k===key?(dir<0?' ▼':' ▲'):''}</th>`;
+  const tot=locs.map(l=>L.reduce((a,v)=>a+(v[f][l.id]||0),0)),all=tot.reduce((a,b)=>a+b,0);
+  const row=v=>{const best=Math.max(...locs.map(l=>v[f][l.id]||0));return`<tr><td>${esc(v.name)}</td>${VBY==='item'?`<td class="mute">${esc(v.cat)}</td>`:''}${locs.map(l=>{const x=v[f][l.id]||0;return`<td class="num">${x?(x===best&&best>0&&locs.length>1?`<b>${fmt(x)}</b>`:fmt(x)):'<span class="mute">0</span>'}</td>`}).join('')}<td class="num"><b>${fmt(v.t)}</b></td></tr>`};
+  const sel=(v,cur,set,t)=>`<button class="${cur===v?'on':''}" onclick="${set}='${v}';render()">${t}</button>`;
+  return`<div class="panel scroll"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+    <input id="vq" style="flex:1;min-width:180px" placeholder="Search ${VBY==='cat'?'categories':'items'}" value="${esc(VQS)}" oninput="VQS=this.value;render();const e=$('#vq');e.focus();e.setSelectionRange(e.value.length,e.value.length)">
+    ${VBY==='item'?`<select style="width:auto" aria-label="Category" onchange="VCAT=this.value;render()"><option value="">All categories</option>${cats.map(c=>`<option ${c===VCAT?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}
+    <div class="seg">${sel('item',VBY,'VBY','By item')}${sel('cat',VBY,'VBY','By category')}</div>
+    <div class="seg">${sel('u',VSHOW,'VSHOW','Units sold')}${sel('r',VSHOW,'VSHOW','Net sales $')}</div></div>
+   <span class="mute" style="font-size:13px">${VSHOW==='u'?'Units sold':'Net sales before tax'} at each store for the dates above, after refunds and returns. The busiest store for each row is in bold. Tap a column to sort.</span>
+   <div style="overflow-x:auto;margin-top:8px"><table><thead><tr>${th('name',VBY==='cat'?'Category':'Item')}${VBY==='item'?'<th>Category</th>':''}${locs.map(l=>th(l.id,esc(l.name),1)).join('')}${th('t','Total',1)}</tr></thead><tbody>
+   ${L.slice(0,500).map(row).join('')||`<tr><td colspan="${locs.length+3}" class="empty">Nothing sold in this period.</td></tr>`}
+   ${L.length?`<tr style="border-top:2px solid var(--line)"><td><b>Total</b>${L.length>500?` <span class="mute">(first 500 shown)</span>`:''}</td>${VBY==='item'?'<td></td>':''}${tot.map(x=>`<td class="num"><b>${fmt(x)}</b></td>`).join('')}<td class="num"><b>${fmt(all)}</b></td></tr>`:''}
+   </tbody></table></div></div>`}
 function rpItems(R,P,SC){
   let L=Object.values(R.items).map(i=>({...i,cat:(pById(i.id)||{}).cat||'Other',profit:i.rev-i.cost,m:i.rev>0?(i.rev-i.cost)/i.rev*100:0}));
   if(RZERO){const has=new Set(L.filter(i=>i.u>0).map(i=>i.id));L=S.products.filter(p=>!has.has(p.id)&&!p.nt&&(rpLoc()==='all'?S.locs.some(l=>stk(p,l.id)>0):stk(p,rpLoc())>0)).map(p=>({id:p.id,name:p.name,cat:p.cat,u:0,rev:0,cost:0,profit:0,m:0,stock:rpLoc()==='all'?S.locs.reduce((a,l)=>a+stk(p,l.id),0):stk(p,rpLoc())}))}
