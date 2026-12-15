@@ -3986,12 +3986,12 @@ function sdItemBox(p){const g=p.mf||sdGuess(p);return`<div class="two"><div><lab
   <div><label class="f" for="pum">Sold as</label><select id="pum">${SD_UM.map(u=>`<option value="${u[0]}" ${(p.um||sdUmGuess(p))===u[0]?'selected':''}>${u[1]}</option>`).join('')}</select></div></div>`}
 // Settings › Scan data
 let SDE=null;
-function sdModal(){if(!isAdmin()){toast('Admin access needed');return}const d=SCN();SDE={on:d.on,locs:d.locs?[...d.locs]:S.locs.map(l=>l.id),mf:{...d.mf},loy:d.loy,st:cp(d.st)};sdDraw()}
+function sdModal(){if(!isAdmin()){toast('Admin access needed');return}const d=SCN();if(srvOn())sdStat().then(()=>{if($('#sdon'))sdDraw()});SDE={on:d.on,locs:d.locs?[...d.locs]:S.locs.map(l=>l.id),mf:{...d.mf},loy:d.loy,st:cp(d.st)};sdDraw()}
 function sdDraw(){const e=SDE,M=S.locs.length>1,tg=S.products.filter(p=>p.mf).length,un=S.products.filter(p=>!p.mf&&(sdGuess(p)||sdLook(p))).length;
   modal(`<b>Tobacco scan data</b><span class="mute">Bill Bex makes a weekly file (Monday to Sunday) of every tobacco sale, for each manufacturer you're signed up with. You upload it to your scan data provider (such as Skupos, MSA or NRS), and the manufacturers pay you for it and pay back their deals. Nothing is sent anywhere by itself.</span>
   <label class="chk"><input id="sdon" type="checkbox" ${e.on?'checked':''} onchange="SDE.on=this.checked?1:0"> Turn on scan data</label>
   ${M?`<label class="f">Stores in the program</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">${S.locs.map(l=>`<label class="chk"><input type="checkbox" ${e.locs.includes(l.id)?'checked':''} onchange="SDE.locs=SDE.locs.filter(x=>x!=='${l.id}');if(this.checked)SDE.locs.push('${l.id}')"> ${esc(l.name)}</label>`).join('')}</div>`:''}
-  <label class="f">Manufacturers you're signed up with</label>${SD_MF.filter(m=>m[0]!=='other').map(m=>`<label class="chk"><input type="checkbox" ${e.mf[m[0]]?'checked':''} onchange="SDE.mf['${m[0]}']=this.checked?1:0"> ${esc(m[1])}</label>`).join('')}
+  <label class="f">Manufacturers you're signed up with</label>${SD_MF.filter(m=>m[0]!=='other').map(m=>`<label class="chk"><input type="checkbox" ${e.mf[m[0]]?'checked':''} onchange="SDE.mf['${m[0]}']=this.checked?1:0;sdDraw()"> ${esc(m[1])}</label>${e.mf[m[0]]?sdAutoLine(m[0]):''}`).join('')}
   <label class="chk"><input type="checkbox" ${e.loy?'checked':''} onchange="SDE.loy=this.checked?1:0"> Put the customer's member number in the file when they use their loyalty account</label>
   <span class="mute" style="font-size:12px">Higher program levels pay more when sales show a loyalty number. It's the member card number, not the phone number. Leave it off if you'd rather not share it.</span>
   <label class="f">Store details for the file</label><span class="mute" style="font-size:12px">The manufacturer account number is on your contract, or ask your rep or provider.</span>
@@ -4017,6 +4017,35 @@ function sdTagDraw(){const q=SDQ.toLowerCase(),L=S.products.filter(p=>!p.na&&(SD
   <button class="pri big" onclick="sdTagSave()">Save</button><button onclick="sdModal()">Back</button>`)}
 function sdSug(){S.products.forEach(p=>{if(!p.na&&!SDT[p.id]&&sdGuess(p))SDT[p.id]={mf:sdGuess(p),um:sdUmGuess(p)}});sdTagDraw()}
 function sdTagSave(){let n=0;S.products.forEach(p=>{const t=SDT[p.id];if(t){if(p.mf!==t.mf||p.um!==t.um)n++;p.mf=t.mf;p.um=t.um}else if(p.mf){delete p.mf;delete p.um;n++}});save();render();sdModal();toast(n?n+' item'+(n===1?'':'s')+' updated':'No changes')}
+// Automatic sending by SFTP (server mode). The logins stay on the Bill Bex server; this page only sees whether a password is saved.
+let SDS=null,SDSL=0;
+async function sdStat(){if(!srvOn()||!isAdmin())return null;try{const r=await api('POST','/api/scan',{a:'status'});if(r.ok&&r.j&&r.j.cfg){SDS=r.j;SDSL=Date.now()}}catch(e){}return SDS}
+const sdSent=(mf,loc,wk)=>((SDS||{}).sent||[]).find(x=>x.k==='sent|'+mf+'|'+loc+'|'+wk),sdFail=(mf,loc,wk)=>((SDS||{}).sent||[]).find(x=>x.k==='fail|'+mf+'|'+loc+'|'+wk);
+function sdAutoLine(mf){if(!srvOn())return'';const c=SDS&&SDS.cfg[mf];return`<div class="row" style="align-items:center;gap:8px"><span class="mute" style="font-size:13px">${SDN(mf)} automatic sending: ${!SDS?'checking…':!c?'not set up':c.auto?'<b>every week</b>':'login saved, weekly sending off'}${c&&c.test?c.test.ok?' · connection works':' · <span class="low">connection failed</span>':''}</span><button onclick="sdSftp('${mf}')">${c?'Change':'Set up'} SFTP</button></div>`}
+let SFE=null;
+function sdSftp(mf){if(!isAdmin()||!srvOn())return;const c=(SDS&&SDS.cfg[mf])||{};SFE={mf,host:c.host||'',port:c.port||22,user:c.user||'',dir:c.dir||'',pre:c.pre||'',auto:!!c.auto,has:!!c.hasPass,test:c.test||null,saved:!!c.host};sdSftpDraw()}
+function sdSftpDraw(){const e=SFE,f=(k,l,ph,t)=>`<label class="f" for="sf_${k}">${l}</label><input id="sf_${k}" ${t?'type="'+t+'"':''} autocomplete="off" placeholder="${ph}" value="${k==='pass'?'':esc(String(e[k]??''))}" onchange="SFE.${k}=this.value">`;
+  modal(`<b>${SDN(e.mf)}: send by SFTP</b><span class="mute">Your ${SDN(e.mf)} rep or the scan data help desk gives you these${e.mf==='rai'?' (Reynolds files go to MSA)':''}. The password is kept on the Bill Bex server, locked, and is never shown again.</span>
+  <div style="display:flex;gap:8px"><div style="flex:1">${f('host','Server','sftp.example.com')}</div><div style="width:100px">${f('port','Port','22','number')}</div></div>
+  ${f('user','User name','')}${f('pass','Password',e.has?'Saved. Leave empty to keep it':'','password')}
+  ${f('dir','Folder (optional)','e.g. /upload')}${f('pre','File name start (optional)','e.g. your store number')}
+  <span class="mute" style="font-size:12px">Files are named like ${esc((e.pre||'BillBex_'+SDN(e.mf).replace(/\W/g,'')+'_Store').replace(/[^A-Za-z0-9_-]/g,''))}_${sdAdd(sdWk(),6).replace(/-/g,'')}.csv (the week's Sunday). Use the name your help desk asks for.</span>
+  <label class="chk"><input type="checkbox" ${e.auto?'checked':''} onchange="SFE.auto=this.checked"> Send every week by itself (Monday from 4 AM, last week's file for each store)</label>
+  <span class="mute" style="font-size:12px">Most programs ask for a test file first. Send one below and wait for the help desk to say it's accepted before you turn on weekly sending. If a week can't be sent, Bill Bex keeps trying and emails the admins.</span>
+  ${e.test?`<span style="font-size:13px" class="${e.test.ok?'':'low'}">Last test ${new Date(e.test.at).toLocaleString()}: ${e.test.ok?'connected':esc(e.test.err||'failed')}</span>`:''}
+  <button class="pri big" onclick="sdSftpSave()">Save</button>
+  ${e.saved?`<div class="two"><button onclick="sdSftpTest()">Test connection</button><button onclick="sdSftpSend(1)">Send a test file</button></div><button onclick="sdSftpOff()">Remove this login</button>`:''}
+  <button onclick="sdModal()">Back</button>`)}
+async function sdSftpSave(stay){const e=SFE,pw=($('#sf_pass')||{}).value||'';['host','port','user','dir','pre'].forEach(k=>{const el=$('#sf_'+k);if(el)e[k]=el.value.trim()});
+  if(!e.host||!e.user){toast('Enter the server and user name');return false}if(!e.has&&!pw){toast('Enter the password');return false}
+  if(e.auto&&!(SDS&&SDS.cfg[e.mf]&&SDS.cfg[e.mf].auto)&&!confirm('Turn on weekly sending to '+SDN(e.mf)+'? Do this after the help desk has accepted your test file.'))return false;
+  const r=await api('POST','/api/scan',{a:'cfg',mf:e.mf,host:e.host,port:e.port,user:e.user,dir:e.dir,pre:e.pre,auto:e.auto?1:0,...(pw?{pass:pw}:{})});
+  if(!r.ok||r.j.error){toast(r.j&&r.j.error||'Not saved');return false}await sdStat();if(stay){SFE.has=true;SFE.saved=true;return true}toast('Saved');sdSftp(e.mf);return true}
+async function sdSftpTest(){if(!(await sdSftpSave(1)))return;toast('Connecting…');const r=await api('POST','/api/scan',{a:'test',mf:SFE.mf});await sdStat();toast(r.j&&r.j.error?r.j.error:'Connected. The folder has '+(r.j.n||0)+' file'+(r.j.n===1?'':'s'));sdSftp(SFE.mf)}
+async function sdSftpSend(test){if(test&&!(await sdSftpSave(1)))return;const mf=SFE?SFE.mf:'',loc=sdLoc(),wk=sdWk();if(!confirm('Send the '+SDN(mf)+' file for '+locName(loc)+', week of '+fd0(wk)+', now?'))return;
+  toast('Sending…');const r=await api('POST','/api/scan',{a:'send',mf,loc,wk,...(test?{test:1}:{})});await sdStat();toast(r.j&&r.j.error?r.j.error:'Sent '+r.j.name+' ('+r.j.n+' line'+(r.j.n===1?'':'s')+')');render();if(test)sdSftp(mf)}
+async function sdSend(mf,loc,wk){if(!confirm('Send the '+SDN(mf)+' file for '+locName(loc)+', week of '+fd0(wk)+', by SFTP now?'))return;toast('Sending…');const r=await api('POST','/api/scan',{a:'send',mf,loc,wk});await sdStat();toast(r.j&&r.j.error?r.j.error:'Sent '+r.j.name);render()}
+async function sdSftpOff(){if(!confirm('Remove the '+SDN(SFE.mf)+' SFTP login? Weekly sending stops.'))return;await api('POST','/api/scan',{a:'cfg',mf:SFE.mf,off:1});await sdStat();sdModal()}
 // the week: Monday to Sunday, as store dates
 const sdMon=t=>{const x=new Date(t);x.setHours(12,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return dkey(x.getTime())};
 const sdAdd=(k,n)=>{const x=new Date(k+'T12:00');x.setDate(x.getDate()+n);return dkey(x.getTime())};
@@ -4040,7 +4069,7 @@ const SD_HEAD=['Outlet Name','Manufacturer Account Number','Store Address','City
 function sdDl(mf,loc,wk){const r=sdRows(mf,loc,wk),nm=(locName(loc)||'store').replace(/[^A-Za-z0-9]+/g,'-');dlFile('BillBex-scan-data_'+SDN(mf).replace(/\W+/g,'')+'_'+nm+'_week-ending-'+sdAdd(wk,6)+'.csv',[SD_HEAD,...r].map(x=>x.map(csvs).join(',')).join('\r\n'));
   S.scan={...(S.scan||{}),dl:{...(SCN().dl),[mf+'|'+loc+'|'+wk]:{at:Date.now(),by:me?me.n:'',n:r.length}}};save();render()}
 function sdDlAll(){const d=SCN(),loc=sdLoc(),wk=sdWk();SD_MF.filter(m=>d.mf[m[0]]).forEach((m,i)=>setTimeout(()=>sdDl(m[0],loc,wk),i*400))}
-function rpScan(){const d=SCN(),L=sdLocs(),loc=sdLoc(),wk=sdWk(),wks=[];for(let k=sdMon(Date.now()),i=0;i<13;i++,k=sdAdd(k,-7))wks.push(k);
+function rpScan(){if(srvOn()&&isAdmin()&&Date.now()-SDSL>60000){SDSL=Date.now();sdStat().then(()=>{if(RTAB==='scan')render()})}const d=SCN(),L=sdLocs(),loc=sdLoc(),wk=sdWk(),wks=[];for(let k=sdMon(Date.now()),i=0;i<13;i++,k=sdAdd(k,-7))wks.push(k);
   const fw=k=>fd0(k)+' to '+fd0(sdAdd(k,6)),tun=S.products.filter(p=>!p.mf&&!p.na&&sdGuess(p)),nobc=S.products.filter(p=>p.mf&&!(p.bc||[]).length),st=d.st[loc]||{};
   const miss=SD_MF.filter(m=>m[0]!=='other'&&d.mf[m[0]]&&!(st.acct||{})[m[0]]).map(m=>SDN(m[0]));
   return`<div class="panel" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><label class="mute">Week <select style="width:auto" onchange="SDW=this.value;render()">${wks.map((k,i)=>`<option value="${k}" ${k===wk?'selected':''}>${fw(k)}${i===0?' (this week, not finished)':''}</option>`).join('')}</select></label>
@@ -4050,7 +4079,7 @@ function rpScan(){const d=SCN(),L=sdLocs(),loc=sdLoc(),wk=sdWk(),wks=[];for(let 
   ${nobc.length?`<div class="panel low" style="margin-bottom:10px">${nobc.length} tobacco item${nobc.length===1?' has':'s have'} no barcode. Manufacturers match sales by UPC: ${esc(nobc.slice(0,4).map(p=>p.name).join(', '))}${nobc.length>4?'…':''}</div>`:''}
   <div class="kpis">${SD_MF.filter(m=>d.mf[m[0]]||m[0]==='other').map(m=>{const r=sdRows(m[0],loc,wk);if(m[0]==='other'&&!r.length)return'';const u=r.reduce((a,x)=>a+x[16],0),tx=new Set(r.filter(x=>x[11]==='Sale').map(x=>x[9])).size,amt=r.reduce((a,x)=>a+ +x[27],0),mfd=r.reduce((a,x)=>a+ +x[22]+ +x[24],0),dl=d.dl[m[0]+'|'+loc+'|'+wk];
     return`<div class="panel kpi"><span class="mute">${esc(SDN(m[0]))}</span><b>${u} units</b><span class="mute" style="font-size:12px">${tx} sale${tx===1?'':'s'} · ${money(amt)} sold${mfd>.004?' · '+money(mfd)+' manufacturer-paid':''}</span>
-     <button ${r.length?'':'disabled'} onclick="sdDl('${m[0]}','${loc}','${wk}')">⬇ Download file</button><span class="mute" style="font-size:12px">${dl?'Downloaded '+new Date(dl.at).toLocaleDateString()+(dl.by?' by '+esc(dl.by):''):r.length?'Not downloaded yet':'No sales this week'}</span></div>`}).join('')}</div>
+     <button ${r.length?'':'disabled'} onclick="sdDl('${m[0]}','${loc}','${wk}')">⬇ Download file</button>${srvOn()&&SDS&&SDS.cfg[m[0]]?`<button onclick="sdSend('${m[0]}','${loc}','${wk}')">Send by SFTP now</button>`:''}${(()=>{const x=srvOn()&&sdSent(m[0],loc,wk),f=srvOn()&&sdFail(m[0],loc,wk);return x?`<span style="font-size:12px;color:var(--ok,green)">Sent ${new Date(x.at).toLocaleString()} (${esc(x.why||'')})</span>`:f?`<span class="low" style="font-size:12px">Not sent yet: ${esc(f.err||'')}</span>`:''})()}<span class="mute" style="font-size:12px">${dl?'Downloaded '+new Date(dl.at).toLocaleDateString()+(dl.by?' by '+esc(dl.by):''):r.length?'Not downloaded yet':'No sales this week'}</span></div>`}).join('')}</div>
   <span class="mute" style="font-size:12px">Each file lists every ${esc(locName(loc))} sale, return and refund for that manufacturer from Monday to Sunday, line by line, with the UPC, price paid, multi-pack and manufacturer deals, buydowns (from Settings › Rebates), loyalty and store discounts, and whether the ID was checked. Upload it to your scan data provider each week. Sales made before the item was tagged use the item's tag now.</span>`}
 
 /* Reports */

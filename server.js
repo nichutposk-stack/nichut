@@ -15,7 +15,7 @@ const rawPool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: loca
 const { AsyncLocalStorage } = require('async_hooks');
 const bctx = new AsyncLocalStorage(); // which business this request / job belongs to (see "Businesses" below)
 const rwSql = sql => { const st = bctx.getStore(), b = st && st.b; if (!b || b === 'main') return sql; const s = 't_' + b; let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0;
-  return sql.replace(/\bpos_(docs|img|media|inv|sig|sessions|esl|audit|seq|push)\b/g, s + '.pos_$1').replace('pg_advisory_xact_lock(7171)', 'pg_advisory_xact_lock(7171, ' + h + ')'); };
+  return sql.replace(/\bpos_(docs|img|media|inv|sig|sessions|esl|audit|seq|push|scan)\b/g, s + '.pos_$1').replace('pg_advisory_xact_lock(7171)', 'pg_advisory_xact_lock(7171, ' + h + ')'); };
 const pool = { query: (sql, args) => rawPool.query(rwSql(sql), args), connect: async () => { const c = await rawPool.connect(); return { query: (s, a) => c.query(rwSql(s), a), release: () => c.release() }; } };
 const LEGACY = 'main';
 const biz = () => (bctx.getStore() || {}).b || LEGACY;
@@ -2461,6 +2461,8 @@ const routes = {
     return r.error ? [400, r] : [200, r];
   },
   // Accounting connection (admin): start, status, accounts list, post now, disconnect
+  // Tobacco scan data: SFTP logins (kept on the server only), test, download and send the weekly file (see scan.js)
+  'POST /api/scan': (req, b, who) => SCAN.route(req, b, who),
   'POST /api/acct': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin only' }];
     const q = (s, a) => pool.query(s, a), d = (await getDoc(q, 'pos_acct')) || {}, a = String(b.a || '');
@@ -2860,5 +2862,6 @@ async function handleReq(req, res) {
 
 server.requestTimeout = 60000; server.headersTimeout = 20000; // slow or stuck connections are closed
 for (const f of [INDEX, SITE]) try { sendPage({ req: { headers: {} }, writeHead() {}, end() {} }, f); } catch (e) {} // warm the page cache
+const SCAN = require('./scan')({ pool, getDoc, sendMail, mailOn: () => !!MAIL.key, seal, unseal, privateIp, forEachBiz, audit, ipOf, biz });
 initGlobal().then(() => initDb()).then(() => server.listen(PORT, () => { console.log('Till POS on port ' + PORT); backup.start(rawPool, { sendMail }); }))
   .catch(e => { console.error('Database setup failed', e); process.exit(1); });
