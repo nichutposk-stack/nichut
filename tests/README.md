@@ -14,3 +14,5 @@ Run them yourself: `node tests/barcode_test.js`, `python tests/browser_test.py`,
 `DATABASE_URL=postgres://... node tests/server_test.js` (after `npm install`).
 
 When you add a feature, add a check for it here.
+
+Render deploys `main` by itself after these checks pass (Render's GitHub app is installed on this repository).
