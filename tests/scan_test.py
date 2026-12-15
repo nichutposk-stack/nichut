@@ -94,7 +94,7 @@ def main():
                 r = pg.evaluate("""async()=>(await api('POST','/api/scan',{a:'send',mf:'altria',loc:S.locs[0].id,wk:sdMon(Date.now())})).j""")
                 name = r.get('name', '')
                 check('Send now puts the file on the SFTP server', r.get('ok') and name.startswith('A12345_') and r.get('n') == 2, r)
-                got = subprocess.run(['docker', 'exec', 'sftp', 'cat', '/home/foo/upload/' + name], capture_output=True, text=True).stdout
+                got = subprocess.run(['docker', 'exec', 'sftp', 'cat', '/home/foo/upload/' + name], capture_output=True).stdout.decode('utf-8')  # bytes: keep the file's own line endings
                 srvcsv = pg.evaluate("""async()=>(await api('POST','/api/scan',{a:'file',mf:'altria',loc:S.locs[0].id,wk:sdMon(Date.now())})).j.csv""")
                 check('The file on the SFTP server is the right one', got == srvcsv and 'Marlboro Red Box' in got, got[:300])
                 r = pg.evaluate("""async()=>{const r=await api('POST','/api/scan',{a:'run'});const s=await api('POST','/api/scan',{a:'status'});const lw=sdAdd(sdMon(Date.now()),-7),loc=S.locs[0].id;
