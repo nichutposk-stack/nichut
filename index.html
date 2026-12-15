@@ -543,6 +543,12 @@ body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc) svg{stroke
 .setbody{display:flex;flex-direction:column;gap:14px;min-width:0}.setbody>.panel{margin-top:0!important}
 .settitle{margin:0;font-size:20px}
 .setcard{display:flex;justify-content:space-between;align-items:center;gap:14px;background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:14px 16px;flex-wrap:wrap}
+.accppl{gap:8px;padding:2px 0 6px;scroll-snap-type:x proximity}.accppl button{border-radius:12px;padding:8px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:120px;scroll-snap-align:start;text-align:left}.accppl button span{font-size:12px;opacity:.8;font-weight:400}
+.accsel{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.accgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}.accg{border:1px solid var(--line);border-radius:14px;padding:6px 12px 8px;background:var(--surf)}
+.accgh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);margin-bottom:2px}
+.accrow{display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}.accrow:last-child{border-bottom:0}.accrow input{width:22px!important;height:22px;flex:none;margin-top:2px}.accrow>span{display:flex;flex-direction:column;gap:2px}.accrow .mute{font-size:13px}
+.accgh button{white-space:nowrap}@media(max-width:700px){.accgs{grid-template-columns:1fr}}
 .sethelp summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:14px;margin-top:10px}
 .setsave{position:sticky;bottom:12px;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px 10px 16px;border-radius:14px;border:1px solid var(--line);background:var(--surf);font-weight:600;color:var(--mute);box-shadow:0 8px 24px -12px rgba(0,0,0,.35)}
 .setsave.dirty{background:#1f1a17;color:#fff;border-color:#1f1a17}
@@ -1941,30 +1947,41 @@ function setTab(t){SETTAB=t;try{localStorage.setItem('bb-settab',t)}catch(e){}re
 function setSaveH(){return`<div id="setsave" class="setsave${STG?' dirty':''}" role="status"><span>${STG?'⚠ You have unsaved changes':'✓ All changes saved'}</span><span style="display:flex;gap:8px"><button onclick="stgDiscard()" ${STG?'':'disabled'}>Discard</button><button class="pri" onclick="stgSave()" ${STG?'':'disabled'}>Save</button></span></div>`}
 function taxDef(v){const x=parseFloat(v);S.taxRate=isNaN(x)||x<0?0:x;stage();render()}
 const setCard=(t,d,b)=>`<div class="setcard"><div><b>${t}</b><div class="mute" style="font-size:13px">${d}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${b}</div></div>`;
+/* Employee access: pick one employee, then tick what they may do. One list, one column, no sideways scrolling. */
+const ACC_GRP={Pages:'Back office pages (view only)',Actions:'Inventory and customers',Register:'Register',Costs:'Costs and profit'};
+const ACC_HELP={v_inventory:'See items, prices and stock.',v_customers:'See the customer list and points.',v_orders:'See purchase orders.',v_reports:'See sales reports.',v_daily:'See the end of day statement and daily totals.',v_insights:'See the Insights page.',v_dashboard:'See the Dashboard.',
+  st:"See an item's sales, profit and stock advice (needs Inventory).",ed:'Add items and change names, prices and barcodes. Cannot change stock or delete items (needs Inventory).',rc:'Enter deliveries. An admin approves before stock changes.',or:'Start stock orders. An admin approves before they go to the supplier.',ce:"Change a customer's saved name, email and birthday. Without it they can still add new customers.",ct:'Count stock. An admin approves before stock changes.',
+  lc:'Switch the Register to another store.',dw:'Open the drawer with no sale. It still opens by itself for cash sales, cash in / out and cash returns.',dc:'Type a % or $ discount on a sale. Coupons and points work without it.',ag:"Type in the ID's birth date when it won't scan.",cs:'See unit costs, profit and margin. Without it they show as "–".'};
+let ACCU=null;
+function accPick(n){ACCU=n;render()}
+function accMany(n,keys,on){let r={...RS()};keys.forEach(k=>{const a=(Array.isArray(r[k])?r[k]:[]).filter(x=>x!==n&&users().some(u=>u.n===x));if(on)a.push(n);r[k]=a});S.rset=r;stage();render()}
+function accCopy(from,to){if(!from||from===to)return;accMany(to,ACC_COLS.map(c=>c[0]),false);accMany(to,ACC_COLS.map(c=>c[0]).filter(k=>rsHas(k,from)),true);toast('Copied '+from+"'s access to "+to)}
+function accToAll(n){const others=users().filter(u=>u.role!=='admin'&&u.n!==n);if(!others.length)return;if(!confirm('Give every employee the same access as '+n+'? ('+others.map(u=>u.n).join(', ')+')'))return;others.forEach(u=>accCopy(n,u.n));toast('Everyone now has the same access as '+n)}
+function accPanel(emp,adm){
+  const head=`<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Employee access</h3><button onclick="staffModal()">Add staff, PINs and roles</button></div>
+   <span class="mute" style="font-size:13px">Every employee can always use Sell, Time clock and My drawer. Pick an employee, then tick what else they may see or do. Admins (${adm.map(u=>esc(u.n)).join(', ')||'none'}) can see and do everything. Tap Save at the bottom when done.</span>`;
+  if(!emp.length)return`<div class="panel" style="display:flex;flex-direction:column;gap:10px">${head}<div class="empty">No employees yet. Tap "Add staff, PINs and roles".</div></div>`;
+  if(!emp.some(u=>u.n===ACCU))ACCU=emp[0].n;
+  const u=emp.find(x=>x.n===ACCU),j=esc(JSON.stringify(u.n)),cnt=x=>ACC_COLS.filter(c=>rsHas(c[0],x.n)).length;
+  const people=`<div class="chips accppl" role="tablist" aria-label="Employees">${emp.map(x=>`<button role="tab" aria-selected="${x.n===ACCU}" class="${x.n===ACCU?'on':''}" onclick='accPick(${esc(JSON.stringify(x.n))})'><b>${esc(x.n)}</b><span>${cnt(x)} of ${ACC_COLS.length}${x.h?'':' · no PIN'}</span></button>`).join('')}</div>`;
+  const grps=[...new Set(ACC_COLS.map(c=>c[2]))].map(g=>{const cs=ACC_COLS.filter(c=>c[2]===g),keys=esc(JSON.stringify(cs.map(c=>c[0]))),all=cs.every(c=>rsHas(c[0],u.n));
+    return`<div class="accg"><div class="accgh"><b>${ACC_GRP[g]||g}</b><button class="lnk" onclick='accMany(${j},${keys},${!all})'>${all?'Untick all':'Tick all'}</button></div>
+     ${cs.map(([k,t])=>`<label class="accrow"><input type="checkbox" ${rsHas(k,u.n)?'checked':''} onchange="rsSet('${k}',${j},this.checked)"><span><b>${esc(t)}</b><span class="mute">${ACC_HELP[k]||''}</span></span></label>`).join('')}</div>`}).join('');
+  const others=emp.filter(x=>x.n!==u.n);
+  const tools=`<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-start;align-items:center">
+    ${others.length?`<select aria-label="Copy access from another employee" style="width:auto" onchange='accCopy(this.value,${j})'><option value="">Copy access from…</option>${others.map(x=>`<option value="${esc(x.n)}">${esc(x.n)}</option>`).join('')}</select>
+    <button onclick='accToAll(${j})'>Give everyone this access</button>`:''}
+    <button onclick='accMany(${j},${esc(JSON.stringify(ACC_COLS.map(c=>c[0])))},false)'>Remove all extra access</button></div>`;
+  return`<div class="panel" style="display:flex;flex-direction:column;gap:12px">${head}${people}
+    <div class="accsel"><div style="font-size:18px"><b>${esc(u.n)}</b>${u.h?'':' <span class="low" style="font-size:13px">No PIN yet, cannot sign in</span>'}</div>${tools}</div>
+    <div class="accgs">${grps}</div>
+    <span class="mute" style="font-size:13px">Back office pages are view only for employees: buttons that change things (prices, orders, closing the day, refunds) still need an admin. After you tap Save, a signed-in employee sees the change within a few seconds.</span></div>`}
 function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().filter(u=>u.role==='admin');
   const grp=[...new Set(ACC_COLS.map(c=>c[2]))];
   const secs=SET_SECS.filter(([k])=>k!=='account'||srvOn());if(!secs.some(x=>x[0]===SETTAB))SETTAB='staff';
   const title=(secs.find(x=>x[0]===SETTAB)||secs[0])[1];
   let body='';
-  if(SETTAB==='staff')body=`<div class="panel scroll"><div class="row" style="align-items:center"><h3 style="margin:0">Employee access</h3><button onclick="staffModal()">Add staff, PINs and roles</button></div>
-   <span class="mute" style="font-size:13px">Every employee can always use Sell, Time clock and My drawer. Tick what else each person may see or do. Admins (${adm.map(u=>esc(u.n)).join(', ')||'none'}) can see and do everything.</span>
-   ${emp.length?`<div style="overflow-x:auto;margin-top:10px"><table><thead>
-   <tr><th></th>${grp.map(g=>`<th colspan="${ACC_COLS.filter(c=>c[2]===g).length}" style="text-align:center;border-bottom:2px solid var(--line)">${g==='Pages'?'Back office pages (view only)':g}</th>`).join('')}</tr>
-   <tr><th>Employee</th>${ACC_COLS.map(([k,t])=>`<th style="text-align:center;font-size:13px">${t}</th>`).join('')}</tr></thead><tbody>
-   ${emp.map(u=>{const j=esc(JSON.stringify(u.n));return`<tr><td><b>${esc(u.n)}</b>${u.h?'':'<div class="low" style="font-size:12px">No PIN yet, cannot sign in</div>'}</td>${ACC_COLS.map(([k,t])=>`<td style="text-align:center"><input type="checkbox" style="width:auto" aria-label="${esc(u.n)}: ${t}" ${rsHas(k,u.n)?'checked':''} onchange="rsSet('${k}',${j},this.checked)"></td>`).join('')}</tr>`}).join('')}
-   <tr><td class="mute">Everyone</td>${ACC_COLS.map(([k,t])=>{const all=emp.every(u=>rsHas(k,u.n));return`<td style="text-align:center"><button style="font-size:12px;padding:4px 8px" onclick="rsAll('${k}',${!all})">${all?'None':'All'}</button></td>`}).join('')}</tr>
-   </tbody></table></div>`:'<div class="empty">No employees yet. Tap "Add staff, PINs and roles".</div>'}
-   <details class="sethelp"><summary>What do these boxes mean?</summary><div style="display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:13px" class="mute">
-    <span><b>Item stats</b> shows an item's sales, profit and stock advice. Employees open it with the Stats button on the Inventory page, so tick Inventory too. Only admins can re-order from it.</span>
-    <span><b>Back office pages</b> are view only for employees. Buttons that change things (edit items, prices, orders, closing the day, refunds) still need an admin.</span>
-    <span><b>Add and edit items</b> lets them add new items and change names, prices, barcodes and other details (tick Inventory too). They cannot change stock quantities or delete items. Starting stock they enter for a new item waits for an admin to approve it under Inventory.</span>
-    <span><b>Edit customers</b> lets them change a customer's saved name, email and birthday. Without it they can still add new customers and fill in details that are empty.</span>
-    <span><b>Receive stock</b> and <b>Count stock</b> add a button to their menu. What they enter waits for an admin to approve it under Inventory before stock changes.</span>
-    <span><b>Type in ID birth date</b> lets them type the date of birth from the customer's ID when it won't scan (age-restricted sales). Without it they must scan the ID. Admins can always type it in. Each sale records which way the age was checked.</span>
-    <span><b>Change store</b> lets them switch the Register to another store. Without it they stay on the store it is set to. <b>Open cash drawer</b> lets them open the drawer from Register > More without a sale. The drawer still opens by itself for cash sales, cash in / out and cash returns. <b>Manual discounts</b> lets them type a % or $ discount on a sale. Without it they can still use coupon codes and reward points.</span>
-    <span><b>See costs</b>: without it, unit costs are never sent to their device, and cost, profit and margin show as "–" on any page they can open.</span>
-    <span>After you tap Save, an employee who is signed in sees the change within a few seconds.</span></div></details></div>
-  `;
+  if(SETTAB==='staff')body=accPanel(emp,adm);
   else if(SETTAB==='stores')body=`<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">Your stores</h3>
    <div style="overflow-x:auto"><table class="stbl"><thead><tr><th>Store name</th><th>Sales tax %</th><th>Auto sign-out</th></tr></thead><tbody>
    ${S.locs.map((l,i)=>`<tr><td data-l="Store name"><input value="${esc(l.name)}" aria-label="Store name" onchange="locRename(${i},this.value)"></td><td data-l="Sales tax %"><input type="number" step="0.001" min="0" style="width:110px" placeholder="${S.taxRate}" value="${l.tax??''}" aria-label="Sales tax % at ${esc(l.name)}" onchange="locTax(${i},this.value)"></td><td data-l="Auto sign-out"><select style="width:auto" aria-label="Auto sign-out at ${esc(l.name)}" onchange="locIdle(${i},this.value)">${IDLE_OPT.map(([v,t])=>`<option value="${v}" ${(l.idle!=null?l.idle:IDLE_MIN)===v?'selected':''}>${t}</option>`).join('')}</select></td></tr>`).join('')}
