@@ -94,6 +94,7 @@ def main():
             ok = wait(pg, "!me", 5)
             pg.evaluate("lk.pin='246813';lkGo()"); time.sleep(2)
             r = pg.evaluate("({me:me&&me.n,net:NET,obx:OBX.length})")
+            if r['me'] != 'Owner': r['lock'] = pg.evaluate("($('#lock')||{}).innerText||''")[:300]; r['msg'] = pg.evaluate("lk.msg")
             check('PIN sign-in works with no internet', r['me'] == 'Owner' and r['net'] is False, r)
             s4 = pg.evaluate(sell)
 

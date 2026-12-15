@@ -1087,7 +1087,7 @@ async function srvInit(){
 async function srvLoadAll(){const was=srvState;srvState='checking';render();
   if(OBX.length&&stok){srvState='on';last=parts();await srvPush();srvState='checking'} // waiting offline sales go first
   while(!(await srvLoad(true))){if(!stok){srvState='on';render();return false}cset('Offline, retrying…');await new Promise(r=>setTimeout(r,5000))}
-  srvState='on';NET=true;try{localStorage.setItem(SOKEY,'1')}catch(e){}netBar();return true}
+  srvState='on';NET=true;try{localStorage.setItem(SOKEY,'1');if(SRV)localStorage.setItem(KEY+'-srvinfo',JSON.stringify({...SRV,setup:true}))}catch(e){}netBar();return true}
 const wrapDocs=()=>Object.entries(SD).map(([id,v])=>({id,data:()=>v}));
 async function srvLoad(full){
   try{const r=await api('GET','/api/docs?since='+(full?0:sseq));if(!r.ok)return false;
