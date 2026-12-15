@@ -549,6 +549,28 @@ body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc) svg{stroke
 .accgh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);margin-bottom:2px}
 .accrow{display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}.accrow:last-child{border-bottom:0}.accrow input{width:22px!important;height:22px;flex:none;margin-top:2px}.accrow>span{display:flex;flex-direction:column;gap:2px}.accrow .mute{font-size:13px}
 .accgh button{white-space:nowrap}@media(max-width:700px){.accgs{grid-template-columns:1fr}}
+.camwrap{display:flex;gap:6px;align-items:center;flex:1;min-width:0}.camwrap>input{flex:1;min-width:0}
+.cambtn{display:none!important;flex:none;width:46px;height:42px;padding:0!important;align-items:center;justify-content:center;border-radius:10px}.cambtn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+@media (pointer:coarse),(max-width:820px){.cambtn{display:inline-flex!important}}@media (pointer:coarse){.sbox kbd{display:none}}
+#camov{position:fixed;inset:0;z-index:200;background:#000;color:#fff;display:flex;flex-direction:column}
+#camov .camtop{display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;font-size:17px}#camov .camtop .x{color:#fff;background:rgba(255,255,255,.15);border:0;border-radius:99px;width:40px;height:40px;font-size:18px}
+#camov .camvid{position:relative;flex:1;overflow:hidden}#camov video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#camov .camaim{position:absolute;left:8%;right:8%;top:32%;bottom:32%;border:3px solid #FF5A1F;border-radius:16px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35)}#camov .camaim i{position:absolute;left:4%;right:4%;top:50%;height:2px;background:rgba(255,90,31,.9);animation:camln 1.6s ease-in-out infinite alternate}
+@keyframes camln{from{transform:translateY(-38px)}to{transform:translateY(38px)}}
+#camov .camhint{position:absolute;left:0;right:0;bottom:12%;text-align:center;font-size:15px;text-shadow:0 1px 3px #000}
+#camov .camlast{min-height:52px;padding:12px 16px;font-size:17px;font-weight:600;background:#111;text-align:center}#camov .camlast.bad{color:#fca5a5}
+#camov .cambar{display:flex;gap:10px;justify-content:center;padding:10px 16px calc(14px + env(safe-area-inset-bottom));background:#111}#camov .cambar button{min-width:140px;min-height:48px;font-size:17px;border-radius:12px}
+.pcc{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surf)}.pct{font-size:14px}.pct td,.pct th{padding:6px 6px}.pct td.num,.pct th.num{white-space:nowrap}.pct tr.cur td{background:var(--soft)}
+.polist{display:flex;flex-direction:column;gap:8px}
+body.bo :is(#app,#layer) button.porow,.porow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surf)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:14px;padding:12px 14px!important;font-weight:400!important;text-shadow:none!important;box-shadow:none!important;filter:none!important}
+.porow:hover{border-color:var(--acc)!important}.porow-a{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.porow-a .mute{font-size:13px}.porow-b{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.porow-go{font-size:22px;color:var(--mute)}
+.pochip{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}.pochip.dr{background:var(--soft);color:var(--acc)}.pochip.wt{background:#e8f0fe;color:#1a56db}.pochip.pt{background:#fff4d6;color:#8a5a00}.pochip.rc{background:#e6f6ec;color:#0a7d32}
+.potabs{flex-wrap:wrap}.pocount{font-size:12px;background:var(--line);border-radius:99px;padding:1px 7px;margin-left:4px}
+.podet{display:flex;flex-direction:column;gap:12px}.posteps{display:flex;gap:6px;flex-wrap:wrap}.postep{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);padding:6px 10px;border-radius:99px;background:var(--bg)}
+.postep i{font-style:normal;width:20px;height:20px;border-radius:99px;display:grid;place-items:center;background:var(--line);color:var(--ink);font-size:12px;font-weight:700}.postep.now{color:var(--ink);font-weight:700;background:var(--soft)}.postep.now i{background:var(--acc);color:#fff}.postep.done i{background:#0a7d32;color:#fff}
+.pomore{display:flex;gap:8px;flex-wrap:wrap}
+.poact{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--bg)}.poact.dirty{border:1px dashed var(--acc);background:var(--soft)}.podirty{font-weight:700;margin-right:auto}.pomain{margin-left:auto;padding:11px 18px!important;font-size:15px}
+@media(max-width:700px){.poact button{flex:1 1 auto}.pomain{flex-basis:100%!important;margin-left:0}}
 .sethelp summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:14px;margin-top:10px}
 .setsave{position:sticky;bottom:12px;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px 10px 16px;border-radius:14px;border:1px solid var(--line);background:var(--surf);font-weight:600;color:var(--mute);box-shadow:0 8px 24px -12px rgba(0,0,0,.35)}
 .setsave.dirty{background:#1f1a17;color:#fff;border-color:#1f1a17}
@@ -1491,8 +1513,137 @@ function invMore(){INVN+=INVPAGE*5;render()}
 function fqType(v){F.q=v;INVN=INVPAGE;clearTimeout(fqT);fqT=setTimeout(()=>{render();const e=$('#fq');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},250)}
 const PF=()=>S.pf=S.pf||[];
 const allTags=()=>[...new Set(S.products.flatMap(p=>p.tags||[]))].sort((a,b)=>a.localeCompare(b));
+/* ---- Barcode reader for phone cameras (works where the browser has no BarcodeDetector, like iPhone) ----
+   Reads UPC-A, UPC-E, EAN-13, EAN-8 and Code 128 from a greyscale image by looking along many lines across it.
+   bxRead(gray, w, h) -> array of {code, fmt} found in this image. */
+const BX_L=['3211','2221','2122','1411','1132','1231','1114','1312','1213','3112'].map(s=>[...s].map(Number));
+const BX_G=BX_L.map(a=>[...a].reverse());
+const BX_PAR=['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+const BX_UPCE=['GGGLLL','GGLGLL','GGLLGL','GGLLLG','GLGGLL','GLLGGL','GLLLGG','GLGLGL','GLGLLG','GLLGLG']; // number system 0 (system 1 is the opposite)
+// Runs of light and dark along one line. Returns {r:[widths...], d0: true if r[0] is dark}
+function bxRuns(px){const n=px.length;if(n<40)return null;
+  const s=new Float32Array(n);for(let i=0;i<n;i++)s[i]=(px[Math.max(0,i-1)]+2*px[i]+px[Math.min(n-1,i+1)])/4;
+  const B=Math.max(12,n>>4),nb=Math.ceil(n/B),lo=new Float32Array(nb),hi=new Float32Array(nb);
+  for(let b=0;b<nb;b++){let a=255,z=0;for(let i=Math.max(0,(b-1)*B);i<Math.min(n,(b+2)*B);i++){const v=s[i];if(v<a)a=v;if(v>z)z=v}lo[b]=a;hi[b]=z}
+  const r=[];let cur=null,len=0,d0=false;
+  for(let i=0;i<n;i++){const b=Math.min(nb-1,(i/B)|0),f=i/B-b-.5,b2=Math.max(0,Math.min(nb-1,f<0?b-1:b+1)),w=Math.abs(f);
+    const L=lo[b]*(1-w)+lo[b2]*w,H=hi[b]*(1-w)+hi[b2]*w,dark=H-L<24?false:s[i]<(L+H)/2;
+    if(cur===null){cur=dark;d0=dark;len=1}else if(dark===cur)len++;else{r.push(len);cur=dark;len=1}}
+  r.push(len);return{r,d0}}
+function bxMatch(w,tabs){const t=w[0]+w[1]+w[2]+w[3];if(!t)return null;const e=w.map(x=>x*7/t);let best=null,bd=9,second=9;
+  tabs.forEach((tab,ti)=>tab.forEach((p,d)=>{const dd=Math.abs(e[0]-p[0])+Math.abs(e[1]-p[1])+Math.abs(e[2]-p[2])+Math.abs(e[3]-p[3]);if(dd<bd){second=bd;bd=dd;best={d,t:ti}}else if(dd<second)second=dd}));
+  return bd<1.6&&second-bd>.15?best:null}
+const bxNear=(x,m,k)=>x>m*k*.45&&x<m*k*1.8;
+function bxEan13(r,i){if(i+59>r.length)return null;let W=0;for(let k=0;k<59;k++)W+=r[i+k];const m=W/95;
+  for(const k of[0,1,2,27,28,29,30,31,56,57,58])if(!bxNear(r[i+k],m,1))return null;
+  if(i>0&&r[i-1]<m*3)return null;if(i+59<r.length&&r[i+59]<m*3)return null;
+  let dg='',par='';for(let g=0;g<6;g++){const x=bxMatch(r.slice(i+3+g*4,i+7+g*4),[BX_L,BX_G]);if(!x)return null;dg+=x.d;par+=x.t?'G':'L'}
+  for(let g=0;g<6;g++){const x=bxMatch(r.slice(i+32+g*4,i+36+g*4),[BX_L]);if(!x)return null;dg+=x.d}
+  const f=BX_PAR.indexOf(par);if(f<0)return null;const c=f+dg;if(!bxCk(c))return null;return c[0]==='0'?{code:c.slice(1),fmt:'upc_a'}:{code:c,fmt:'ean_13'}}
+function bxEan8(r,i){if(i+43>r.length)return null;let W=0;for(let k=0;k<43;k++)W+=r[i+k];const m=W/67;
+  for(const k of[0,1,2,19,20,21,22,23,40,41,42])if(!bxNear(r[i+k],m,1))return null;
+  if(i>0&&r[i-1]<m*3)return null;if(i+43<r.length&&r[i+43]<m*3)return null;
+  let dg='';for(let g=0;g<4;g++){const x=bxMatch(r.slice(i+3+g*4,i+7+g*4),[BX_L]);if(!x||x.t)return null;dg+=x.d}
+  for(let g=0;g<4;g++){const x=bxMatch(r.slice(i+24+g*4,i+28+g*4),[BX_L]);if(!x)return null;dg+=x.d}
+  return bxCk(dg)?{code:dg,fmt:'ean_8'}:null}
+function bxUpce(r,i){if(i+33>r.length)return null;let W=0;for(let k=0;k<33;k++)W+=r[i+k];const m=W/51;
+  for(const k of[0,1,2,27,28,29,30,31,32])if(!bxNear(r[i+k],m,1))return null;
+  if(i>0&&r[i-1]<m*3)return null;if(i+33<r.length&&r[i+33]<m*3)return null;
+  let dg='',par='';for(let g=0;g<6;g++){const x=bxMatch(r.slice(i+3+g*4,i+7+g*4),[BX_L,BX_G]);if(!x)return null;dg+=x.d;par+=x.t?'G':'L'}
+  let ns=0,ck=BX_UPCE.indexOf(par);if(ck<0){ns=1;ck=BX_UPCE.indexOf([...par].map(c=>c==='G'?'L':'G').join(''))}if(ck<0)return null;
+  const a=bxEtoA(ns+dg);if(!a||+a[11]!==ck)return null;return{code:ns+dg+ck,fmt:'upc_e'}}
+// UPC-E (number system + 6 digits) to the 11 UPC-A digits plus check digit
+function bxEtoA(e){if(!/^[01]\d{6}$/.test(e))return null;const[n,x1,x2,x3,x4,x5,x6]=e;let b;
+  if('012'.includes(x6))b=n+x1+x2+x6+'0000'+x3+x4+x5;else if(x6==='3')b=n+x1+x2+x3+'00000'+x4+x5;else if(x6==='4')b=n+x1+x2+x3+x4+'00000'+x5;else b=n+x1+x2+x3+x4+x5+'0000'+x6;
+  let s=0;for(let i=0;i<11;i++)s+=(+b[i])*(i%2?1:3);return b+((10-s%10)%10)}
+function bxCk(c){let s=0;const n=c.length;for(let i=0;i<n-1;i++)s+=(+c[i])*((n-1-i)%2?3:1);return(10-s%10)%10===+c[n-1]}
+let BX_128=null;
+function bx128(r,i){if(!BX_128){BX_128=new Map();C128.forEach((p,k)=>BX_128.set(p,k))}
+  if(i+19>r.length)return null;const sym=k=>{const w=r.slice(k,k+6);if(w.length<6)return-1;const t=w.reduce((a,b)=>a+b,0),u=t/11;const s=w.map(x=>Math.max(1,Math.min(4,Math.round(x/u)))).join('');const v=BX_128.get(s);return v==null?-1:v};
+  const st=sym(i);if(st<103||st>105)return null;const u0=r.slice(i,i+6).reduce((a,b)=>a+b,0)/11;if(i>0&&r[i-1]<u0*4)return null;
+  const v=[st];let k=i+6;for(let n=0;n<80;n++){const stop=r.slice(k,k+7);if(stop.length===7){const t=stop.reduce((a,b)=>a+b,0),u=t/13;if(stop.map(x=>Math.max(1,Math.min(4,Math.round(x/u)))).join('')==='2331112'){
+      if(v.length<3)return null;let ck=v[0];for(let j=1;j<v.length-1;j++)ck+=v[j]*j;if(ck%103!==v[v.length-1])return null;return bx128Text(v.slice(0,-1))}}
+    const x=sym(k);if(x<0||x>=103)return null;v.push(x);k+=6}return null}
+function bx128Text(v){let set=v[0]===103?'A':v[0]===104?'B':'C',out='';
+  for(let j=1;j<v.length;j++){const x=v[j];if(set==='C'){if(x<100)out+=String(x).padStart(2,'0');else if(x===100)set='B';else if(x===101)set='A'}
+    else{if(x===99)set='C';else if(x===100&&set==='A')set='B';else if(x===101&&set==='B')set='A';else if(x<96)out+=set==='B'?String.fromCharCode(x+32):String.fromCharCode(x<64?x+32:x-64)}}
+  return out?{code:out,fmt:'code_128'}:null}
+function bxLine(px){const R=bxRuns(px);if(!R)return null;const r=R.r,first=R.d0?0:1; // r[first] is the first dark run
+  for(let i=first;i<r.length-18;i+=2){const x=bxEan13(r,i)||bxUpce(r,i)||bxEan8(r,i)||bx128(r,i);if(x)return x}return null}
+function bxScan(g,w,h){const out=new Map(),line=new Uint8Array(Math.max(w,h)),add=x=>{if(!x)return;const o=out.get(x.code)||{n:0,...x};o.n++;out.set(x.code,o)};
+  const tryLine=(arr)=>{add(bxLine(arr));add(bxLine(arr.slice().reverse()))};
+  for(let k=1;k<=11;k++){const y=Math.round(h*(.2+.6*k/12));tryLine(g.subarray(y*w,y*w+w))}
+  for(let k=1;k<=7;k++){const x=Math.round(w*(.2+.6*k/8)),col=line.subarray(0,h);for(let y=0;y<h;y++)col[y]=g[y*w+x];tryLine(col)}
+  return[...out.values()]}
+// Other ways the same product barcode is written (UPC-A with or without the leading 0, UPC-E written out in full)
+function bcAlts(c){c=String(c||'').trim();const a=new Set([c]);if(/^\d{12}$/.test(c))a.add('0'+c);if(/^0\d{12}$/.test(c))a.add(c.slice(1));
+  if(/^[01]\d{7}$/.test(c)){const x=bxEtoA(c.slice(0,7));if(x&&x[11]===c[7]){a.add(x);a.add('0'+x)}}
+  if(/^\d{7}$/.test(c)){const x=bxEtoA('0'+c.slice(0,6));if(x&&x[11]===c[6]){a.add(x);a.add('0'+x);a.add('0'+c)}}
+  return[...a]}
+/* ---- Phone camera scanning: a full-screen camera that reads product barcodes and hands them to the box it was opened from.
+   Uses the phone's own barcode reader where there is one (Android Chrome) and Bill Bex's reader (bxScan) everywhere else (iPhone).
+   multi: stays open for the next scan (counting, receiving, ringing up); otherwise closes after one. ---- */
+let CAM=null,camAC=null;
+const camOK=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+// the little camera button shown next to scan boxes on phones and tablets
+const camBtn=(id,multi,title)=>camOK()?`<button type="button" class="cambtn" aria-label="Scan with the camera" title="Scan with the camera" onclick="camInto('${id}',${multi?1:0},'${esc(title||'')}')"><svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2"/><path d="M7 9v6M10 9v6M13 9v6M16 9v6"/></svg></button>`:'';
+// put a scanned code into a box and press Enter for it, as a handheld scanner would
+function camInto(id,multi,title){camOpen({title:title||'Scan a barcode',multi:!!multi,onCode:c=>{const el=document.getElementById(id);if(!el)return'';
+  if(id==='pbc'){const a=splitBC(el.value);if(!a.includes(c))a.push(c);el.value=a.join(', ');return'✓ Barcode added: '+c}
+  el.value=c;if(el.getAttribute('onkeydown'))el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));else el.dispatchEvent(new Event('input',{bubbles:true}));
+  const b=byBC(c);return b?'✓ '+b.p.name+(b.n>1?' × '+b.n:''):'Not found: '+c}})}
+async function camOpen(o){camClose();if(!camOK()){toast('This device has no camera Bill Bex can use');return}
+  const ov=document.createElement('div');ov.id='camov';ov.setAttribute('role','dialog');ov.setAttribute('aria-label',o.title||'Scan a barcode');
+  ov.innerHTML=`<div class="camtop"><b>${esc(o.title||'Scan a barcode')}</b><button type="button" class="x" aria-label="Close the camera" onclick="camClose()">✕</button></div>
+   <div class="camvid"><video playsinline muted autoplay></video><div class="camaim"><i></i></div><div class="camhint">Hold the barcode inside the box</div></div>
+   <div class="camlast" id="camlast" role="status" aria-live="polite">${o.multi?'Scan items one after another':''}</div>
+   <div class="cambar"><button type="button" id="camtorch" hidden onclick="camTorch()">🔦 Light</button><button type="button" class="pri" onclick="camClose()">${o.multi?'Done':'Cancel'}</button></div>`;
+  document.body.appendChild(ov);const C=CAM={o,ov,st:null,v:ov.querySelector('video'),last:'',lastAt:0,prev:'',cv:document.createElement('canvas'),bd:null,t:null,torch:false};
+  try{C.st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}})}
+  catch(e){camClose();toast(e&&e.name==='NotAllowedError'?'The camera is blocked. Allow the camera for billbex.com in your phone settings':'Could not start the camera');return}
+  if(CAM!==C){C.st.getTracks().forEach(t=>t.stop());return}
+  C.v.srcObject=C.st;await C.v.play().catch(()=>{});
+  try{const tr=C.st.getVideoTracks()[0],cp=tr.getCapabilities?tr.getCapabilities():{};if(cp.torch)$('#camtorch').hidden=false;if((cp.focusMode||[]).includes('continuous'))tr.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{})}catch(e){}
+  if('BarcodeDetector' in window){try{const f=await BarcodeDetector.getSupportedFormats(),w=['ean_13','ean_8','upc_a','upc_e','code_128'].filter(x=>f.includes(x));if(w.length>2)C.bd=new BarcodeDetector({formats:w})}catch(e){}}
+  camTick()}
+function camTick(){if(CAM)CAM.t=setTimeout(camFrame,CAM.bd?90:120)}
+async function camFrame(){const C=CAM;if(!C)return;const v=C.v;if(!v.videoWidth){camTick();return}let codes=[];
+  try{if(C.bd)codes=(await C.bd.detect(v)).map(x=>({code:x.rawValue,n:2}));
+    else{const cw=Math.min(v.videoWidth,1280),ch=Math.round(v.videoHeight*cw/v.videoWidth);C.cv.width=cw;C.cv.height=ch;const x=C.cv.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0,cw,ch);
+      const d=x.getImageData(0,0,cw,ch).data,g=new Uint8Array(cw*ch);for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;codes=bxScan(g,cw,ch)}}catch(e){}
+  if(CAM!==C)return;
+  const hit=codes.find(c=>c.n>=2||c.code===C.prev);C.prev=codes.length?codes[0].code:'';   // read twice before believing it
+  if(hit){const now=Date.now();if(hit.code!==C.last||now-C.lastAt>2000){C.last=hit.code;C.lastAt=now;camBeep();try{navigator.vibrate&&navigator.vibrate(50)}catch(e){}
+    let msg='';try{msg=C.o.onCode(hit.code)||''}catch(e){}
+    if(!C.o.multi){camClose();if(msg)toast(msg);return}const el=$('#camlast');if(el){el.textContent=msg||('✓ '+hit.code);el.classList.toggle('bad',/^Not found/.test(msg))}}}
+  camTick()}
+function camClose(){const C=CAM;CAM=null;if(!C)return;clearTimeout(C.t);try{C.st&&C.st.getTracks().forEach(t=>t.stop())}catch(e){}C.ov.remove();if(C.o.onClose)C.o.onClose()}
+function camTorch(){const C=CAM;if(!C||!C.st)return;C.torch=!C.torch;C.st.getVideoTracks()[0].applyConstraints({advanced:[{torch:C.torch}]}).catch(()=>{})}
+function camBeep(){try{camAC=camAC||new(window.AudioContext||window.webkitAudioContext)();const o=camAC.createOscillator(),g=camAC.createGain();o.frequency.value=1400;g.gain.value=.06;o.connect(g);g.connect(camAC.destination);o.start();o.stop(camAC.currentTime+.09)}catch(e){}}
+/* ---- Price check: scan or search an item and see every price, cost and stock; Edit opens the item page ---- */
+let PCID=null;
+function pcOpen(){PCID=null;modal(`<b>Price check</b><span class="mute" style="font-size:13px">Scan a barcode${camOK()?' (or tap the camera)':''}, or type a name.</span>
+  <div class="camwrap"><input id="pcq" list="pcdl" placeholder="Scan or search an item" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();pcFind(this.value);this.select()}">${camBtn('pcq',0,'Price check')}</div>
+  <datalist id="pcdl">${S.products.slice(0,3000).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist><div id="pcr"></div><button onclick="closeM()">Close</button>`);setTimeout(()=>{const e=$('#pcq');if(e)e.focus()},50)}
+function pcFind(v){v=String(v||'').trim();if(!v)return;const b=byBC(v),lv=v.toLowerCase();
+  const p=b?b.p:S.products.find(x=>x.name.toLowerCase()===lv)||S.products.find(x=>x.name.toLowerCase().includes(lv));const el=$('#pcr');if(!el)return;
+  if(!p){el.innerHTML=`<div class="empty">Nothing found for "${esc(v)}".${canEd()?` <button onclick="closeM();prodModal()">Add it as a new item</button>`:''}</div>`;return}
+  PCID=p.id;el.innerHTML=pcCard(p,b)}
+function pcCard(p,b){const SC=seeCost(),locs=S.locs,pr=l=>{const o=(p.L||{})[l]||{};return o.price??p.base??p.price??0},k=buQ(p);
+  const mg=(price,cost)=>price>0&&cost>0?Math.round((price-cost)/price*100)+'%':'–';
+  return`<div class="pcc"><div style="display:flex;gap:12px;align-items:center">${pth(p,64)}<div><div style="font-size:18px;font-weight:700">${esc(p.name)}</div>
+    <div class="mute" style="font-size:13px">${[p.cat,p.sup,(p.bc||[]).join(', ')].filter(Boolean).map(esc).join(' · ')}${b&&b.n>1?` · <b>this barcode is a pack of ${b.n}</b>`:''}${p.dc?' · <span class="low">discontinued</span>':''}</div></div></div>
+   <div style="overflow-x:auto"><table class="pct"><thead><tr><th>Store</th><th class="num">Price</th><th class="num">Member</th>${SC?'<th class="num">Margin</th>':''}<th class="num">In stock</th></tr></thead><tbody>
+   ${locs.map(l=>{const x=pr(l.id),m=mpOf(p,l.id),s=stk(p,l.id);return`<tr class="${l.id===CUR?'cur':''}"><td>${esc(l.name)}${l.id===CUR?' <span class="mute">(here)</span>':''}</td><td class="num"><b>${money(x)}</b></td><td class="num">${m>0?money(m):'<span class="mute">–</span>'}</td>${SC?`<td class="num">${mg(x,p.cost)}</td>`:''}<td class="num ${s<=0?'low':''}">${buTxt(p,s)}</td></tr>`}).join('')}</tbody></table></div>
+   ${(p.pk||[]).length?`<div><b style="font-size:14px">Pack barcodes</b>${p.pk.map(x=>`<div class="row" style="font-size:14px"><span>${esc(x.c)} <span class="mute">· ${x.n} each</span></span><span>${+x.pr>0?money(+x.pr):money(pr(CUR)*x.n)+' <span class="mute">(no pack price)</span>'}</span></div>`).join('')}</div>`:''}
+   ${k>1?`<div class="row" style="font-size:14px"><span>Bought by the ${buN(p,1)}</span><span>${k} per ${buN(p,1)}${SC&&p.cost?' · '+money(p.cost*k)+' per '+buN(p,1):''}</span></div>`:''}
+   ${SC?`<div class="row" style="font-size:14px"><span>Unit cost</span><span><b>${p.cost?money(p.cost):'–'}</b>${VS(p).filter(v=>+v.c>0).map(v=>` <span class="mute">· ${esc(v.s)} ${money(+v.c)}</span>`).join('')}</span></div>`:''}
+   <div style="display:flex;gap:8px;flex-wrap:wrap">${canEd()?`<button class="pri" onclick="closeM();prodModal(${p.id})">Edit prices and item</button>`:''}${camOK()?`<button onclick="camInto('pcq',0,'Price check')">Scan next</button>`:''}</div>
+   ${canEd()?'':`<span class="mute" style="font-size:12px">Ask an admin to change prices.</span>`}</div>`}
 const splitBC=s=>[...new Set(String(s||'').split(/[,\s]+/).map(x=>x.trim()).filter(Boolean))];
-const byBC=c=>{c=String(c||'').trim();if(!c)return null;for(const p of S.products){if((p.bc||[]).includes(c))return{p,n:1};const k=(p.pk||[]).find(x=>x.c===c);if(k)return{p,n:k.n,...(+k.pr>0?{pr:+k.pr}:{})}}return null};
+const byBC0=c=>{for(const p of S.products){if((p.bc||[]).includes(c))return{p,n:1};const k=(p.pk||[]).find(x=>x.c===c);if(k)return{p,n:k.n,...(+k.pr>0?{pr:+k.pr}:{})}}return null};
+// exact match first, then the same UPC written another way (12 or 13 digits, UPC-E short or long)
+const byBC=c=>{c=String(c||'').trim();if(!c)return null;const r=byBC0(c);if(r)return r;if(!/^\d{7,13}$/.test(c))return null;for(const a of bcAlts(c)){if(a===c)continue;const x=byBC0(a);if(x)return x}return null};
 /* ---- buying in cartons: an item is counted and sold in packs; p.bu = {n:'Carton', q:10} is how the supplier sells it.
    Purchase orders round up to whole cartons and show cartons and the carton cost; receiving can be entered in cartons.
    A pack barcode with a price (k.pr) sells that many packs for that price at the register ("Carton price"). ---- */
@@ -1545,7 +1696,7 @@ ${cq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-dire
 ${rq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px"><b>${rq.length} deliver${rq.length>1?'ies':'y'} from staff waiting for approval</b>${rq.map(([k,d])=>`<div class="row" style="align-items:center;gap:8px"><span><b>${esc(d.by)}</b> · ${esc(locName(d.loc))} · ${d.nw?'starting stock for new item '+esc((S.products.find(p=>p.id===d.lines[0].id)||{}).name||'')+' · ':''}${d.lines.reduce((a,l)=>a+l.qty,0)} units, ${d.lines.length} item${d.lines.length>1?'s':''} <span class="mute">· ${new Date(d.at).toLocaleString()}</span></span><span><button class="pri" onclick="rcvReview('${k}')">Review</button> <button onclick="rcvReject('${k}')">Reject</button></span></div>`).join('')}</div>`:''}
 ${xq.length?`<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px"><b>${xq.length} stock move${xq.length>1?'s':''} between stores waiting for approval</b>${xq.map(([k,x])=>`<div class="row" style="align-items:center;gap:8px"><span><b>${esc(x.by)}</b> · ${x.q} × ${esc((pById(x.id)||{}).name||'deleted item')} · ${esc(locName(x.from))} → ${esc(locName(x.to))} <span class="mute">· ${new Date(x.at).toLocaleString()}</span></span><span><button class="pri" onclick="xqOk('${k}')">Approve</button> <button onclick="xqNo('${k}')">Reject</button></span></div>`).join('')}</div>`:''}
 ${attnBox()}${invTools()}<div class="panel" style="margin-bottom:12px;display:flex;flex-direction:column;gap:10px">
-<div class="fbar"><input id="fq" placeholder="Search items, tags or barcodes" aria-label="Search items" autocomplete="off" value="${esc(F.q)}" oninput="fqType(this.value)" onkeydown="if(event.key==='Escape'){this.value='';fqType('')}">
+<div class="fbar"><span class="camwrap"><input id="fq" placeholder="Search items, tags or barcodes" aria-label="Search items" autocomplete="off" value="${esc(F.q)}" oninput="fqType(this.value)" onkeydown="if(event.key==='Escape'){this.value='';fqType('')}">${camBtn('fq',0,'Find an item')}</span>
 <select aria-label="Category" onchange="fset('cat',this.value===''?'':INVC[this.value])">${opt(cats,F.cat,'All categories')}</select>
 <select aria-label="Tag" onchange="fset('tag',this.value===''?'':INVT[this.value])">${opt(tg,F.tag,'All tags')}</select>
 <select aria-label="Supplier" onchange="fset('sup',this.value===''?'':INVS[this.value])">${opt(sups,F.sup,'All suppliers')}</select>
@@ -1688,7 +1839,7 @@ function rcvDraw(){const nm=id=>(S.products.find(p=>p.id===id)||{name:'?'}).name
   ${RC.q&&RQ()[RC.q]?`<div class="panel" style="margin-bottom:12px">Entered by <b>${esc(RQ()[RC.q].by)}</b> on ${new Date(RQ()[RC.q].at).toLocaleString()}. Check the quantities, add the unit costs from the invoice, then approve.</div>`:''}
   <div class="panel" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px">
    <div class="two pstack"><div><label class="f" for="rcl">Store receiving the stock</label><select id="rcl" onchange="RC.loc=this.value;RC.rows.forEach(r=>{const p=S.products.find(x=>x.id===r.id),o=p.L[RC.loc]||{};r.oldPrice=o.price??p.base;rcAuto(r)});rcvDraw()">${S.locs.map(l=>`<option value="${l.id}" ${l.id===RC.loc?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div>
-   <div><label class="f" for="rcq">Scan a barcode or type an item name, then press Enter</label><input id="rcq" list="rcdl" placeholder="Scan or search" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();rcFind(this.value)}"><datalist id="rcdl">${S.products.map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist></div></div>
+   <div><label class="f" for="rcq">Scan a barcode or type an item name, then press Enter</label><span class="camwrap"><input id="rcq" list="rcdl" placeholder="Scan or search" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();rcFind(this.value)}">${camBtn('rcq',1,'Receive stock')}</span><datalist id="rcdl">${S.products.map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist></div></div>
    ${RC.pick?`<div style="display:flex;gap:6px;flex-wrap:wrap"><span class="mute">Which one?</span>${RC.pick.map(p=>`<button onclick="RC.pick=null;rcAdd(S.products.find(x=>x.id===${p.id}))">${esc(p.name)}</button>`).join('')}</div>`:''}
    ${A?`<div><label class="f" for="rcm">When the cost goes up</label><div class="two"><select id="rcm" onchange="rcRule('m',this.value)">
      <option value="same" ${RCR.m==='same'?'selected':''}>Raise the price by the same % as the cost</option>
@@ -1834,7 +1985,7 @@ function cntDraw(){const A=isAdmin(),SC=seeCost(),nm=id=>(S.products.find(p=>p.i
   ${q?`<div class="panel" style="margin-bottom:12px">Counted by <b>${esc(q.by)}</b> on ${new Date(q.at).toLocaleString()} at ${esc(locName(q.loc))}. Check the differences, change any number, then apply.</div>`:''}
   <div class="panel" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px">
    <div class="two pstack"><div><label class="f" for="cnl">Store being counted</label><select id="cnl" ${q?'disabled':''} onchange="cnLoc(this.value)">${S.locs.map(l=>`<option value="${l.id}" ${l.id===CN.loc?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div>
-   <div><label class="f" for="cnq">Scan a barcode or type an item name, then press Enter</label><input id="cnq" list="cndl" placeholder="Each scan adds 1" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();cnFind(this.value)}"><datalist id="cndl">${S.products.filter(p=>!p.nt).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist></div></div>
+   <div><label class="f" for="cnq">Scan a barcode or type an item name, then press Enter</label><span class="camwrap"><input id="cnq" list="cndl" placeholder="Each scan adds 1" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();cnFind(this.value)}">${camBtn('cnq',1,'Count stock')}</span><datalist id="cndl">${S.products.filter(p=>!p.nt).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist></div></div>
    ${CN.pick?`<div style="display:flex;gap:6px;flex-wrap:wrap"><span class="mute">Which one?</span>${CN.pick.map(p=>`<button onclick="cnAdd(S.products.find(x=>x.id===${p.id}),1)">${esc(p.name)}</button>`).join('')}</div>`:''}
    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="mute">Or list items to count:</span><select style="width:auto" aria-label="Category to add" onchange="if(this.value)cnAddCat(this.value);this.value=''"><option value="">Add a category…</option>${cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select><button onclick="cnAddCat('*')">Add all items</button></div>
    <span class="mute" style="font-size:13px">Scan each item on the shelf, or type the number you counted. Items you leave empty are not changed. ${A?'':'You will not see the expected numbers. An admin checks your count before stock changes.'}</span>
@@ -2143,6 +2294,7 @@ function moreMenu(){modal(`<b>More</b>
    ${isAdmin()||empRcv()?`<button onclick="closeM();rcvOpen()"><i>📦</i><span>Receive stock</span></button>`:''}
    ${canOrd()?`<button onclick="ordOpen()"><i>🛒</i><span>Order stock</span></button>`:''}
    <button onclick="rpModal()"><i>🧾</i><span>Reprint receipt</span></button>
+   <button onclick="pcOpen()"><i>🏷</i><span>Price check</span></button>
    <button onclick="dispOpen()"><i>🖥</i><span>Customer screen</span></button>
    ${isAdmin()?'':`<button onclick="closeM();setView('drawer')"><i>🧮</i><span>End of day: count my cash</span></button>`}${canEod()?`<button onclick="closeM();eod(dkey(Date.now()))"><i>📊</i><span>End of day statement</span></button>`:''}</div>
   <button onclick="closeM()">Close</button>`)}
@@ -2176,10 +2328,10 @@ function gcSell2(){const a=R2($('#gca').value);if(!(a>0)||a>5000){toast('Enter a
   const c=gcNorm($('#gcc').value)||gcMake('GC'),g=GC()[c];
   if(g&&g.kind==='credit'){toast('That number is a store credit, not a gift card');return}
   cart.push({id:-(Date.now()%1e9),name:(g?'Gift card top up ':'Gift card ')+c,price:a,qty:1,gc:c});closeM();render();toast((g?'Top up':'Gift card')+' added to the sale')}
-function gcCheck(){modal(`<b>Gift card / store credit balance</b><input id="gcq" placeholder="Scan or type the number" autocomplete="off" onkeydown="if(event.key==='Enter')gcCheck2()"><div id="gcr"></div><button class="pri big" onclick="gcCheck2()">Check</button><button onclick="closeM()">Close</button>`);$('#gcq').focus()}
+function gcCheck(){modal(`<b>Gift card / store credit balance</b><span class="camwrap"><input id="gcq" placeholder="Scan or type the number" autocomplete="off" onkeydown="if(event.key==='Enter')gcCheck2()">${camBtn('gcq',0,'Gift card')}</span><div id="gcr"></div><button class="pri big" onclick="gcCheck2()">Check</button><button onclick="closeM()">Close</button>`);$('#gcq').focus()}
 function gcCheck2(){const c=gcNorm($('#gcq').value),g=GC()[c],el=$('#gcr');if(!c)return;
   el.innerHTML=g?`<div class="tot">${money(g.bal)}</div><div class="mute" style="font-size:13px">${gcName(c)} · issued ${new Date(g.at).toLocaleDateString()}</div>${(g.log||[]).slice(-6).reverse().map(x=>`<div class="row mute" style="font-size:13px"><span>${new Date(x.at).toLocaleDateString()} · ${esc(x.w||'')}</span><span>${x.a>0?'+':''}${money(x.a)}</span></div>`).join('')}`:'<div class="low">No gift card or store credit with that number.</div>'}
-function gcPay(){modal(`<b>Pay with gift card or store credit</b><input id="gcp" placeholder="Scan or type the number" autocomplete="off" onkeydown="if(event.key==='Enter')gcPay2()"><div id="gcpr"></div><button class="pri big" onclick="gcPay2()">Use it</button><button onclick="payModal()">Back</button>`);$('#gcp').focus()}
+function gcPay(){modal(`<b>Pay with gift card or store credit</b><span class="camwrap"><input id="gcp" placeholder="Scan or type the number" autocomplete="off" onkeydown="if(event.key==='Enter')gcPay2()">${camBtn('gcp',0,'Gift card')}</span><div id="gcpr"></div><button class="pri big" onclick="gcPay2()">Use it</button><button onclick="payModal()">Back</button>`);$('#gcp').focus()}
 function gcPay2(){const c=gcNorm($('#gcp').value),g=GC()[c];if(!g){$('#gcpr').innerHTML='<div class="low">No gift card or store credit with that number.</div>';return}
   const av=gcAvail(c),left=R2(payDue()-spPaid());if(av<=0){$('#gcpr').innerHTML='<div class="low">This card has no money left.</div>';return}
   if(left<=.004){payModal();return}const a=Math.min(av,left);
@@ -3468,7 +3620,7 @@ function prodModal(id){const T=!id&&window.PCOPY?window.PCOPY:null;window.PCOPY=
   <div class="hd"><button onclick="closeM()" aria-label="Back to items">← Items</button><h2>${id?esc(p.name):T?'New item, copied from '+esc(T.name):'New item'}</h2>${id?`<button onclick="labelModal([${id}])">Print label</button>`:''}</div>
   <div class="ilay ${id&&canStats()?'has-side':''}"><div class="imain">
   <div class="panel istep"><h3>${id?'':'<span class="stepn">1</span>'}What it is</h3>
-    <label class="f" for="pbc">Barcode</label><input id="pbc" placeholder="Scan the barcode, or type it" value="${esc((p.bc||[]).join(', '))}" onkeydown="if(event.key==='Enter'){event.preventDefault();$('#pn').focus()}">
+    <label class="f" for="pbc">Barcode</label><span class="camwrap"><input id="pbc" placeholder="Scan the barcode, or type it" value="${esc((p.bc||[]).join(', '))}" onkeydown="if(event.key==='Enter'){event.preventDefault();$('#pn').focus()}">${camBtn('pbc',0,'Item barcode')}</span>
     <span class="mute" style="font-size:12px">More than one barcode? Separate them with commas. Carton and pack barcodes are under More options.</span>
     <label class="f" for="pn">Name</label><input id="pn" value="${esc(p.name)}" placeholder="e.g. Red Bull 12oz">
     <div class="two"><div><label class="f" for="pc">Category</label><input id="pc" list="pcl" value="${esc(p.cat)}" placeholder="e.g. Energy drinks"><datalist id="pcl">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
@@ -4399,7 +4551,7 @@ function sellV2(){
   return`<div class="reg">
   <section class="rp">
     <div class="rhead"><h2>Register</h2><span class="who-chip"><i>${esc(ini(cashier||'?'))}</i>${esc(cashier)} ·${S.locs.length>1&&canLoc()?` <select aria-label="Store" onchange="setLoc(this.value)">${S.locs.map(l=>`<option value="${l.id}" ${l.id===CUR?'selected':''}>${esc(l.name)}</option>`).join('')}</select>`:' '+esc(locName())}</span>
-      <div class="sbox">${IK.search}<input id="search" placeholder="Search items or scan a barcode" aria-label="Search items or scan a barcode" value="${esc(q)}" onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();if(rcScan(this.value)||memScan(this.value)){q='';render()}else if(byBC(this.value)){scan(this.value);q='';render()}else if(list.length===1&&!list[0].nt&&list[0].stock<=0){toast(list[0].name+' is sold out')}else noBC(this.value)}" oninput="q=this.value;render();const e=document.getElementById('search');e.focus();e.setSelectionRange(e.value.length,e.value.length)"><kbd>${IK.scan}Scan ready</kbd></div></div>
+      <div class="sbox">${IK.search}<input id="search" placeholder="Search items or scan a barcode" aria-label="Search items or scan a barcode" value="${esc(q)}" onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();if(rcScan(this.value)||memScan(this.value)){q='';render()}else if(byBC(this.value)){scan(this.value);q='';render()}else if(list.length===1&&!list[0].nt&&list[0].stock<=0){toast(list[0].name+' is sold out')}else noBC(this.value)}" oninput="q=this.value;render();const e=document.getElementById('search');e.focus();e.setSelectionRange(e.value.length,e.value.length)"><kbd>${IK.scan}Scan ready</kbd></div>${camBtn('search',1,'Ring up')}</div>
     <div class="qkbar">${qq?`<b>${found.length} item${found.length===1?'':'s'} found</b>${found.length>48?'<span class="mute">Showing the first 48. Keep typing to narrow it down.</span>':''}<button onclick="q='';render()">Back to quick keys</button>`:`<b>★ Quick keys</b><span class="mute">Scan an item or search to sell anything else.</span>${isAdmin()?`<button onclick="qkModal()">✎ ${QK().length?'Edit':'Add'} quick keys</button>`:''}`}</div>
     <div class="pgrid">${qq?vlist(list).map(x=>x.g?gtile(x):tile(x)).join(''):list.map(x=>qkTile(tile(x),x)).join('')}${!qq&&isAdmin()?`<button class="pc qkadd" onclick="qkModal()"><div class="pb"><span class="pn">${QK().length?'✎ Edit quick keys':'+ Add quick keys'}</span><span class="tgs">Choose the items you want as buttons, with your own colours and labels</span></div></button>`:''}${qq&&!found.length?`<div class="empty" style="grid-column:1/-1">No items match “${esc(q)}”.</div>`:''}${!qq&&!list.length&&!isAdmin()?`<div class="empty" style="grid-column:1/-1">Scan an item or search to start a sale. An admin can add quick keys here.</div>`:''}</div>
     <div class="paybar">${charge}</div>
@@ -4444,7 +4596,6 @@ function makePOs(){const g={};(window.REO||[]).filter(r=>canOrder(r.p)).forEach(
   ks.forEach(s=>{const o=S.pos.find(p=>p.sup===s&&p.status==='draft'&&(p.loc||S.locs[0].id)===CUR);if(o){g[s].forEach(l=>{if(!o.lines.find(x=>x.id===l.id))o.lines.push(l)})}else S.pos.push({no:poNo(),sup:s,lines:g[s],status:'draft',at:Date.now(),loc:CUR,...(+(S.sup[s]||{}).dp>0?{dc:{t:'%',v:+S.sup[s].dp}}:{})})});
   save();toast(ks.length+' draft order(s) ready');setView('orders')}
 function newPO(){modal(`<b>New purchase order</b><input id='ns' list='sl' placeholder='Supplier name'><datalist id='sl'>${[...new Set([...Object.keys(S.sup),...S.products.map(p=>p.sup).filter(Boolean)])].map(s=>`<option value='${esc(s)}'>`).join('')}</datalist><button class='pri big' onclick='mkPO()'>Create order</button><button onclick='closeM()'>Cancel</button>`)}
-function mkPO(){const s=$('#ns').value.trim();if(!s){toast('Enter a supplier name');return}if(!S.sup[s])S.sup[s]={};S.pos.push({no:poNo(),sup:s,lines:[],status:'draft',at:Date.now(),loc:CUR,...(+(S.sup[s]||{}).dp>0?{dc:{t:'%',v:+S.sup[s].dp}}:{})});save();closeM();render()}
 /* Purchase order edits stay on the order until you press Save order (or Send / Receive); Cancel changes puts it back. */
 var PODIRTY={};
 function poEdit(no){const o=poGet(no);if(o&&!(no in PODIRTY))PODIRTY[no]=JSON.stringify({o,sup:S.sup[o.sup]?{...S.sup[o.sup]}:null})}
@@ -4541,20 +4692,6 @@ function supImportSave(){const {sup,ch}=window.SPCH||{};if(!ch)return;const main
 // item page: other suppliers
 const vsRow=(v)=>`<div class="vsr" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input class="vss" list="supl" placeholder="Supplier" aria-label="Supplier" style="flex:1;min-width:120px" value="${esc(v.s||'')}"><input class="vsc" placeholder="Their item code" aria-label="Their item code" style="width:130px" value="${esc(v.code||'')}">${seeCost()?`<input class="vsp" type="number" min="0" step="0.01" placeholder="Their price" aria-label="Their price per single item" title="Price per single item" style="width:110px" value="${v.c||''}">`:''}<button type="button" class="x" aria-label="Remove supplier" onclick="this.parentNode.remove()">✕</button></div>`;
 function readVs(old){const o=[];document.querySelectorAll('#vsrows .vsr').forEach(r=>{const s=r.querySelector('.vss').value.trim(),code=r.querySelector('.vsc').value.trim().slice(0,40),pe=r.querySelector('.vsp'),c=pe?Math.round((parseFloat(pe.value)||0)*10000)/10000:((old||[]).find(x=>x.s===s)||{}).c||0;if(!s||o.some(x=>x.s===s))return;if(!S.sup[s])S.sup[s]={};o.push({s,...(code?{code}:{}),...(c>0?{c}:{})})});return o}
-function poCard(o){
-  const em=(S.sup[o.sup]||{}).email||'',dr=o.status==='draft',left=o.lines.reduce((a,l)=>a+poLeft(l),0),lab=o.status==='sent'&&o.part?'Part received, '+left+' still to come':{draft:'Draft',sent:'Sent, waiting for delivery',received:'Received'}[o.status];
-  return`<div class='panel'><div class='row'><b>PO-${o.no} · ${esc(o.sup)}${o.auto&&o.status==='draft'?' <span class="tg">Auto</span>':''}</b><span class='mute'>${lab}</span></div>
-  ${o.lines.map(l=>{const p=pById(l.id),k=buQ(p);return k>1?`<div class='row'>${pth(p,44)}<span>${esc(l.name)}<div class='mute' style='font-size:12px'>${l.code?esc(l.code)+' · ':''}${l.qty} in total</div></span>${dr?`<span style='display:flex;align-items:center;gap:6px'><input type='number' min='0' step='1' value='${+(l.qty/k).toFixed(2)}' style='width:70px' aria-label='${buN(p,2)}' onchange='poQty(${o.no},${l.id},this.value,1)'> ${buN(p,2)} × ${money(l.cost*k)}<button class='x' title='Remove from this order' aria-label='Remove ${esc(l.name)} from this order' onclick='poRm(${o.no},${l.id})'>✕</button></span>`:`<span class='mute'>${o.status!=='draft'&&(l.got||o.status==='received')?buTxt(p,l.got||0)+' of '+buTxt(p,l.qty)+' received':buTxt(p,l.qty)} × ${money(l.cost*k)}</span>`}</div>`:`<div class='row'>${pth(p,44)}<span>${esc(l.name)}${l.code?`<div class='mute' style='font-size:12px'>${esc(l.code)}</div>`:''}</span>${dr?`<span style='display:flex;align-items:center;gap:6px'><input type='number' min='0' value='${l.qty}' style='width:70px' aria-label='Quantity' onchange='poQty(${o.no},${l.id},this.value)'> × ${money(l.cost)}<button class='x' title='Remove from this order' aria-label='Remove ${esc(l.name)} from this order' onclick='poRm(${o.no},${l.id})'>✕</button></span>`:`<span class='mute'>${o.status!=='draft'&&(l.got||o.status==='received')?(l.got||0)+' of '+l.qty+' received':l.qty} × ${money(l.cost)}</span>`}</div>`}).join('')||'<div class=empty>No items yet. Add one below.</div>'}
-  ${poMoneyH(o)}<div class='row'><b>Total</b><b>${money(poTotal(o))}</b></div>
-  ${(o.rcv||[]).length?`<div class='mute' style='font-size:12px'>${o.rcv.map(r=>'Delivery '+new Date(r.at).toLocaleDateString([],{month:'short',day:'numeric'})+': '+r.lines.reduce((a,x)=>a+x.q,0)+' received'+(r.ex?' · extra costs '+money(r.ex.reduce((a,x)=>a+x.a,0)):'')+(r.by?' · '+esc(r.by):'')).join('<br>')}</div>`:''}
-  ${o.status==='sent'&&o.part?`<button style='align-self:flex-start;font-size:13px' onclick="if(confirm('Nothing more is coming on PO-${o.no}? The rest comes off on order.')){const o=poGet(${o.no});o.status='received';o.recAt=Date.now();delete o.part;save();render()}">Nothing more is coming: close order</button>`:''}
-  ${(o.tx||[]).length||dr?`<div style='display:flex;flex-direction:column;gap:6px'><span class='mute' style='font-size:13px'>Notes and extra lines (printed on the order)</span>${(o.tx||[]).map((t,i)=>dr?`<div style='display:flex;gap:6px;align-items:center'><input value='${esc(t)}' maxlength='200' placeholder='e.g. Please deliver before Friday' aria-label='Text line ${i+1}' onchange='poTx(${o.no},${i},this.value)'><button class='x' aria-label='Remove this line' onclick='poTxRm(${o.no},${i})'>✕</button></div>`:`<div>${esc(t)}</div>`).join('')}${dr?`<button onclick='poTxAdd(${o.no})'>+ Add a text line</button>`:''}</div>`:''}
-  ${o.status!=='received'?`<input placeholder='Supplier email' value='${esc(em)}' onchange='setEmail(${o.no},this.value)'>`:''}
-  ${dr?`<div class='two'><select id='ai${o.no}'>${S.products.map(p=>`<option value='${p.id}'>${esc(p.name)}</option>`).join('')}</select><button onclick='poAdd(${o.no})'>Add item</button></div>`:''}
-  <div class='two'>${o.status==='received'?`<span class='mute'>Received ${new Date(o.recAt).toLocaleDateString()}</span>`:`<button class='pri' onclick='${dr?'sendModal':'recvModal'}(${o.no})'>${dr?'Send to supplier':'Receive delivery'}</button>`}
-  ${o.status==='sent'?`<button onclick='sendModal(${o.no})'>Email again</button>`:o.status==='draft'?`<button onclick='delPO(${o.no})'>Delete</button>`:''}</div>
-  ${o.no in PODIRTY?`<div class='row' style='align-items:center;gap:8px;padding:8px 10px;border:1px dashed var(--acc);border-radius:12px'><span style='font-weight:600'>Unsaved changes on this order</span><span style='display:flex;gap:6px'><button onclick='poUndo(${o.no})'>Cancel changes</button><button class='pri' onclick='poSave(${o.no})'>Save order</button></span></div>`:''}
-  <div class='two'><button onclick='poPdf(${o.no})'>⬇ Save as PDF</button>${o.status!=='received'?`<button onclick='copyPO(${o.no})'>Copy order text</button>`:''}</div></div>`}
 function poRm(no,id){const o=poGet(no);if(!o)return;poEdit(no);o.lines=o.lines.filter(l=>l.id!==id);render()}
 function poTxAdd(no){const o=poGet(no);if(!o)return;poEdit(no);(o.tx=o.tx||[]).push('');render();const f=[...document.querySelectorAll(`[aria-label^='Text line']`)].pop();if(f)f.focus()}
 function poTx(no,i,v){const o=poGet(no);if(!o||!o.tx)return;poEdit(no);o.tx[i]=String(v).slice(0,200);render()}
@@ -4588,7 +4725,7 @@ function ordOpen(){if(!canOrd())return;ORD={lines:[],note:''};ordDraw();setTimeo
 function ordDraw(){const mine=isAdmin()?0:Object.values(OQ()).filter(x=>x.by===(me&&me.n)).length;
   modal(`<b>Order stock for ${esc(locName(CUR))}</b>
   <span class="mute" style="font-size:13px">${isAdmin()?'Items go onto this store\'s draft purchase orders, one per supplier.':'Scan or search the items you need and how many. An admin checks it and sends the order to the supplier.'}</span>
-  <input id="oqq" list="oqdl" placeholder="Scan or type an item name" aria-label="Scan or type an item name, then press Enter" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();ordFind(this.value);this.value=''}"><datalist id="oqdl">${S.products.filter(p=>!kitOf(p)).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>
+  <span class="camwrap"><input id="oqq" list="oqdl" placeholder="Scan or type an item name" aria-label="Scan or type an item name, then press Enter" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();ordFind(this.value);this.value=''}">${camBtn('oqq',1,'Order stock')}</span><datalist id="oqdl">${S.products.filter(p=>!kitOf(p)).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>
   ${ORD.pick?`<div style="display:flex;flex-direction:column;gap:4px"><span class="mute">Which one?</span>${ORD.pick.map(p=>`<button onclick="ordAdd(${p.id})" style="text-align:left">${esc(p.name)}</button>`).join('')}</div>`:''}
   ${ORD.lines.length?`<table><thead><tr><th>Item</th><th class="num">In stock here</th><th class="num">Order</th><th></th></tr></thead><tbody>${ORD.lines.map((l,i)=>{const p=pById(l.id)||{name:'?'};return`<tr><td>${p.id?pth(p,36,1):''}${esc(p.name)}</td><td class="num">${p.nt?'-':p.stock}</td><td class="num"><input type="number" min="1" step="1" value="${l.qty}" style="width:80px" aria-label="How many ${esc(p.name)}" onchange="ORD.lines[${i}].qty=Math.max(0,parseInt(this.value)||0)"></td><td><button class="x" aria-label="Remove ${esc(p.name)}" onclick="ORD.lines.splice(${i},1);ordDraw()">✕</button></td></tr>`}).join('')}</tbody></table>`:'<div class="empty">No items yet.</div>'}
   ${isAdmin()?'':`<input id="oqn" maxlength="300" placeholder="Note for the admin (optional)" value="${esc(ORD.note)}" oninput="ORD.note=this.value">`}
@@ -4618,8 +4755,58 @@ function oqOk(k){const d=OQ()[k];if(!d){toast('Already handled');closeM();render
   const n=lines.length?oqApply(d.loc,lines):0;delete OQ()[k];if(d.loc!==CUR)setLoc(d.loc);save();closeM();render();
   toast(n?'Added to '+n+' draft purchase order'+(n===1?'':'s')+' for '+locName(d.loc):'Nothing to order, request closed')}
 function oqNo(k){const d=OQ()[k];if(!d)return;if(!confirm('Reject the stock order '+d.by+' asked for? Nothing will be ordered.'))return;delete OQ()[k];save();closeM();render();toast('Stock order request rejected')}
-function ordersV(){
-  return`<div class='top'><h2>Purchase orders</h2><span><button onclick='supModal()'>Suppliers</button> <button class='pri' onclick='newPO()'>New order</button></span></div>`+oqPanel()+(POL().length?`<div class='ins'>${POL().reverse().map(poCard).join('')}</div>`:`<div class='panel empty'>No orders yet. Open Insights and tap Create purchase orders, or start one here.</div>`)}
+/* ---- Purchase orders: a short list (Drafts / Waiting for delivery / Received), tap one to open it.
+   An open order shows its three steps (add items, send, receive), the items as a table, and one main button for the next step. ---- */
+let POTAB=null,POQ='',POSEL=null;
+const poLab=o=>o.status==='draft'?['Draft','dr']:o.status==='sent'?(o.part?['Part received','pt']:['Waiting for delivery','wt']):['Received','rc'];
+function poOpen(no){POSEL=no;render();window.scrollTo(0,0)}
+function poBack(){if(POSEL!=null&&POSEL in PODIRTY){if(!confirm('PO-'+POSEL+' has unsaved changes. Leave and cancel them?'))return;poUndo(POSEL)}POSEL=null;render();window.scrollTo(0,0)}
+function ordersV(){const L=POL();if(POSEL!=null&&!poGet(POSEL))POSEL=null;if(POSEL!=null)return poDetail(poGet(POSEL));
+  const n=st=>L.filter(o=>o.status===st).length;if(!POTAB)POTAB=n('draft')?'draft':n('sent')?'sent':'all';
+  const tabs=[['draft','Drafts',n('draft')],['sent','Waiting for delivery',n('sent')],['received','Received',n('received')],['all','All',L.length]];
+  const q=POQ.trim().toLowerCase();let list=L.filter(o=>POTAB==='all'||o.status===POTAB);
+  if(q)list=list.filter(o=>('po-'+o.no).includes(q)||String(o.no)===q||o.sup.toLowerCase().includes(q)||o.lines.some(l=>String(l.name).toLowerCase().includes(q)));
+  list=list.slice().sort((a,b)=>(b.at||0)-(a.at||0)||b.no-a.no);
+  const row=o=>{const[t,c]=poLab(o),items=o.lines.filter(l=>l.qty>0).length,d=o.status==='received'?o.recAt:o.status==='sent'?o.sentAt:o.at;
+    return`<button class="porow" onclick="poOpen(${o.no})"><span class="porow-a"><b>PO-${o.no} · ${esc(o.sup)}</b>${o.auto&&o.status==='draft'?' <span class="tg">Auto</span>':''}<span class="mute">${items} item${items===1?'':'s'}${d?' · '+new Date(d).toLocaleDateString([],{month:'short',day:'numeric'}):''}${o.no in PODIRTY?' · <span class="low">unsaved changes</span>':''}</span></span>
+      <span class="porow-b"><b>${money(poTotal(o))}</b><span class="pochip ${c}">${t}</span></span><span class="porow-go" aria-hidden="true">›</span></button>`};
+  return`<div class='top'><h2>Purchase orders</h2><span><button onclick='supModal()'>Suppliers</button> <button class='pri' onclick='newPO()'>+ New order</button></span></div>${oqPanel()}
+   <div class="panel" style="display:flex;flex-direction:column;gap:10px">
+    <div class="potabs seg" role="tablist">${tabs.map(([k,t,c])=>`<button role="tab" aria-selected="${POTAB===k}" class="${POTAB===k?'on':''}" onclick="POTAB='${k}';render()">${t}${c?` <span class="pocount">${c}</span>`:''}</button>`).join('')}</div>
+    <input id="poqs" placeholder="Search by PO number, supplier or item" value="${esc(POQ)}" oninput="POQ=this.value;render();const e=$('#poqs');e.focus();e.setSelectionRange(e.value.length,e.value.length)">
+    <div class="polist">${list.map(row).join('')||`<div class="empty">${L.length?'No orders here.':'No orders yet. Tap + New order, or open Insights and tap Create purchase orders.'}</div>`}</div>
+    <span class="mute" style="font-size:13px">How it works: 1. make a draft and add items · 2. send it to the supplier · 3. when the delivery comes, tap Receive delivery and stock goes up.</span></div>`}
+function poDetail(o){const em=(S.sup[o.sup]||{}).email||'',dr=o.status==='draft',rc=o.status==='received',[lab,lc]=poLab(o),step=dr?1:rc?4:3,dirty=o.no in PODIRTY;
+  const st=(i,t)=>`<span class="postep ${step>i?'done':step===i?'now':''}"><i>${step>i?'✓':i}</i>${t}</span>`;
+  const ln=l=>{const p=pById(l.id),k=buQ(p),got=l.got||0,lt=(l.qty||0)*(l.cost||0);
+    const qty=dr?`<input type="number" min="0" step="1" value="${k>1?+(l.qty/k).toFixed(2):l.qty}" style="width:76px" aria-label="${k>1?buN(p,2):'Quantity'} of ${esc(l.name)}" onchange="poQty(${o.no},${l.id},this.value${k>1?',1':''})">${k>1?` <span class="mute" style="font-size:12px">${buN(p,2)} (${l.qty})</span>`:''}`
+      :`${rc||got?`${buTxt(p,got)} <span class="mute">of ${buTxt(p,l.qty)}</span>`:buTxt(p,l.qty)}`;
+    return`<tr><td data-l="Item"><span style="display:flex;gap:8px;align-items:center">${pth(p,36)}<span>${esc(l.name)}${l.code?`<div class="mute" style="font-size:12px">${esc(l.code)}</div>`:''}</span></span></td>
+     <td data-l="${dr?'Order':rc?'Received':'Ordered'}">${qty}</td><td data-l="Cost" class="num">${money(k>1?l.cost*k:l.cost)}${k>1?`<div class="mute" style="font-size:12px">per ${buN(p,1)}</div>`:''}</td><td data-l="Total" class="num">${money(lt)}</td>
+     ${dr?`<td><button class="x" aria-label="Remove ${esc(l.name)}" onclick="poRm(${o.no},${l.id})">✕</button></td>`:''}</tr>`};
+  const main=dr?`<button class="pri pomain" onclick="${dirty?`poSave(${o.no});`:''}sendModal(${o.no})" ${o.lines.some(l=>l.qty>0)?'':'disabled'}>Next: send to supplier →</button>`:rc?'':`<button class="pri pomain" onclick="recvModal(${o.no})">Next: receive delivery →</button>`;
+  return`<div class="top"><button class="lnk" onclick="poBack()">← All orders</button></div>
+  <div class="panel podet">
+   <div class="row" style="align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">PO-${o.no} · ${esc(o.sup)}</h2><span class="mute" style="font-size:13px">${o.at?'Started '+new Date(o.at).toLocaleDateString():''}${o.sentAt?' · sent '+new Date(o.sentAt).toLocaleDateString():''}${rc&&o.recAt?' · received '+new Date(o.recAt).toLocaleDateString():''}${S.locs.length>1?' · '+esc(locName(o.loc||L0id())):''}</span></div><span class="pochip ${lc}">${lab}</span></div>
+   <div class="posteps">${st(1,'Add items')}${st(2,'Send to supplier')}${st(3,'Receive delivery')}</div>
+   ${main||dirty?`<div class="poact ${dirty?'dirty':''}">${dirty?`<span class="podirty">⚠ Unsaved changes</span><button onclick="poUndo(${o.no})">Cancel changes</button><button onclick="poSave(${o.no})">Save order</button>`:''}${main}</div>`:''}
+   ${dr?`<div class="camwrap"><input id="poadd" list="podl" placeholder="Scan or type an item to add" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();poFind(${o.no},this.value);this.value=''}">${camBtn('poadd',1,'Add to PO-'+o.no)}</div>
+    <datalist id="podl">${S.products.filter(p=>!p.dc).slice(0,3000).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>`:''}
+   <div style="overflow-x:auto"><table class="potbl stbl"><thead><tr><th>Item</th><th>${dr?'Order':rc?'Received':'Ordered'}</th><th class="num">Cost</th><th class="num">Total</th>${dr?'<th></th>':''}</tr></thead>
+    <tbody>${o.lines.map(ln).join('')||`<tr><td colspan="5" class="empty">No items yet. Scan or type an item above.</td></tr>`}</tbody></table></div>
+   ${poMoneyH(o)}<div class="row" style="font-size:18px"><b>Total</b><b>${money(poTotal(o))}</b></div>
+   ${(o.rcv||[]).length?`<div class="mute" style="font-size:13px"><b>Deliveries</b><br>${o.rcv.map(r=>new Date(r.at).toLocaleDateString([],{month:'short',day:'numeric'})+': '+r.lines.reduce((a,x)=>a+x.q,0)+' received'+(r.ex?' · extra costs '+money(r.ex.reduce((a,x)=>a+x.a,0)):'')+(r.by?' · '+esc(r.by):'')).join('<br>')}</div>`:''}
+   ${(o.tx||[]).length||dr?`<details ${(o.tx||[]).length?'open':''}><summary class="mute" style="cursor:pointer">Notes for the supplier${(o.tx||[]).length?' ('+o.tx.length+')':''}</summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">${(o.tx||[]).map((t,i)=>dr?`<div style="display:flex;gap:6px;align-items:center"><input value="${esc(t)}" maxlength="200" placeholder="e.g. Please deliver before Friday" aria-label="Text line ${i+1}" onchange="poTx(${o.no},${i},this.value)"><button class="x" aria-label="Remove this line" onclick="poTxRm(${o.no},${i})">✕</button></div>`:`<div>${esc(t)}</div>`).join('')}${dr?`<button style="align-self:flex-start" onclick="poTxAdd(${o.no})">+ Add a note</button>`:''}</div></details>`:''}
+   ${rc?'':`<label class="mute" style="font-size:13px">Supplier email<input placeholder="Supplier email" value="${esc(em)}" onchange="setEmail(${o.no},this.value)"></label>`}
+   ${o.status==='sent'&&o.part?`<button style="align-self:flex-start" onclick="if(confirm('Nothing more is coming on PO-${o.no}? The rest comes off on order.')){const o=poGet(${o.no});o.status='received';o.recAt=Date.now();delete o.part;save();render()}">Nothing more is coming: close order</button>`:''}
+   <div class="pomore"><button onclick="poPdf(${o.no})">⬇ PDF</button>${rc?'':`<button onclick="copyPO(${o.no})">Copy order text</button>`}${o.status==='sent'?`<button onclick="sendModal(${o.no})">Email again</button>`:''}${dr?`<button onclick="delPO(${o.no})">Delete draft</button>`:''}</div>
+  </div>`}
+// add an item to a draft by barcode or name: one unit, or one carton for carton items (a pack barcode adds that pack)
+function poFind(no,v){v=String(v||'').trim();if(!v)return;const o=poGet(no);if(!o)return;const b=byBC(v),lv=v.toLowerCase();
+  const p=b?b.p:S.products.find(x=>x.name.toLowerCase()===lv)||S.products.find(x=>x.name.toLowerCase().includes(lv));
+  if(!p){toast('No item found for "'+v+'"');return}if(p.dc&&!confirm(p.name+' is marked discontinued. Add it anyway?'))return;
+  poEdit(no);const k=buQ(p),n=Math.max(k,b&&b.n>1?b.n:1),l=o.lines.find(x=>x.id===p.id);if(l)l.qty+=n;else o.lines.push(poLn(p,n,o.sup));render();toast('Added '+p.name);const e=$('#poadd');if(e)e.focus()}
+function mkPO(){const s=$('#ns').value.trim();if(!s){toast('Enter a supplier name');return}if(!S.sup[s])S.sup[s]={};const no=poNo();S.pos.push({no,sup:s,lines:[],status:'draft',at:Date.now(),loc:CUR,...(+(S.sup[s]||{}).dp>0?{dc:{t:'%',v:+S.sup[s].dp}}:{})});save();closeM();POTAB='draft';poOpen(no)}
 function supModal(){const ks=Object.keys(S.sup);modal(`<b>Suppliers</b>${ks.map((k,i)=>`<div class='panel' style='padding:10px;display:flex;flex-direction:column;gap:6px'><div class='row'><b>${esc(k)}</b><button onclick='delSup(${i})' aria-label='Delete supplier ${esc(k)}'>Delete</button></div><div class='two'><input placeholder='Email' aria-label='Email' value='${esc(S.sup[k].email||'')}' onchange='supSet(${i},0,this.value)'><input placeholder='Phone' aria-label='Phone' value='${esc(S.sup[k].phone||'')}' onchange='supSet(${i},1,this.value)'></div><div class='row' style='align-items:center;gap:8px'><label style='display:flex;gap:6px;align-items:center;font-size:14px'>Usual discount <input type='number' min='0' max='100' step='0.5' style='width:80px' value='${S.sup[k].dp||''}' placeholder='0' aria-label='Usual discount percent' onchange='supSet(${i},2,this.value)'> %</label><button onclick='supImport(${esc(JSON.stringify(k))})'>Import price list</button></div></div>`).join('')}
   <label class='chk'><input type='checkbox' style='width:auto' ${S.buyCheap?'checked':''} onchange='S.buyCheap=this.checked?1:0;stage()'> Order each item from the cheapest supplier that has a price for it (otherwise its main supplier)</label>${''||'<div class=empty>No suppliers yet. Add your first one below.</div>'}<input id='sn' placeholder='Supplier name'><div class='two'><input id='se' placeholder='Email'><input id='sp' placeholder='Phone'></div><button class='pri big' onclick='addSup()'>Add supplier</button><button onclick='closeM()'>Close</button>`)}
 function addSup(){const n=$('#sn').value.trim();if(!n){toast('Enter a supplier name');return}if(S.sup[n]){toast('That supplier already exists');return}S.sup[n]={email:$('#se').value.trim(),phone:$('#sp').value.trim()};save();supModal();render()}
@@ -5092,7 +5279,7 @@ function amDraw(){const SC=seeCost(),ae=document.activeElement,fid=ae&&ae.id,fs=
    ${AM.rts?`<div>${step(1,'Which supplier is it going back to?')}<input id="amsup" list="amsl" placeholder="Supplier name" value="${esc(AM.sup)}" oninput="AM.sup=this.value" autocomplete="off"><datalist id="amsl">${sups.map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div>`:''}
    <div>${step(AM.rts?2:1,AM.rts?'Why is it going back?':'Why is the stock leaving?')}<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-top:6px">${W.map(w=>`<button class="${AM.why===w[0]?'pri':''}" style="padding:12px" onclick="AM.why='${w[0]}';amDraw();const e=$('#amq');if(e)e.focus()">${w[1]}</button>`).join('')}</div></div>
    <div class="two"><div>${step(AM.rts?3:2,'Store')}<select id="aml" onchange="AM.loc=this.value;AM.rows=[];amDraw()">${S.locs.map(l=>`<option value="${l.id}" ${l.id===AM.loc?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div>
-   <div>${step(AM.rts?4:3,'Scan a barcode or type the item name, then press Enter')}<input id="amq" list="amdl" placeholder="Scan or search" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();amFind(this.value)}"><datalist id="amdl">${S.products.filter(p=>!p.nt).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist></div></div>
+   <div>${step(AM.rts?4:3,'Scan a barcode or type the item name, then press Enter')}<span class="camwrap"><input id="amq" list="amdl" placeholder="Scan or search" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();amFind(this.value)}">${camBtn('amq',1,'Scan items')}</span><datalist id="amdl">${S.products.filter(p=>!p.nt).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist></div></div>
    ${AM.pick?`<div style="display:flex;gap:6px;flex-wrap:wrap"><span class="mute">Which one?</span>${AM.pick.map(p=>`<button onclick="amAdd(pById(${p.id}))">${esc(p.name)}</button>`).join('')}</div>`:''}
   </div>
   <div class="panel scroll" style="margin-bottom:12px"><table><thead><tr><th>Item</th><th class="num">In stock</th><th class="num">How many</th>${SC?'<th class="num">Value</th>':''}<th></th></tr></thead><tbody>
@@ -5239,7 +5426,7 @@ function invTools(){const A=isAdmin(),col=(h,b)=>{b=b.filter(Boolean);return b.l
   ${col('Items',[`<button class="pri" onclick="invAll()"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>All items<span class="cnt">${S.products.length}</span></button>`,`<button onclick="invAll('low')"><svg viewBox="0 0 24 24"><path d="M12 4v10M12 18v.5"/><circle cx="12" cy="12" r="10"/></svg>Low stock</button>`,`<button onclick="invAll('out')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M6 18L18 6"/></svg>Sold out</button>`])}
   ${col('Stock in',[`<button class="pri" onclick="rcvOpen()"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive stock</button>`,canEd()&&`<button onclick="prodModal()"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add a new item</button>`])}
   ${col('Stock out',[A&&`<button onclick="amOpen()"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><circle cx="12" cy="12" r="9"/></svg>Remove stock</button>`,A&&`<button onclick="amOpen(1)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg>Return to supplier</button>`,`<button onclick="xferModal()"><svg viewBox="0 0 24 24"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>Move to another store</button>`])}
-  ${col('Check',[`<button onclick="cntOpen()"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM6 6h2M16 6h2M6 6v14h12V6"/><path d="M9 13l2 2 4-4"/></svg>Count stock</button>`,`<button onclick="exModal()"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Use-by dates</button>`,`<button onclick="snFind()"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Find a serial number</button>`])}
+  ${col('Check',[`<button class="pri" onclick="pcOpen()"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>Price check</button>`,`<button onclick="cntOpen()"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM6 6h2M16 6h2M6 6v14h12V6"/><path d="M9 13l2 2 4-4"/></svg>Count stock</button>`,`<button onclick="exModal()"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Use-by dates</button>`,`<button onclick="snFind()"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Find a serial number</button>`])}
   ${col('Reports',[A&&`<button onclick="lossModal()"><svg viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8"/><path d="M21 11v6h-6"/></svg>Losses</button>`,A&&`<button onclick="rtsModal()"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10h4l2 3v4h-6"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg>Supplier returns</button>`,`<button onclick="cntHistory()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Past counts</button>`,`<button onclick="rcvHistory()"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg>Deliveries</button>`])}</div>`}
 function invSetModal(){modal(`<b>Inventory settings</b>
   <button class="big" onclick="closeM();arsModal()">Automatic reorder${ARS().on?' · on':' · off'}</button>
@@ -5256,7 +5443,7 @@ function editAdj(p,loc,from,to){if(from===to||p.nt)return;ADJ()[nid()]={at:Date.
 // Moving stock between stores is open to employees too: it waits for an admin to approve it.
 const EMP_FN={dclose:()=>canEod(),zOpen:()=>canEod(),prodModal:()=>canEd(),saveProd:()=>canEd(),xferModal:()=>!!me,xfer:()=>!!me,xferHint:()=>!!me};
 ['prodModal','saveProd','delProd','locIdle','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locCopyBtn','custImport','custApply','custExport','locRename','locDel','xferModal','xfer',
- 'staffModal','saveStaff','eapSet','eapLim','zApprove','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','delPO','sendPO','sendModal','recvModal','recv',
+ 'staffModal','saveStaff','eapSet','eapLim','zApprove','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','poFind','delPO','sendPO','sendModal','recvModal','recv',
  'srvExport','devHw','devHwSave','aiRun','aiSave','aiRunJson','aiMoves','aiSchedAdd','aiDescSave','arsModal','poRm','poTxAdd','poTx','poTxRm','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','rpTabCsv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate','eslSetup','eslSave','eslTest','eslSend','eslCsv','rcModal','rdSave','tagModal','tagRen','tagDel','devModal','devCode','devEdit','billModal','billGo','billStores','intModal','intSave'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;
   const ok=EMP_FN[f]||isAdmin; // a few of these are open to employees with the right access; they check the rest themselves
   window[f]=function(...a){if(!ok()){toast('Admin access needed');return}return o.apply(this,a)}});
