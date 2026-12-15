@@ -15,7 +15,7 @@ const rawPool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: loca
 const { AsyncLocalStorage } = require('async_hooks');
 const bctx = new AsyncLocalStorage(); // which business this request / job belongs to (see "Businesses" below)
 const rwSql = sql => { const st = bctx.getStore(), b = st && st.b; if (!b || b === 'main') return sql; const s = 't_' + b; let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0;
-  return sql.replace(/\bpos_(docs|img|media|inv|sig|sessions|esl|audit|seq)\b/g, s + '.pos_$1').replace('pg_advisory_xact_lock(7171)', 'pg_advisory_xact_lock(7171, ' + h + ')'); };
+  return sql.replace(/\bpos_(docs|img|media|inv|sig|sessions|esl|audit|seq|push)\b/g, s + '.pos_$1').replace('pg_advisory_xact_lock(7171)', 'pg_advisory_xact_lock(7171, ' + h + ')'); };
 const pool = { query: (sql, args) => rawPool.query(rwSql(sql), args), connect: async () => { const c = await rawPool.connect(); return { query: (s, a) => c.query(rwSql(s), a), release: () => c.release() }; } };
 const LEGACY = 'main';
 const biz = () => (bctx.getStore() || {}).b || LEGACY;
@@ -64,11 +64,15 @@ const tokHash = t => crypto.createHash('sha256').update(t).digest('hex'); // ses
 // ---------- database ----------
 // pictures and videos for the customer display slides
 const MEDIA_SQL = `CREATE TABLE IF NOT EXISTS pos_media (id text PRIMARY KEY, mime text NOT NULL, data bytea NOT NULL, at bigint NOT NULL)`;
+// saves already applied (see POST /api/push), kept 60 days
+const PUSH_SQL = `CREATE TABLE IF NOT EXISTS pos_push (bid text PRIMARY KEY, at bigint NOT NULL)`, pushReady = new Set();
 async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_docs (id text PRIMARY KEY, data jsonb NOT NULL, seq bigint NOT NULL)`);
   await pool.query(`CREATE SEQUENCE IF NOT EXISTS pos_seq`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_img (id integer PRIMARY KEY, mime text NOT NULL, data bytea NOT NULL, ver text NOT NULL)`);
   await pool.query(MEDIA_SQL);
+  await pool.query(PUSH_SQL); pushReady.add(LEGACY);
+  await pool.query(`DELETE FROM pos_push WHERE at < $1`, [Date.now() - 60 * 864e5]);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_inv (id text PRIMARY KEY, name text NOT NULL, pages integer NOT NULL, at bigint NOT NULL, data bytea NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sig (id text PRIMARY KEY, name text NOT NULL, data text NOT NULL, at bigint NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sessions (token text PRIMARY KEY, name text NOT NULL, exp bigint NOT NULL)`);
@@ -2202,6 +2206,10 @@ const routes = {
   // Save changes. ops: [{id, merge:{...deep patch, null deletes}, inc:{stock:{productId:+/-n}}}]
   'POST /api/push': async (req, b, who) => {
     if (!who) return [401, { error: 'Sign in' }];
+    // Each save from a till carries an id (bid). A save sent twice (the reply was lost when the internet dropped,
+    // or the till sends its offline waiting list again) is applied only once, so stock and points never count twice.
+    const bid = typeof b.bid === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(b.bid) ? b.bid : '';
+    if (bid && !pushReady.has(biz())) { await pool.query(PUSH_SQL); pushReady.add(biz()); }
     const bst = bizState(await bizRow(biz()));
     if (bst.lock) return [402, { error: 'Your Bill Bex subscription needs attention: ' + bst.lock, lock: bst.lock }];
     const ops = Array.isArray(b.ops) ? b.ops.slice(0, 500) : [], priceDocs = [], dv = devOf();
@@ -2215,7 +2223,9 @@ const routes = {
     // Every other stock change by an employee (receive, count, transfer, new-item stock) waits for an admin.
     const sold = {}, isL = o => o && String(o.id).startsWith('pos_L_');
     const ordered = [...ops.filter(o => !isL(o)), ...ops.filter(isL)];
+    let dup = false;
     const seq = await tx(async q => {
+      if (bid) { const r = await q('INSERT INTO pos_push (bid,at) VALUES ($1,$2) ON CONFLICT (bid) DO NOTHING RETURNING bid', [bid, Date.now()]); if (!r.rows.length) { dup = true; return maxSeq(q); } }
       for (const op of ordered) {
         if (!op || !DOC_ID.test(op.id)) continue;
         if (who.role !== 'admin' && gs === undefined) gs = await getDoc(q, 'pos_g');
@@ -2261,6 +2271,7 @@ const routes = {
       }
       return maxSeq(q);
     });
+    if (dup) return { ok: true, seq, dup: true }; // already saved earlier: nothing applied again
     wooSoon(); // keep WooCommerce prices and stock up to date after changes
     if (priceDocs.length) eslAfterPush(priceDocs); // and the shelf labels
     return { ok: true, seq };
