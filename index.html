@@ -1575,8 +1575,16 @@ function bxScan(g,w,h){const out=new Map(),line=new Uint8Array(Math.max(w,h)),ad
   for(let k=1;k<=11;k++){const y=Math.round(h*(.2+.6*k/12));tryLine(g.subarray(y*w,y*w+w))}
   for(let k=1;k<=7;k++){const x=Math.round(w*(.2+.6*k/8)),col=line.subarray(0,h);for(let y=0;y<h;y++)col[y]=g[y*w+x];tryLine(col)}
   return[...out.values()]}
-// Other ways the same product barcode is written (UPC-A with or without the leading 0, UPC-E written out in full)
+// UPC-A (12 digits) to its short UPC-E form (8 digits), when it has one
+function bxAtoE(a){if(!/^[01]\d{11}$/.test(a))return null;const n=a[0],M=a.slice(1,6),P=a.slice(6,11);let e=null;
+  if('012'.includes(M[2])&&M.slice(3)==='00'&&P.slice(0,2)==='00')e=M[0]+M[1]+P.slice(2)+M[2];
+  else if(M.slice(3)==='00'&&P.slice(0,3)==='000')e=M.slice(0,3)+P.slice(3)+'3';
+  else if(M[4]==='0'&&P.slice(0,4)==='0000')e=M.slice(0,4)+P[4]+'4';
+  else if(P.slice(0,4)==='0000'&&+P[4]>=5)e=M+P[4];
+  return e&&bxEtoA(n+e)===a?n+e+a[11]:null}
+// Other ways the same product barcode is written (UPC-A with or without the leading 0, UPC-E short or long)
 function bcAlts(c){c=String(c||'').trim();const a=new Set([c]);if(/^\d{12}$/.test(c))a.add('0'+c);if(/^0\d{12}$/.test(c))a.add(c.slice(1));
+  {const u=/^\d{12}$/.test(c)?c:/^0\d{12}$/.test(c)?c.slice(1):'',e=u&&bxAtoE(u);if(e){a.add(e);a.add(e.slice(0,7))}}
   if(/^[01]\d{7}$/.test(c)){const x=bxEtoA(c.slice(0,7));if(x&&x[11]===c[7]){a.add(x);a.add('0'+x)}}
   if(/^\d{7}$/.test(c)){const x=bxEtoA('0'+c.slice(0,6));if(x&&x[11]===c[6]){a.add(x);a.add('0'+x);a.add('0'+c)}}
   return[...a]}
@@ -1643,7 +1651,10 @@ function pcCard(p,b){const SC=seeCost(),locs=S.locs,pr=l=>{const o=(p.L||{})[l]|
 const splitBC=s=>[...new Set(String(s||'').split(/[,\s]+/).map(x=>x.trim()).filter(Boolean))];
 const byBC0=c=>{for(const p of S.products){if((p.bc||[]).includes(c))return{p,n:1};const k=(p.pk||[]).find(x=>x.c===c);if(k)return{p,n:k.n,...(+k.pr>0?{pr:+k.pr}:{})}}return null};
 // exact match first, then the same UPC written another way (12 or 13 digits, UPC-E short or long)
-const byBC=c=>{c=String(c||'').trim();if(!c)return null;const r=byBC0(c);if(r)return r;if(!/^\d{7,13}$/.test(c))return null;for(const a of bcAlts(c)){if(a===c)continue;const x=byBC0(a);if(x)return x}return null};
+// the long 12-digit UPC-A for any way a UPC is written (13 digits with a leading 0, UPC-E with 6, 7 or 8 digits), else the code itself
+const bcLong=c=>{c=String(c||'').trim();if(/^0\d{12}$/.test(c))return c.slice(1);if(/^[01]\d{7}$/.test(c)){const x=bxEtoA(c.slice(0,7));if(x&&x[11]===c[7])return x}if(/^\d{7}$/.test(c)){const x=bxEtoA('0'+c.slice(0,6));if(x&&x[11]===c[6])return x}return c};
+const byBC=c=>{c=String(c||'').trim();if(!c)return null;const r=byBC0(c);if(r)return r;if(!/^\d{7,13}$/.test(c))return null;for(const a of bcAlts(c)){if(a===c)continue;const x=byBC0(a);if(x)return x}
+  const L=bcLong(c);if(!/^\d{12}$/.test(L))return null;for(const p of S.products){if((p.bc||[]).some(b=>/^\d{7,13}$/.test(b)&&bcLong(b)===L))return{p,n:1};const k=(p.pk||[]).find(x=>/^\d{7,13}$/.test(x.c)&&bcLong(x.c)===L);if(k)return{p,n:k.n,...(+k.pr>0?{pr:+k.pr}:{})}}return null};
 /* ---- buying in cartons: an item is counted and sold in packs; p.bu = {n:'Carton', q:10} is how the supplier sells it.
    Purchase orders round up to whole cartons and show cartons and the carton cost; receiving can be entered in cartons.
    A pack barcode with a price (k.pr) sells that many packs for that price at the register ("Carton price"). ---- */
