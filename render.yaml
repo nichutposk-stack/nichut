@@ -17,3 +17,14 @@ services:
         fromDatabase:
           name: till-db
           property: connectionString
+      # Nightly encrypted backup to Cloudflare R2 (see backup.js). Fill these in on Render; they are never stored in git.
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: BACKUP_PASSPHRASE
+        sync: false
