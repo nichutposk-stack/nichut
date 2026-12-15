@@ -2005,6 +2005,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
    +setCard('Receipt printer','The printer and cash drawer on this computer.','<button onclick="prnModal()">Receipt printer</button>')
    +setCard('Payment buttons','Which buttons show on the payment screen (Cash, Credit, Debit, Split, Gift card, EBT, Offline card), their order, names, colours and sizes.'+(offOn()?' <b>Offline card is on.</b>':''),`<button onclick="pbModal()">Payment buttons</button>`)
    +setCard('Customer display','What customers see on the customer screen: the sale with member prices, and your slides with deals, promotions and member benefits.'+((DSP().slides||[]).length?' '+DSP().slides.length+' slide'+(DSP().slides.length>1?'s':'')+'.':' No slides yet.'),`<button onclick="dspModal()">Customer display and slides</button>`)
+   +setCard('Customer screen on this computer',CD_AUTO()?'<b>Opens by itself</b> when Bill Bex starts on this computer, on the second monitor. Saved on this computer straight away.':'Opens only from Register › More › Customer screen. Turn this on at each till that has a customer monitor. Saved on this computer straight away.',`<label class="chk"><input type="checkbox" style="width:auto" ${CD_AUTO()?'checked':''} onchange="cdAutoSet(this.checked)"> Open the customer screen when Bill Bex starts</label>`)
    +setCard('Offline card (emergency)',offOn()?'<b>On.</b> Cashiers see an Offline card button. They run the card on the card machine by itself and tick that it was approved. Turn it off when the card machine works again.':'Off. Turn it on if the connected card machine stops working, so cashiers can still take cards.',`<label class="chk"><input type="checkbox" style="width:auto" ${offOn()?'checked':''} onchange="S.payB=PB().map(b=>b.k==='offline'?{...b,on:this.checked?1:0}:b);stage();render()"> Show the Offline card button</label>`)
    +setCard('Card terminal (PAX)','Send card amounts to the PAX terminal. Set on each computer.'+(paxOn()?' <b>Connected on this computer.</b>':' <b>Not connected on this computer.</b>'),'<button onclick="paxModal()">Card terminal</button>')
    +setCard('Card sales on registers without the card machine',S.cardOnlyTerm?'Blocked. Cards can only be taken on registers connected to the card machine.':'Allowed, but the cashier must key the amount into the card machine and tick that it was approved. Shown in Reports › Payments so you can check them against the batch.',`<label class="chk"><input type="checkbox" style="width:auto" ${S.cardOnlyTerm?'checked':''} onchange="if(this.checked)S.cardOnlyTerm=1;else delete S.cardOnlyTerm;stage();render()"> Only take cards through the connected card machine</label>`);
@@ -2429,7 +2430,25 @@ function slData(x){const b={t:x.t,h:x.h||'',s:x.s||'',k:x.k||'',bg:/^#[0-9a-f]{6
 async function dispCfg(){if(!DISP)return;const D=DSP(),q=await jqrGet(),r=RCD();
   try{DISP.postMessage({t:'cfg',on:D.on?1:0,sec:Math.max(3,Math.min(60,+D.sec||8)),side:D.side?1:0,mp:D.mp?1:0,name:r.name||'',logo:r.logo||'',qr:q&&q.svg||'',slides:D.on?(D.slides||[]).filter(slLive).map(slData).filter(Boolean):[]})}catch(e){}}
 if(DISP&&location.hash!=='#display')DISP.onmessage=e=>{if(e.data&&e.data.t==='hello'){dispCfg();if(view==='sell')dispSend()}};
-function dispOpen(){closeM();const w=window.open('/pos#display','billbex-display','popup,width=1280,height=800');if(!w){toast('Allow pop-ups for Bill Bex to open the customer screen');return}toast('Drag the new window to the customer screen and press F11 for full screen');setTimeout(()=>{dispCfg();dispSend()},900)}
+/* Opening the customer screen. It reuses a customer screen that is already open (same window name), and when Chrome allows
+   "manage windows on all your displays" it puts the window on the other monitor, sized to fill it. */
+const CD_AUTO=()=>{try{return localStorage.getItem('bb-cd-auto')==='1'}catch(e){return false}};
+function cdAutoSet(on){try{localStorage.setItem('bb-cd-auto',on?'1':'0')}catch(e){}toast(on?'This computer will open the customer screen when Bill Bex starts':'Customer screen will not open by itself on this computer');render();if(on)dispOpen(1)}
+async function cdScreen(ask){try{if(!('getScreenDetails' in window))return null;const st=await navigator.permissions.query({name:'window-management'}).catch(()=>({state:'prompt'}));
+  if(st.state==='denied'||(st.state!=='granted'&&!ask))return null;const d=await window.getScreenDetails();return d.screens.find(x=>x!==d.currentScreen&&!x.isPrimary)||d.screens.find(x=>x!==d.currentScreen)||null}catch(e){return null}}
+async function dispOpen(auto){closeM();cdBtn(0);
+  const sc=await cdScreen(true),feat=sc?`popup,left=${sc.availLeft},top=${sc.availTop},width=${sc.availWidth},height=${sc.availHeight}`:'popup,width=1280,height=800';
+  let w=null;try{w=window.open('','billbex-display',feat)}catch(e){}
+  if(!w){if(auto)cdBtn(1);else toast('Allow pop-ups for billbex.com to open the customer screen');return}
+  let fresh=true;try{fresh=w.location.href==='about:blank'}catch(e){}
+  if(fresh){w.location.replace('/pos#display');if(sc){try{w.moveTo(sc.availLeft,sc.availTop);w.resizeTo(sc.availWidth,sc.availHeight)}catch(e){}}
+    toast(sc?'Customer screen opened on the other monitor. Press F11 on it once for full screen':'Drag the new window to the customer screen and press F11 for full screen')}
+  else if(!auto)toast('The customer screen is already open');
+  setTimeout(()=>{dispCfg();if(view==='sell')dispSend()},900)}
+// When the pop-up was blocked at start-up: one tap opens it (a tap is allowed to open windows).
+function cdBtn(on){let b=document.getElementById('cdbtn');if(!on){if(b)b.remove();return}if(b)return;b=document.createElement('button');b.id='cdbtn';b.className='pri';b.textContent='🖥 Open customer screen';
+  b.style.cssText='position:fixed;right:16px;bottom:16px;z-index:60;padding:12px 18px;border-radius:14px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25)';b.onclick=()=>dispOpen();document.body.appendChild(b)}
+function dispOpenAuto(){if(!CD_AUTO())return;setTimeout(()=>dispOpen(1),1200)}
 function dispSend(done){if(!DISP)return;try{const c=calc(curEbt()),P=id=>S.products.find(x=>x.id===id);DISP.postMessage(done?{t:'done',...done}:{t:'cart',
   lines:cart.map(l=>({n:l.name,q:l.qty,a:R2(l.price*l.qty),u:l.price,m:l.gc?0:mpPrice(P(l.id),l)})),sub:c.sub,d:c.d,tax:c.tax,total:c.total,promos:c.promos||[],member:!!cust,mem:c.mem||0,
   ...(cust?{g:greetTxt(cust)}:{}),...(c.mjoin?{mj:c.mjoin}:{})})}catch(e){}}
@@ -5242,10 +5261,11 @@ const EMP_FN={dclose:()=>canEod(),zOpen:()=>canEod(),prodModal:()=>canEd(),saveP
   const ok=EMP_FN[f]||isAdmin; // a few of these are open to employees with the right access; they check the rest themselves
   window[f]=function(...a){if(!ok()){toast('Admin access needed');return}return o.apply(this,a)}});
 if(/^#billing=ok/.test(location.hash)){setTimeout(()=>toast('Thank you! Your subscription is active.'),1500);history.replaceState(null,'','/pos')}else if(/^#billing=/.test(location.hash))history.replaceState(null,'','/pos');
-if(location.hash==='#display')dispInit();else{
+if(location.hash==='#display'){dispInit();const fs=()=>{try{if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};addEventListener('keydown',fs);addEventListener('pointerdown',fs)}else{
 syncStaff();checkMe();poke();
 render();
 srvInit();
+dispOpenAuto();
   try{const q=new URLSearchParams(location.search),a=q.get('acct');if(a){history.replaceState(null,'',location.pathname);setTimeout(()=>{if(a==='ok'){toast('Connected. Now choose the accounts.');acctModal()}else toast(a==='cancelled'?'Connection cancelled':a==='expired'?'That took too long. Please try connecting again.':'Could not connect. Please try again.')},1500)}}catch(e){}}
 // Phone app: register the service worker and offer an Install button where the browser supports it (Android / desktop Chrome).
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
