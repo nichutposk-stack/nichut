@@ -147,6 +147,22 @@ def main():
         r = pg.evaluate("""()=>{const saved=me;me={n:'Emp Test',role:'emp'};const out={drawer:canDrawer(),disc:canDisc(),edit:canEd(),costs:seeCost(),settings:canSee('settings')};me=saved;return out}""")
         check('A new employee cannot open the drawer, discount, edit items, see costs or settings', not any(r.values()), r)
 
+        # 11. tobacco scan data: off by default, weekly file lists each tobacco line with its deals
+        r = pg.evaluate("""()=>{T.reset();const off=!SCN().on;S.scan={on:1,mf:{altria:1,rai:1,itg:0},loy:1,st:{}};
+            const t=T.item(12,{mf:'altria',um:'pack'});t.bc=['028200003843'];const o=T.item(6);
+            S.promos=[{t:'nfor',cnt:2,p:22,at:'item',v:t.id,on:1,mf:'altria'}];cust=T.customer();S.cust[cust].mc='MEMBER01';add(t.id,2);add(o.id,1);
+            const s=T.payCash();const l=s.lines.find(x=>x.id===t.id);s.returns=[{at:Date.now()+1,lines:[{id:t.id,qty:1}]}];
+            const rows=sdRows('altria',CUR,sdMon(Date.now())),H=SD_HEAD,g=(row,k)=>row[H.indexOf(k)];const a=rows[0]||[],b=rows[1]||[];
+            const out={off,n:rows.length,mf:l.mf,qty:g(a,'Quantity'),ext:g(a,'Extended Price'),mp:g(a,'Multi-pack Flag'),mq:g(a,'Multi-pack Quantity'),mfd:g(a,'Manufacturer Discount'),fin:g(a,'Final Sales Price'),
+              upc:g(a,'UPC'),loy:g(a,'Loyalty ID'),um:g(a,'Unit of Measure'),rq:g(b,'Quantity'),rfin:g(b,'Final Sales Price'),rtype:g(b,'Transaction Type'),other:sdRows('rai',CUR,sdMon(Date.now())).length};
+            let err='';try{setView('reports');RTAB='scan';render();out.tab=!!document.querySelector('#rpbody .kpi');sdModal();sdTag();closeM()}catch(e){err=e.message}out.err=err;
+            S.scan={on:0};render();out.gone=!document.querySelector('.rptabs button[onclick*="scan"]');setView('sell');return out}""")
+        check('Scan data is off until an admin turns it on', r['off'] and r['gone'], r)
+        check('Scan data file: 2 for $22 manufacturer deal, member number, UPC', r['n'] == 2 and r['mf'] == 'altria' and r['qty'] == 2 and r['ext'] == '24.00' and r['mp'] == 'Y' and r['mq'] == 2
+              and r['mfd'] == '2.00' and r['fin'] == '22.00' and r['upc'] == '028200003843' and r['loy'] == 'MEMBER01' and r['um'] == 'Pack' and r['other'] == 0, r)
+        check('Scan data file: a return shows as minus 1', r['rq'] == -1 and r['rfin'] == '-11.00' and r['rtype'] == 'Return', r)
+        check('Scan data report and settings open', r['tab'] and not r['err'], r)
+
         check('No JavaScript errors during the checks', not errors, errors[:5])
         b.close()
     httpd.shutdown()
