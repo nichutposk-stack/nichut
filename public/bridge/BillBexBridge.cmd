@@ -20,7 +20,7 @@ exit /b
 # If it is stopped, Bill Bex starts it again by itself (billbex-bridge: link registered below).
 # ---------------------------------------------------------------------------------------------
 $ErrorActionPreference = 'Stop'
-$Ver  = '1.6'
+$Ver  = '1.7'
 $Port = 17890
 $Dir  = Join-Path $env:APPDATA 'BillBexBridge'
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
@@ -168,6 +168,21 @@ function Sub([string]$v) { return ,($v.Split($US)) }
 $CardTypes = @{ '01' = 'Visa'; '02' = 'Mastercard'; '03' = 'Amex'; '04' = 'Discover'; '05' = 'Diners'; '06' = 'enRoute'; '07' = 'JCB'; '08' = 'RevolutionCard'; '09' = 'Visa Fleet'; '10' = 'Mastercard Fleet'; '11' = 'Fleetone'; '12' = 'Fleetwide'; '13' = 'Fuelman'; '14' = 'Gascard'; '15' = 'Voyager'; '16' = 'Wright Express'; '17' = 'Interac'; '18' = 'CUP'; '99' = 'Other' }
 $EntryModes = @{ '0' = 'Manual'; '1' = 'Swipe'; '2' = 'Contactless'; '3' = 'Scanner'; '4' = 'Chip'; '5' = 'Chip fallback swipe' }
 
+# Scale (1.7): ask a counter scale on a COM port for the weight. Most scales answer 'W' + Enter with a line like '  1.234 LB'.
+function ScaleRead([string]$port, [string]$baud) {
+  if ($port -notmatch '^COM\d{1,3}$') { return @{ ok = $false; error = 'Choose the COM port, for example COM3' } }
+  $bd = 9600; if ($baud -match '^\d{3,6}$') { $bd = [int]$baud }
+  $sp = $null
+  try {
+    $sp = New-Object System.IO.Ports.SerialPort $port, $bd, ([System.IO.Ports.Parity]::None), 8, ([System.IO.Ports.StopBits]::One)
+    $sp.ReadTimeout = 900; $sp.WriteTimeout = 900; $sp.Open(); $sp.DiscardInBuffer(); $sp.Write("W`r")
+    $txt = ''; for ($i = 0; $i -lt 8 -and $txt -notmatch '\d'; $i++) { Start-Sleep -Milliseconds 120; $txt += $sp.ReadExisting() }
+    Start-Sleep -Milliseconds 100; $txt += $sp.ReadExisting()
+  } catch { return @{ ok = $false; error = ('The scale did not answer on ' + $port + ': ' + $_.Exception.Message) } }
+  finally { if ($sp -and $sp.IsOpen) { $sp.Close() } }
+  if ($txt -match '(-?\d+(?:\.\d+)?)\s*(lb|kg|oz|g)?') { $u = 'lb'; if ($matches[2]) { $u = $matches[2].ToLower() }; Log ('Scale ' + $port + ': ' + $matches[1] + ' ' + $u); return @{ ok = $true; w = [double]$matches[1]; u = $u } }
+  return @{ ok = $false; error = 'The scale did not send a weight. Check it is on and set to answer the computer.' }
+}
 function PaxInit([int]$ms = 15000) {
   $r = Ans (Unpack (SendPax (Pack @('A00', $Cfg.ver)) $ms))
   $ok = (Part $r 2) -eq '000000'
@@ -318,6 +333,7 @@ function Handle($client) {
       $pin = $(if ([string]$body.pin -eq '5') { 0x01 } else { 0x00 })
       RawPrint ([string]$body.printer) ([byte[]](0x1B, 0x70, $pin, 0x19, 0xFA)); Log 'Cash drawer opened'; Reply $st 200 @{ ok = $true } $o; return
     }
+    if ($method -eq 'POST' -and $path -eq '/scale') { Reply $st 200 (ScaleRead ([string]$body.port) ([string]$body.baud)) $o; return }
     if ($method -eq 'POST' -and $path -eq '/pax/init') { Reply $st 200 (PaxInit) $o; return }
     if ($method -eq 'POST' -and $path -eq '/pax/detect') { Reply $st 200 (PaxDetect) $o; return }
     if ($method -eq 'POST' -and $path -eq '/pax/sale') {

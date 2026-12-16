@@ -15,7 +15,7 @@ const rawPool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: loca
 const { AsyncLocalStorage } = require('async_hooks');
 const bctx = new AsyncLocalStorage(); // which business this request / job belongs to (see "Businesses" below)
 const rwSql = sql => { const st = bctx.getStore(), b = st && st.b; if (!b || b === 'main') return sql; const s = 't_' + b; let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0;
-  return sql.replace(/\bpos_(docs|img|media|inv|sig|sessions|esl|audit|seq|push|pushsub|appr|scan|timg)\b/g, s + '.pos_$1').replace('pg_advisory_xact_lock(7171)', 'pg_advisory_xact_lock(7171, ' + h + ')'); };
+  return sql.replace(/\bpos_(docs|img|media|inv|sig|sessions|esl|audit|seq|push|pushsub|appr|scan|timg|shop|val)\b/g, s + '.pos_$1').replace('pg_advisory_xact_lock(7171)', 'pg_advisory_xact_lock(7171, ' + h + ')'); };
 const pool = { query: (sql, args) => rawPool.query(rwSql(sql), args), connect: async () => { const c = await rawPool.connect(); return { query: (s, a) => c.query(rwSql(s), a), release: () => c.release() }; } };
 const LEGACY = 'main';
 const biz = () => (bctx.getStore() || {}).b || LEGACY;
@@ -38,7 +38,7 @@ const PUBLIC_FILES = {
   '/icons/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
   '/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
 };
-const DOC_ID = /^pos_(g|cust|gc|cpn|mkt|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2}|K_\d{4}-\d{2}-\d{2}|lot|tasks|Q_\d{4}-\d{2}-\d{2})$/;
+const DOC_ID = /^pos_(g|cust|gc|cpn|mkt|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2}|K_\d{4}-\d{2}-\d{2}|lot|tasks|valh|Q_\d{4}-\d{2}-\d{2})$/;
 let rcptHits = [];
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -2438,6 +2438,7 @@ const routes = {
     if (dup) return { ok: true, seq, dup: true }; // already saved earlier: nothing applied again
     if (who.gUsed && who.gUsed.size) await NOTE.used([...who.gUsed]).catch(() => {});
     wooSoon(); // keep WooCommerce prices and stock up to date after changes
+    if (ops.some(o => o && (o.id === 'pos_g' || String(o.id).startsWith('pos_L_')))) SHOP.later(); if (ops.some(o => o && o.id === 'pos_g')) { const bz = biz(); clearTimeout(valSoon[bz]); valSoon[bz] = setTimeout(() => forEachBiz(() => biz() === bz ? valSnap().catch(() => {}) : null), 5000); } // first value as soon as the report is turned on // and Shopify, if it's connected
     if (priceDocs.length) eslAfterPush(priceDocs); // and the shelf labels
     return { ok: true, seq };
   },
@@ -2628,6 +2629,8 @@ const routes = {
   // Accounting connection (admin): start, status, accounts list, post now, disconnect
   // Tobacco scan data: SFTP logins (kept on the server only), test, download and send the weekly file (see scan.js)
   'POST /api/scan': (req, b, who) => SCAN.route(req, b, who),
+  // Shopify: items and stock to a Shopify shop (see shopify.js)
+  'POST /api/shopify': (req, b, who) => SHOP.route(req, b, who),
   // Phone alerts and asking a manager (see notify.js)
   'POST /api/alerts': (req, b, who) => NOTE.alerts(req, b, who),
   // A member's phone card link, to text or show them (see cardPage)
@@ -3097,6 +3100,29 @@ async function handleReq(req, res) {
 
 server.requestTimeout = 60000; server.headersTimeout = 20000; // slow or stuck connections are closed
 for (const f of [INDEX, SITE]) try { sendPage({ req: { headers: {} }, writeHead() {}, end() {} }, f); } catch (e) {} // warm the page cache
+// Stock value history: once a day, each store's stock value at cost, and how much of it is in items that sold in the last 30 days
+// (moving) or didn't (not moving). Kept 400 days in pos_valh, so Reports › Stock value can show the change over 8 weeks.
+const valSoon = {};
+async function valSnap() {
+  const q = (s, a) => pool.query(s, a), g = (await getDoc(q, 'pos_g')) || {}, tz = (isObj(g.mkt) && g.mkt.tz) || 'America/Los_Angeles';
+  let day; try { day = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); } catch (e) { day = new Date().toISOString().slice(0, 10); }
+  if (!g.valOn) return; // the stock value report is off
+  const h = (await getDoc(q, 'pos_valh')) || {}, d = isObj(h.d) ? h.d : {}; if (d[day]) return;
+  const prods = (Array.isArray(g.products) ? g.products : []).filter(p => isObj(p) && !p.nt), cut = new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 10), out = {};
+  for (const l of (Array.isArray(g.locs) ? g.locs : []).filter(isObj)) {
+    const L = (await getDoc(q, 'pos_L_' + l.id)) || {}, sold = new Set();
+    const r = await q(`SELECT data FROM pos_docs WHERE id LIKE $1 AND right(id, 10) >= $2`, ['pos\\_S\\_' + String(l.id).replace(/[\\_%]/g, '\\$&') + '\\_%', cut]);
+    r.rows.forEach(x => Object.values(isObj(x.data && x.data.sales) ? x.data.sales : {}).forEach(sl => (isObj(sl) && Array.isArray(sl.lines) ? sl.lines : []).forEach(li => { if (isObj(li)) sold.add(li.id); })));
+    let v = 0, mv = 0, u = 0;
+    for (const p of prods) { const st = Number((L.stock || {})[p.id]) || 0; if (st <= 0) continue; const c = st * (Number(p.cost) || 0); v += c; u += st; if (sold.has(p.id)) mv += c; }
+    out[l.id] = { v: Math.round(v * 100) / 100, mv: Math.round(mv * 100) / 100, u };
+  }
+  const keep = Object.keys(d).sort().slice(-399), nd = {}; keep.forEach(k => nd[k] = d[k]); nd[day] = out;
+  await putDoc(q, 'pos_valh', { d: nd });
+}
+setInterval(() => forEachBiz(() => valSnap().catch(e => console.error('stock value', e.message))), 3 * 36e5).unref();
+setTimeout(() => forEachBiz(() => valSnap().catch(e => console.error('stock value', e.message))), 60000).unref();
+const SHOP = require('./shopify')({ pool, getDoc, seal, unseal, biz, audit, ipOf, publicUrl: PUBLIC_URL, forEachBiz });
 const NOTE = require('./notify')({ pool, rawPool, biz, users, audit, ipOf });
 const SCAN = require('./scan')({ pool, getDoc, sendMail, mailOn: () => !!MAIL.key, seal, unseal, privateIp, forEachBiz, audit, ipOf, biz });
 initGlobal().then(() => initDb()).then(() => server.listen(PORT, () => { console.log('Till POS on port ' + PORT); backup.start(rawPool, { sendMail }); }))

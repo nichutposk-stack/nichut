@@ -232,6 +232,29 @@ def main():
             const b=await new Promise(ok=>c.toBlob(ok,'image/png'));const d=await shrinkImg(b,1100,.84);const i=new Image();await new Promise(ok=>{i.onload=ok;i.src=d});S.qpOn=0;const off=qpUse();S.qpOn=1;qpaOpen();const ok=/Quick photo add/.test($('#layer').innerText);closeM();S.qpOn=0;return{jpeg:d.startsWith('data:image/jpeg'),w:i.width,ok,off}}""")
         check('Quick photo add is off until an admin turns it on; then it opens and shrinks the photo', r['off'] is False and r['jpeg'] and r['w'] == 1100 and r['ok'], r)
 
+        # 16. sold by weight, safe drops, importing past sales, stock value
+        r = pg.evaluate("""()=>{T.reset();const it=T.item(2.75);it.wt='lb';it.nt=1;const off={wt:!S.wtOn,drop:!S.dropOn,val:!S.valOn,past:!S.pastOn,shop:!S.shopOn};add(it.id);const byPiece=cart.length===1&&!cart[0].w;cart=[];delete it.wt;
+            const more=(moreMenu.toString().includes('dropOn'));S.wtOn=S.dropOn=S.valOn=S.pastOn=1;return{off,byPiece,more}}""")
+        check('Sold by weight, safe drops, stock value, past sales and Shopify are off until an admin turns them on', all(r['off'].values()) and r['byPiece'], r)
+        r = pg.evaluate("""()=>{T.reset();const it=T.item(2.5);it.na=1;it.wt='lb';it.nt=1;const st0=it.stock;add(it.id);$('#wtw').value='1.5';wtAdd();const l1={...cart[0]};
+            add(it.id);$('#wtw').value='0.5';wtAdd();const l2={...cart[0]};const s=T.payCash();return{p1:l1.price,w1:l1.w,p2:l2.price,w2:l2.w,n:l2.name,lines:cart.length,total:s&&s.sub,stock:it.stock===st0}}""")
+        check('Sold by weight: 1.5 lb at $2.50 = $3.75, another 0.5 lb makes 2 lb = $5.00', r['p1'] == 3.75 and r['w1'] == 1.5 and r['p2'] == 5 and r['w2'] == 2 and '2 lb' in r['n'] and r['total'] == 5 and r['stock'], r)
+        r = pg.evaluate("""()=>{T.reset();const it=T.item(50);add(it.id,4);T.payCash();const before=drawerNow();S.locs.find(l=>l.id===CUR).dropAt=100;const due=dropDue();
+            dropModal();$('#dra').value='150';$('#drb').value='A12';dropSave();const d=DY()[dkey(Date.now())];const after=drawerNow();const due2=dropDue();delete S.locs.find(l=>l.id===CUR).dropAt;
+            return{before,after,due,due2,drop:d.drops&&d.drops[0],cio:(d.cio||[]).slice(-1)[0]}}""")
+        check('Safe drop: $150 comes out of the expected drawer cash, with its bag number', r['due'] and r['after'] == round(r['before'] - 150, 2) and r['drop'] and r['drop']['bag'] == 'A12' and r['cio']['r'].startswith('Safe drop'), r)
+        r = pg.evaluate("""()=>{T.reset();const it=T.item(3);it.bc=['111222333444'];const st0=it.stock,n0=S.sales.length;
+            const rows=[['Date','Receipt','Item','SKU','Qty','Price','Payment'],['03/05/2025 2:15 PM','R100','Whatever name','111222333444','2','3.00','Cash'],['03/05/2025 2:15 PM','R100','Old item not in Bill Bex','','1','4.50','Cash'],['2025-03-06 09:00','R101','Coffee','','1','2.25','Visa'],['bad','R102','x','','1','1','Cash']];
+            PSI={rows,head:rows[0],map:{},fname:'past.csv',loc:CUR};const head=rows[0].map(h=>h.toLowerCase());PS_F.forEach(([k,,,n])=>{PSI.map[k]=head.findIndex(h=>n.includes(h))});
+            const P=pastPlan();pastApply();const imp=S.sales.filter(s=>s.imp);PSI={rows,head:rows[0],map:{...PSI&&PSI.map||{}},fname:'past.csv',loc:CUR};
+            PSI.map={};PS_F.forEach(([k,,,n])=>{PSI.map[k]=head.findIndex(h=>n.includes(h))});const again=pastPlan();const a=imp.find(s=>s.ono==='R100');
+            return{n:P.out.length,bad:P.bad.length,imp:imp.length,again:again.out.length,lines:a&&a.lines.length,matched:a&&a.lines[0].id===it.id,sub:a&&a.sub,day:a&&dkey(a.at),stock:it.stock===st0,pay:(imp.find(s=>s.ono==='R101')||{}).method}}""")
+        check('Past sales: rows become sales by receipt, items matched by barcode, a bad row skipped', r['n'] == 2 and r['bad'] == 1 and r['imp'] == 2 and r['lines'] == 2 and r['matched'] and r['sub'] == 10.5 and r['day'] == '2025-03-05', r)
+        check('Past sales: stock unchanged, card payments read, importing again adds nothing', r['stock'] and r['pay'] == 'card' and r['again'] == 0, r)
+        r = pg.evaluate("""()=>{T.reset();S.products.forEach(p=>{p.L[CUR].stock=0});const a=T.item(5.17);a.cost=2;a.L[CUR].stock=10;const b=T.item(6.17);b.cost=3;b.L[CUR].stock=4;add(a.id,1);T.payCash();
+            const html=rpValue(),t=document.createElement('div');t.innerHTML=html;const bs=[...t.querySelectorAll('.stat b')].map(x=>x.textContent);return{b:bs,m:[money(30),money(18),money(12)],sa:a.L[CUR].stock}}""")
+        check('Stock value: total at cost, moving and not moving', r['b'][0] == r['m'][0] and r['b'][2] == r['m'][1] and r['b'][3] == r['m'][2], r)
+
         check('No JavaScript errors during the checks', not errors, errors[:5])
         b.close()
     httpd.shutdown()

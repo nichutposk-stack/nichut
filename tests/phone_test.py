@@ -13,7 +13,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = os.environ.get('PHONE_TEST_PORT', '3996')
 BASE = f'http://127.0.0.1:{PORT}'
 PUSH_PORT = 18443
-results, pushes = [], []
+SHOP_PORT = 18444
+results, pushes, shop = [], [], []
 
 
 def check(name, ok, info=''):
@@ -40,6 +41,21 @@ class Push(http.server.BaseHTTPRequestHandler):  # a stand-in for Apple's or Goo
     def log_message(self, *a): pass
 
 
+class Shop(http.server.BaseHTTPRequestHandler):  # a stand-in for the Shopify Admin GraphQL API
+    def do_POST(self):
+        n = int(self.headers.get('Content-Length') or 0); j = json.loads(self.rfile.read(n) or b'{}'); q = j.get('query', ''); v = j.get('variables') or {}
+        if self.headers.get('X-Shopify-Access-Token') != 'test-token': out, code = {'errors': 'bad token'}, 401
+        elif 'shop {' in q: out, code = {'data': {'shop': {'name': 'Test shop'}}}, 200
+        elif 'locations(' in q: out, code = {'data': {'locations': {'nodes': [{'id': 'gid://shopify/Location/77', 'name': 'Main shop'}]}}}, 200
+        elif 'productSet' in q:
+            shop.append({'k': 'set', 'path': self.path, 'v': v}); pid = (v.get('id') or {}).get('id') or 'gid://shopify/Product/%d' % (900 + len(shop))
+            out, code = {'data': {'productSet': {'product': {'id': pid, 'variants': {'nodes': [{'id': 'gid://shopify/ProductVariant/1', 'inventoryItem': {'id': 'gid://shopify/InventoryItem/5'}}]}}, 'userErrors': []}}}, 200
+        elif 'inventorySetQuantities' in q: shop.append({'k': 'inv', 'v': v, 'idem': '@idempotent' in q}); out, code = {'data': {'inventorySetQuantities': {'userErrors': []}}}, 200
+        else: out, code = {'errors': [{'message': 'unknown'}]}, 200
+        b = json.dumps(out).encode(); self.send_response(code); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+    def log_message(self, *a): pass
+
+
 def push_server():
     d = tempfile.mkdtemp()
     subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', d + '/k.pem', '-out', d + '/c.pem', '-days', '1', '-subj', '/CN=127.0.0.1'], check=True, capture_output=True)
@@ -53,7 +69,8 @@ def main():
     if not os.environ.get('DATABASE_URL'):
         print('FAIL DATABASE_URL is not set'); sys.exit(1)
     ps = push_server()
-    env = {**os.environ, 'PORT': PORT, 'PGSSL': 'off', 'PUSH_ALLOW_LOCAL': '1', 'NODE_ENV': 'test', 'NODE_TLS_REJECT_UNAUTHORIZED': '0'}
+    ss = http.server.ThreadingHTTPServer(('127.0.0.1', SHOP_PORT), Shop); threading.Thread(target=ss.serve_forever, daemon=True).start()
+    env = {**os.environ, 'PORT': PORT, 'PGSSL': 'off', 'PUSH_ALLOW_LOCAL': '1', 'NODE_ENV': 'test', 'NODE_TLS_REJECT_UNAUTHORIZED': '0', 'SHOPIFY_TEST_URL': f'http://127.0.0.1:{SHOP_PORT}', 'PUBLIC_URL': 'https://billbex.test'}
     srv = subprocess.Popen(['node', os.path.join(ROOT, 'server.js')], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     try:
         for _ in range(60):
@@ -200,10 +217,35 @@ def main():
             check("Tasks: an employee can't mark someone else's task done", r2['other'] is False, r2)
             check('Account: a sale on account from the phone adds to what the customer owes on the server', r and r[0]['m'] == 'acct' and abs((r2['hab'] or 0) - r[0]['a']) < .01, [r, r2])
             check('Quick photo add answers properly even when AI is not set up', r2['ai'] in (200, 400), r2)
+            # Shopify: connect, pick the location, sync an item; the employee can't use it
+            r0 = A.evaluate("async()=>(await api('POST','/api/shopify',{a:'connect',shop:'bb-test.myshopify.com',token:'test-token'})).j")
+            check('Shopify: refused while it is turned off in Settings', 'Turn Shopify on' in (r0.get('error') or ''), r0)
+            r = A.evaluate("""async()=>{const p=S.products.find(p=>p.name==='Phone test item');p.web=1;p.ch=['shopify'];p.img=p.img||'abc';S.shopOn=1;S.valOn=1;save();await new Promise(r=>setTimeout(r,200));await (async()=>{for(let i=0;i<50&&(OBX.length||pushing);i++)await new Promise(r=>setTimeout(r,200))})();await new Promise(r=>setTimeout(r,200));
+              const k=await api('POST','/api/shopify',{a:'connect',shop:'nope.example.com',token:'test-token'});
+              const c=await api('POST','/api/shopify',{a:'connect',shop:'https://bb-test.myshopify.com/admin',token:'test-token'});const l=await api('POST','/api/shopify',{a:'locations'});
+              const st=await api('POST','/api/shopify',{a:'set',loc:CUR,sloc:l.j.locs[0].id,slocName:l.j.locs[0].name});const s0=await api('POST','/api/shopify',{a:'status'});
+              return{bad:k.j.error,c:c.j,locs:l.j.locs,set:st.j,status:s0.j,stock:(p.L[CUR]||{}).stock,id:p.id}}""")
+            check('Shopify: a wrong shop address is refused; the right one connects; locations come from Shopify', r['bad'] and r['c'].get('ok') and r['locs'][0]['name'] == 'Main shop' and r['set'].get('ok'), r)
+            check('Shopify: the access token never comes back to the browser', 'test-token' not in json.dumps(r['status']) and r['status'].get('shop') == 'bb-test.myshopify.com', r['status'])
+            wait(lambda: A.evaluate("OBX.length===0&&!pushing"), 20); time.sleep(1)
+            r2 = A.evaluate("async()=>(await api('POST','/api/shopify',{a:'sync'})).j")
+            r['stock'] = A.evaluate("async id=>{const d=await api('GET','/api/docs?since=0');const L=(d.j.docs||[]).find(x=>x.id==='pos_L_'+CUR);return L&&L.data.stock[id]}", r['id'])
+            sets = [x for x in shop if x['k'] == 'set']; invs = [x for x in shop if x['k'] == 'inv']
+            inp = sets[-1]['v']['input'] if sets else {}
+            check('Shopify: sync sends the item with its price, SKU and picture', r2.get('last', {}).get('ok') and len(sets) == 1 and inp.get('status') == 'ACTIVE' and inp['variants'][0]['sku'] == 'POS-%d' % r['id'] and inp['files'][0]['originalSource'].startswith('https://billbex.test/img/') and '/admin/api/' in sets[0]['path'], [r2, sets[-1:] ])
+            check('Shopify: stock is set at the chosen location, once', len(invs) == 1 and invs[0]['idem'] and invs[0]['v']['input']['quantities'][0]['locationId'] == 'gid://shopify/Location/77' and invs[0]['v']['input']['quantities'][0]['quantity'] == r['stock'], invs)
+            r3 = A.evaluate("async()=>(await api('POST','/api/shopify',{a:'sync'})).j")
+            check('Shopify: nothing changed, so nothing is sent again', r3['last']['same'] == 1 and r3['last']['sent'] == 0 and len([x for x in shop if x['k'] == 'set']) == 1, r3)
+            A.evaluate("()=>{const p=S.products.find(p=>p.name==='Phone test item');p.ch=[];save()}"); wait(lambda: A.evaluate("OBX.length===0&&!pushing"), 20); time.sleep(1)
+            r4 = A.evaluate("async()=>(await api('POST','/api/shopify',{a:'sync'})).j"); sets = [x for x in shop if x['k'] == 'set']
+            check('Shopify: an item taken off Shopify is set to draft there, not deleted', r4['last']['drafts'] == 1 and sets[-1]['v']['input']['status'] == 'DRAFT' and sets[-1]['v']['id']['id'].startswith('gid://shopify/Product/'), [r4, sets[-1:]])
+            r5 = E.evaluate("async()=>(await api('POST','/api/shopify',{a:'status'})).status")
+            check('Shopify: employees are refused', r5 == 403, r5)
+            check('Stock value: the server keeps a daily value per store', wait(lambda: A.evaluate("async()=>{const d=await api('GET','/api/docs?since=0');const v=(d.j.docs||[]).find(x=>x.id==='pos_valh');const t=v&&v.data.d&&v.data.d[dkey(Date.now())];return !!(t&&t[CUR]&&t[CUR].v>0)}"), 70))
             check('No JavaScript errors', not errs, errs[:3])
             b.close()
     finally:
-        srv.terminate(); ps.shutdown()
+        srv.terminate(); ps.shutdown(); ss.shutdown()
         try: out = srv.communicate(timeout=5)[0].decode(errors='replace')
         except Exception: out = ''
         if any(not ok for _, ok in results): print(out[-3000:])
