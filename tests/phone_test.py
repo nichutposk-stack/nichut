@@ -190,7 +190,7 @@ def main():
             wait(lambda: E.evaluate("!!(S.tasks&&S.tasks.tama1)&&!!(S.cust['5550002222']&&S.cust['5550002222'].ha)"), 25)
             r = E.evaluate("""async()=>{const c=document.createElement('canvas');c.width=400;c.height=300;c.getContext('2d').fillRect(0,0,400,300);TKD={k:'tama1',img:c.toDataURL('image/jpeg',.7)};await tkSave();try{closeM()}catch(e){}
               S.tasks.town1.log={once:{by:'Ama',at:Date.now(),st:'done'}};save();
-              cart=[];disc={type:'%',val:0};cust='5550002222';add(TID,1);payModal();haPay();finish();try{closeM()}catch(e){}return S.sales[S.sales.length-1].pays}""")
+              cart=[];disc={type:'%',val:0};cust='5550002222';add(S.products.find(p=>p.name==='Phone test item').id,1);payModal();haPay();finish();try{closeM()}catch(e){}return S.sales[S.sales.length-1].pays}""")
             wait(lambda: E.evaluate("OBX.length===0&&!pushing"), 20); time.sleep(1)
             r2 = A.evaluate("""async()=>{const d=await api('GET','/api/docs?since=0');const T=(d.j.docs||[]).find(x=>x.id==='pos_tasks'),C=(d.j.docs||[]).find(x=>x.id==='pos_cust');const t=T&&T.data.t;
               const x=t&&t.tama1&&t.tama1.log&&t.tama1.log.once;let img=0;if(x&&x.img)img=await fetch('/api/taskimg?id='+x.img,{headers:{Authorization:'Bearer '+stok}}).then(r=>r.headers.get('content-type'));
