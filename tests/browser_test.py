@@ -209,7 +209,7 @@ def main():
             Object.keys(TC()).forEach(k=>{if(TC()[k].by===me.n)delete TC()[k]});const before=Object.keys(TC()).length;
             fake(47.62,-122.3);await clockInGeo();await new Promise(r=>setTimeout(r,50));const far=Object.keys(TC()).length-before;closeM();
             fake(47.6005,-122.3);await clockInGeo();await new Promise(r=>setTimeout(r,50));const sh=Object.values(TC()).find(s=>s.by===me.n&&!s.out);
-            delete L.geo;setView('sell');return{today:/Sales so far/.test(html)&&/\$14\.00/.test(html),far,near:sh&&sh.g,d:Math.round(geoDist({lat:47.6,lng:-122.3},{lat:47.62,lng:-122.3}))}}""")
+            delete L.geo;setView('sell');return{today:/Sales so far/.test(html)&&/[$]14[.]00/.test(html),far,near:sh&&sh.g,d:Math.round(geoDist({lat:47.6,lng:-122.3},{lat:47.62,lng:-122.3}))}}""")
         check('Today shows the sales so far', r['today'], r)
         check('Clock in by location: 2 km away is refused, 55 m away clocks in', r['far'] == 0 and r['near'] and r['near']['ok'] == 1 and r['near']['d'] < 100 and 2200 < r['d'] < 2250, r)
 
