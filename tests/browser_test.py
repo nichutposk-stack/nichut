@@ -163,6 +163,46 @@ def main():
         check('Scan data file: a return shows as minus 1', r['rq'] == -1 and r['rfin'] == '-11.00' and r['rtype'] == 'Return', r)
         check('Scan data report and settings open', r['tab'] and not r['err'], r)
 
+        # 12. lottery: receive a pack by barcode, activate, count, sold out, rung up, payout, report
+        r = pg.evaluate("""async()=>{T.reset();const W=ms=>new Promise(r=>setTimeout(r,ms));S.lot={on:1,comm:5,ocomm:5,dir:'up',gd:4,pd:6,bins:{[CUR]:10},games:{'123':{n:'Lucky 7s',p:5,sz:30}},books:{}};
+            LLOC=CUR;lotPacks();lotRecvScan('0123004567');const ids=Object.keys(LOT().books),id=ids[0],b0=LOT().books[id];
+            lotAct(id);$('#labin').value='1';$('#las0').value='0';lotActGo(id,0);const st=LOT().books[id].st;
+            LCN=null;lotCountV();lotScanTo('0123004567012');const scanned=LCN.t[id];LCN.t[id]='7';lotSave();await W(5);
+            const c1=Object.values(LOTC()).sort((a,b)=>a.at-b.at)[0],s1=lotCountSold(c1);
+            lotBook(id,{st:'out',out:Date.now()});await W(5);LCN=null;lotCountV();lotSave();const c2=Object.values(LOTC()).sort((a,b)=>b.at-a.at)[0],s2=lotCountSold(c2);
+            lotItems();const it=S.products.find(p=>p.name==='Scratch $5');it.na=1;cust=T.customer();add(it.id,7);const sale=T.payCash();
+            const d=DY()[dkey(Date.now())]=DY()[dkey(Date.now())]||{};(d.cio=d.cio||[]).push({at:Date.now(),by:'Owner',t:'out',a:20,r:'Lottery payout'});
+            const D=lotDays(CUR,dkey(Date.now()),dkey(Date.now()))[0];let err='';try{LTAB='report';lotReport();LTAB='set';lotSet();closeM()}catch(e){err=e.message}
+            return{n:ids.length,g:b0.g,pk:b0.pk,st,scanned,s1,s2,sc:D.sc,rs:D.rs,po:D.po,tax:sale.tax,pts:sale.ptsE||0,err}}""")
+        check('Lottery: a pack is received from its barcode and activated', r['n'] == 1 and r['g'] == '123' and r['pk'] == '4567' and r['st'] == 'act', r)
+        check('Lottery: scanning a ticket reads its number', r['scanned'] == '12', r)
+        check('Lottery: count of ticket 7 = 7 sold, $35; sold out counts the other 23', r['s1'] == {'n': 7, 'amt': 35} and r['s2'] == {'n': 23, 'amt': 115}, r)
+        check('Lottery report: $150 by count, $35 rung up, $20 payout', r['sc'] == 150 and r['rs'] == 35 and r['po'] == 20 and not r['err'], r)
+        check('Lottery items have no tax and earn no points', r['tax'] == 0 and r['pts'] == 0, r)
+
+        # 13. moving from another POS: a Square-style item file, an Excel file, gift cards
+        r = pg.evaluate("""()=>{T.reset();const rows=[['Token','Item Name','Variation Name','SKU','Category','Price','Current Quantity Main','GTIN','Default Unit Cost'],
+              ['a','Latte','Small','LAT-S','Coffee','4.50','','','1.10'],['b','Latte','Large','LAT-L','Coffee','5.25','','','1.40'],['c','Granola Bar','Regular','','Snacks','2.00','24','12345678905','0.80']];
+            invTake(rows,'square.csv');const m={...IMM.map};invPlan(invRemap(),'square.csv');const plan=IMP.plan.length;invApply();
+            const s=S.products.find(p=>p.name==='Latte Small'),g=S.products.find(p=>p.name==='Granola Bar');
+            return{m,plan,s:s&&{vg:s.vg,vn:s.vn,base:s.base,cost:s.cost,cat:s.cat,bc:s.bc},g:g&&{bc:g.bc,stock:g.stock,base:g.base}}}""")
+        check('Square item file: columns matched by themselves', r['m']['name'] == 1 and r['m']['vn'] == 2 and r['m']['price'] == 5 and r['m']['stock'] == 6 and r['m']['bc'] == 7 and r['m']['cost'] == 8 and r['m']['cat'] == 4, r)
+        check('Square item file: sizes become a variant group, prices and costs come in', r['plan'] == 3 and r['s'] and r['s']['vg'] == 'Latte' and r['s']['vn'] == 'Small' and r['s']['base'] == 4.5 and r['s']['cost'] == 1.1 and r['s']['cat'] == 'Coffee' and r['s']['bc'] == ['LAT-S'], r)
+        check('Square item file: barcode, stock and "Regular" handled', r['g'] and r['g']['bc'] == ['012345678905'] and r['g']['stock'] == 24 and r['g']['base'] == 2, r)
+        import base64, io, zipfile
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+            z.writestr('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>')
+            z.writestr('xl/workbook.xml', '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Items" sheetId="1" r:id="rId1"/></sheets></workbook>')
+            z.writestr('xl/_rels/workbook.xml.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="x" Target="worksheets/items.xml"/></Relationships>')
+            z.writestr('xl/sharedStrings.xml', '<?xml version="1.0"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Name</t></si><si><t>Price</t></si><si><t>Barcode</t></si><si><t>Iced Tea</t></si></sst>')
+            z.writestr('xl/worksheets/items.xml', '<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="D1" t="s"><v>2</v></c></row><row r="2"><c r="A2" t="s"><v>3</v></c><c r="B2"><v>3.5</v></c><c r="D2"><v>28200003843</v></c></row></sheetData></worksheet>')
+        b64 = base64.b64encode(buf.getvalue()).decode()
+        r = pg.evaluate("""async(b)=>{const u=Uint8Array.from(atob(b),c=>c.charCodeAt(0));return await xlsxRows(u.buffer)}""", b64)
+        check('Excel (.xlsx) file is read, with an empty column kept in place', r == [['Name', 'Price', '', 'Barcode'], ['Iced Tea', '3.5', '', '28200003843']], r)
+        r = pg.evaluate("""()=>{GCI={rows:[['Card Number','Balance'],['GC 1001','25.00'],['GC-1002','$10'],['x','5']],head:['Card Number','Balance'],c:0,b:1,fname:'g.csv',kind:'gift'};const P=gcImpPlan();gcImpApply();return{n:P.out.length,bad:P.bad.length,a:S.gc['GC1001']&&S.gc['GC1001'].bal,b:S.gc['GC-1002']&&S.gc['GC-1002'].bal}}""")
+        check('Gift card balances import', r['n'] == 2 and r['bad'] == 1 and r['a'] == 25 and r['b'] == 10, r)
+
         check('No JavaScript errors during the checks', not errors, errors[:5])
         b.close()
     httpd.shutdown()

@@ -640,6 +640,7 @@ function parts(X){
   X.sales.forEach(s=>{const d='pos_S_'+(s.loc||L0)+'_'+dkey(s.at);(P[d]=P[d]||{sales:{}}).sales[s.id]=s});
   Object.entries(X.cnth||{}).forEach(([k,c])=>{const{d,...r}=c,id='pos_K_'+(d||dkey(c.at));(P[id]=P[id]||{c:{}}).c[k]=r});
   Object.entries(X.tc||{}).forEach(([k,s])=>{const{d,...r}=s,id='pos_T_'+(d||dkey(s.in));(P[id]=P[id]||{sh:{}}).sh[k]=r});
+  P.pos_lot=X.lot||{};Object.entries(X.lotc||{}).forEach(([k,c])=>{const{d,...r}=c,id='pos_Q_'+(d||dkey(c.at));(P[id]=P[id]||{c:{}}).c[k]=r});
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
@@ -649,6 +650,7 @@ function fromDocs(docs){
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id];const r=ro[p.id];if(r&&r.rp>=0){p.L[l.id].rp=r.rp;if(r.up>r.rp)p.L[l.id].up=r.up}});
     X.dl[l.id]=nn(d.dl);(d.pos||[]).forEach(o=>X.pos.push({...o,loc:l.id}));Object.entries(nn(d.adj)).forEach(([k,a])=>{if(a&&Array.isArray(a.lines))X.adj[k]={...a,loc:l.id}});X.exb[l.id]=nn(d.ex)});
   for(const id in D){const t=id.match(/^pos_K_(\d{4}-\d{2}-\d{2})$/);if(t)Object.entries(nn(D[id].c)).forEach(([k,v])=>{if(v&&Array.isArray(v.lines))X.cnth[k]={...v,d:t[1]}})}
+  X.lot=nn(D.pos_lot);X.lotc={};for(const id in D){const t=id.match(/^pos_Q_(\d{4}-\d{2}-\d{2})$/);if(t)Object.entries(nn(D[id].c)).forEach(([k,v])=>{if(v&&v.loc&&v.t)X.lotc[k]={...v,d:t[1]}})}
   for(const id in D){const t=id.match(/^pos_T_(\d{4}-\d{2}-\d{2})$/);if(t)Object.entries(nn(D[id].sh)).forEach(([k,v])=>{if(v&&v.by)X.tc[k]={...v,d:t[1]}})}
   for(const id in D){const m=id.match(/^pos_S_(.+)_(\d{4}-\d{2}-\d{2})$/);if(m&&X.locs.find(l=>l.id===m[1]))Object.values(nn(D[id].sales)).forEach(s=>X.sales.push({...s,loc:m[1]}))}
   X.sales.sort((a,b)=>a.at-b.at);X.receiptNo=Math.max(1000,...X.sales.map(s=>s.no||0));
@@ -2219,7 +2221,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
    <span class="mute" style="font-size:13px">Auto sign-out: how long a register can sit without a tap or key press before Bill Bex signs the person out. Shorter is safer on a shared counter.</span></div>
    ${setCard('Add, delete or copy prices between stores','Add a new store, remove one, or make one store\'s prices match another.','<button onclick="locModal()">Manage stores</button>')}
    ${srvOn()?setCard('Tills (devices)','Link each computer to its store so employees always sell from the right store.','<button onclick="devModal()">Devices (tills)</button>'):''}`;
-  else if(SETTAB==='items')body=setCard('Selling when stock shows 0',NEG_OK()?'Allowed. The sale always goes through, stock can go below zero, and the item shows under <b>Needs a count</b> on the Inventory page.':'Not allowed. The Register won\'t sell an item once Bill Bex shows none left.',`<label class="chk"><input type="checkbox" style="width:auto" ${NEG_OK()?'checked':''} onchange="if(this.checked)delete S.negOff;else S.negOff=1;stage();render()"> Allow</label>`)+setCard('Categories','The tabs on the Register and the order they show in. '+catList().length+' categories.','<button onclick="catModal()">Categories</button>')
+  else if(SETTAB==='items')body=setCard('Lottery',LOT().on?'<b>On.</b> '+Object.values(LOT().books).filter(b=>b.st==='act').length+' packs in the bins. Cashiers use Register › More › Lottery.':'Off. Track scratch ticket packs and bins, the end of day count, lottery rung up, payouts and what you owe the lottery.','<button onclick="LTAB=\'set\';lotSet()">Lottery</button>')+setCard('Selling when stock shows 0',NEG_OK()?'Allowed. The sale always goes through, stock can go below zero, and the item shows under <b>Needs a count</b> on the Inventory page.':'Not allowed. The Register won\'t sell an item once Bill Bex shows none left.',`<label class="chk"><input type="checkbox" style="width:auto" ${NEG_OK()?'checked':''} onchange="if(this.checked)delete S.negOff;else S.negOff=1;stage();render()"> Allow</label>`)+setCard('Categories','The tabs on the Register and the order they show in. '+catList().length+' categories.','<button onclick="catModal()">Categories</button>')
    +setCard('Tags','Group items across categories for filters, bulk edits and promotions.','<button onclick="tagModal()">Tags</button>')
    +setCard('Suppliers','Who you buy from, with email and phone for purchase orders. '+Object.keys(S.sup||{}).length+' suppliers.','<button onclick="supModal()">Suppliers</button>');
   else if(SETTAB==='sales')body=`<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">End of day approval</h3>
@@ -2241,7 +2243,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
    +setCard('Card sales on registers without the card machine',S.cardOnlyTerm?'Blocked. Cards can only be taken on registers connected to the card machine.':'Allowed, but the cashier must key the amount into the card machine and tick that it was approved. Shown in Reports › Payments so you can check them against the batch.',`<label class="chk"><input type="checkbox" style="width:auto" ${S.cardOnlyTerm?'checked':''} onchange="if(this.checked)S.cardOnlyTerm=1;else delete S.cardOnlyTerm;stage();render()"> Only take cards through the connected card machine</label>`);
   else if(SETTAB==='labels')body=(srvOn()?eslPanel():'')+setCard('Online selling','WooCommerce, Uber Eats and DoorDash.','<button onclick="onlineModal()">Online selling</button>');
   else if(SETTAB==='account')body=acctPanel()+secPanel();
-  else if(SETTAB==='data')body=(srvOn()?setCard('Download a backup','A copy of all your Bill Bex data. Keep one before big changes.','<button onclick="srvExport()">Download a backup</button>'):'')
+  else if(SETTAB==='data')body=setCard('Moving from another POS','Bring in items, customers and gift card balances from KORONA, Square, Clover or any POS, from CSV or Excel files.','<button onclick="switchModal()">Move to Bill Bex</button>')+(srvOn()?setCard('Download a backup','A copy of all your Bill Bex data. Keep one before big changes.','<button onclick="srvExport()">Download a backup</button>'):'')
    +`<div class="panel" style="display:flex;flex-direction:column;gap:8px;border-color:color-mix(in srgb,var(--bad) 40%,var(--line))"><h3 style="margin:0;color:var(--bad)">Delete data</h3><span class="mute" style="font-size:13px">Permanent. Download a backup first.</span><div><button style="color:var(--bad);border-color:var(--bad)" onclick="rpClear()">Delete sales history…</button></div></div>`;
   return`<div class="top"><div><div class="mute">Back office</div><h2>Settings</h2></div></div>
   <div class="setwrap"><div class="setnav" role="tablist" aria-label="Settings sections">${secs.map(([k,t])=>`<button class="sn${k===SETTAB?' on':''}" role="tab" aria-selected="${k===SETTAB}" onclick="setTab('${k}')">${t}</button>`).join('')}</div>
@@ -2368,6 +2370,7 @@ function moreMenu(){modal(`<b>More</b>
    <button onclick="gcSell()"><i>🎁</i><span>Sell a gift card</span></button>
    <button onclick="gcCheck()"><i>🔎</i><span>Gift card balance</span></button>
    <button onclick="cioModal()"><i>💵</i><span>Cash in / out</span></button>
+   ${LOT().on?`<button onclick="lotOpen('count')"><i>🎟</i><span>Lottery</span></button>`:''}
    ${canDrawer()?`<button onclick="drawerOpen(1)"><i>🗄</i><span>Open cash drawer</span></button>`:''}
    ${canEd()?`<button onclick="regNewItem()"><i>➕</i><span>Add a new item</span></button>`:''}
    ${isAdmin()||empRcv()?`<button onclick="closeM();rcvOpen()"><i>📦</i><span>Receive stock</span></button>`:''}
@@ -2631,7 +2634,7 @@ function cioModal(t){t=t||'out';modal(`<b>Cash in / out</b><span class="mute">Mo
   <div class="two"><button class="${t==='out'?'pri':''}" onclick="cioModal('out')">Cash out</button><button class="${t==='in'?'pri':''}" onclick="cioModal('in')">Cash in</button></div>
   <label class="f" for="cioa">Amount</label><input id="cioa" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00">
   <label class="f" for="cior">Reason</label><input id="cior" placeholder="${t==='out'?'e.g. Paid delivery driver':'e.g. Change top-up'}">
-  <div class="quick">${(t==='out'?['Paid supplier','Bank deposit','Store supplies']:['Change top-up','Float added']).map(x=>`<button onclick="$('#cior').value='${x}'">${x}</button>`).join('')}</div>
+  <div class="quick">${(t==='out'?[...(LOT().on?['Lottery payout']:[]),'Paid supplier','Bank deposit','Store supplies']:['Change top-up','Float added']).map(x=>`<button onclick="$('#cior').value='${x}'">${x}</button>`).join('')}</div>
   <button class="pri big" onclick="cioSave('${t}')">Save</button><button onclick="closeM()">Cancel</button>`);$('#cioa').focus()}
 function cioSave(t){const a=R2($('#cioa').value),r=($('#cior').value||'').trim();if(!(a>0)){toast('Enter the amount');return}if(!r){toast('Enter a reason');return}
   const d=DY()[dkey(Date.now())]=DY()[dkey(Date.now())]||{};(d.cio=d.cio||[]).push({at:Date.now(),by:cashier,t,a,r:r.slice(0,80)});save();closeM();drawerOpen();toast('Cash '+t+' of '+money(a)+' saved')}
@@ -2897,7 +2900,7 @@ const pcCount=(x,lines)=>lines.reduce((a,l)=>a+(!l.gc&&pcHit(x,l.id)?l.qty:0),0)
 /* ---- points boosts (S.loy.bx): extra points on a category, on chosen weekdays and dates ---- */
 const BXS=()=>(LOY().bx||[]).filter(x=>x&&x.cat&&(+x.x||0)>1);
 const bxOn=(x,t)=>{const k=dkey(t);if(x.from&&k<x.from)return false;if(x.to&&k>x.to)return false;return!(Array.isArray(x.days)&&x.days.length)||x.days.includes(new Date(t).getDay())};
-const bxFor=(id,t)=>{const p=pById(id);if(!p)return 1;let m=1;BXS().forEach(x=>{if((x.cat==='*'||p.cat===x.cat)&&bxOn(x,t))m=Math.max(m,+x.x)});return m};
+const bxFor=(id,t)=>{const p=pById(id);if(!p)return 1;if(lotItem(p))return 0;let m=1;BXS().forEach(x=>{if((x.cat==='*'||p.cat===x.cat)&&bxOn(x,t))m=Math.max(m,+x.x)});return m};
 const bxToday=()=>BXS().filter(x=>bxOn(x,Date.now()));
 const bxName=x=>x.n||(x.x+'x points on '+(x.cat==='*'?'everything':x.cat));
 // what points are earned on: each line after discounts (no tax, no gift cards), times its boost
@@ -3054,14 +3057,14 @@ const CI_F=[['phone','Mobile number',['phone','mobile','cell','mobile phone','ph
   ['spent','Total spent',['total spent','spent','lifetime spend','lifetime value','total sales','total spend','sales','lifetime sales','amount spent']],['visits','Visits',['visits','visit count','orders','number of orders','order count','transactions','total visits','purchases']],['lv','Last visit',['last visit','last purchase','last order','last seen','last sale','last visited','last transaction']]];
 let CI=null;
 function custImport(){modal(`<b>Import or export customers</b>
-  <span class="mute">Moving from another POS? Export your customers there as a CSV file (most systems have Customers › Export), then choose it here. Points, total spent and visits come across, so customers keep their rewards${TIERS().length?' and member level':''}.</span>
-  <label class="btn" style="display:block"><input type="file" accept=".csv,text/csv,.txt" style="display:none" onchange="custRead(this)"><span style="display:block;text-align:center;border:2px dashed var(--line);border-radius:12px;padding:18px;cursor:pointer">📄 Choose a CSV file</span></label>
+  <span class="mute">Moving from another POS? Export your customers there as a CSV or Excel file (most systems have Customers › Export), then choose it here. Points, total spent and visits come across, so customers keep their rewards${TIERS().length?' and member level':''}.</span>
+  <label class="btn" style="display:block"><input type="file" accept="${FILE_ACCEPT}" style="display:none" onchange="custRead(this)"><span style="display:block;text-align:center;border:2px dashed var(--line);border-radius:12px;padding:18px;cursor:pointer">📄 Choose a CSV or Excel file</span></label>
   <span class="mute" style="font-size:13px">Customers are matched by mobile number. Imported customers are <b>not</b> signed up for texts or emails, even if they were in your old system: the law needs their own confirmation, so they sign up again at the till or with your join link. Their points and level are kept.</span>
   <div class="two"><button onclick="custTemplate()">Download a template</button><button onclick="custExport()">Download all customers</button></div><button onclick="closeM()">Cancel</button>`)}
-function custRead(inp){const f=inp.files&&inp.files[0];if(!f)return;if(f.size>15e6){toast('That file is too big (15 MB max)');return}const r=new FileReader();r.onload=()=>{try{const rows=csvParse(String(r.result));if(rows.length<2){toast('The file has no rows');return}
-  const head=rows[0].map(h=>h.trim().toLowerCase().replace(/[_\-]+/g,' ').replace(/\s+/g,' ')),map={};CI_F.forEach(([k,,names])=>{map[k]=head.findIndex(h=>names.includes(h))});
+function custRead(inp){const f=inp.files&&inp.files[0];if(!f)return;if(f.size>15e6){toast('That file is too big (15 MB max)');return}readTable(f).then(rows=>{if(rows.length<2){toast('The file has no rows');return}
+  rows=rows.map(r=>r.map(String));const head=rows[0].map(h=>h.trim().toLowerCase().replace(/[_\-]+/g,' ').replace(/\s+/g,' ')),map={};CI_F.forEach(([k,,names])=>{map[k]=head.findIndex(h=>names.includes(h))});
   if(map.phone<0){const i=head.findIndex(h=>/phone|mobile|cell/.test(h));if(i>=0)map.phone=i}
-  CI={rows,head:rows[0],map,dup:'max',name:f.name};custMap()}catch(e){toast('Could not read that file')}};r.readAsText(f)}
+  CI={rows,head:rows[0],map,dup:'max',name:f.name};custMap()}).catch(e=>toast(e&&e.message&&/xls|Excel/.test(e.message)?e.message:'Could not read that file'))}
 const ciNum=v=>{const n=parseFloat(String(v||'').replace(/[$,\s]/g,''));return Number.isFinite(n)?n:0};
 function ciDate(v){v=String(v||'').trim();if(!v)return'';let m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
   m=/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/.exec(v);if(m){let y=+m[3];if(y<100)y+=y>(new Date().getFullYear()%100)?1900:2000;return y+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0')}
@@ -3404,10 +3407,10 @@ function csvParse(t){t=t.replace(/^﻿/,'');const d=(t.split('\n')[0].match(/;/g
   row.push(f);if(row.some(x=>x.trim()))out.push(row);return out}
 let IMP=null;
 function invImport(){modal(`<b>Import inventory</b><span class="mute">Use a CSV file, for example one exported from Bill Bex and edited in Excel (File › Save as › CSV). Items are matched by <b>id</b>, then <b>barcode</b>, then <b>name</b>. New names become new items.</span>
-  <label class="btn" style="display:block"><input type="file" accept=".csv,text/csv,.txt" style="display:none" onchange="invRead(this)"><span style="display:block;text-align:center;border:2px dashed var(--line);border-radius:12px;padding:18px;cursor:pointer">📄 Choose a CSV file</span></label>
+  <label class="btn" style="display:block"><input type="file" accept="${FILE_ACCEPT}" style="display:none" onchange="invRead(this)"><span style="display:block;text-align:center;border:2px dashed var(--line);border-radius:12px;padding:18px;cursor:pointer">📄 Choose a CSV or Excel file</span></label>
   <span class="mute" style="font-size:13px">Columns Bill Bex understands: name, category, price, cost, stock, barcode, supplier, tags, and the rest from the export. Only the columns in your file are changed. Common names work too (item, product, qty, quantity, UPC, SKU, retail, unit cost).</span>
   <div class="two"><button onclick="invTemplate()">Download a template</button><button onclick="invExport()">Download current inventory</button></div><button onclick="closeM()">Cancel</button>`)}
-function invRead(inp){const f=inp.files&&inp.files[0];if(!f)return;if(f.size>5e6){toast('That file is too big (5 MB max)');return}const r=new FileReader();r.onload=()=>{try{invPlan(csvParse(String(r.result)),f.name)}catch(e){toast('Could not read that file')}};r.readAsText(f)}
+// invRead: see Moving from another POS (reads CSV and Excel, then matches the columns)
 function invPlan(rows,fname){if(rows.length<2){toast('The file has no rows');return}
   const head=rows[0].map(h=>h.trim().toLowerCase()),col=(...names)=>{for(const n of names){const i=head.indexOf(n);if(i>=0)return i}return -1};
   const C={id:col('id'),name:col('name','item','item name','product','product name','description','title'),cat:col('category','department','dept','type'),vg:col('variant_group','variant group'),vn:col('variant','flavour','flavor','size'),sup:col('supplier','vendor'),tags:col('tags','tag'),
@@ -4081,6 +4084,223 @@ function rpScan(){if(srvOn()&&isAdmin()&&Date.now()-SDSL>60000){SDSL=Date.now();
     return`<div class="panel kpi"><span class="mute">${esc(SDN(m[0]))}</span><b>${u} units</b><span class="mute" style="font-size:12px">${tx} sale${tx===1?'':'s'} · ${money(amt)} sold${mfd>.004?' · '+money(mfd)+' manufacturer-paid':''}</span>
      <button ${r.length?'':'disabled'} onclick="sdDl('${m[0]}','${loc}','${wk}')">⬇ Download file</button>${srvOn()&&SDS&&SDS.cfg[m[0]]?`<button onclick="sdSend('${m[0]}','${loc}','${wk}')">Send by SFTP now</button>`:''}${(()=>{const x=srvOn()&&sdSent(m[0],loc,wk),f=srvOn()&&sdFail(m[0],loc,wk);return x?`<span style="font-size:12px;color:var(--ok,green)">Sent ${new Date(x.at).toLocaleString()} (${esc(x.why||'')})</span>`:f?`<span class="low" style="font-size:12px">Not sent yet: ${esc(f.err||'')}</span>`:''})()}<span class="mute" style="font-size:12px">${dl?'Downloaded '+new Date(dl.at).toLocaleDateString()+(dl.by?' by '+esc(dl.by):''):r.length?'Not downloaded yet':'No sales this week'}</span></div>`}).join('')}</div>
   <span class="mute" style="font-size:12px">Each file lists every ${esc(locName(loc))} sale, return and refund for that manufacturer from Monday to Sunday, line by line, with the UPC, price paid, multi-pack and manufacturer deals, buydowns (from Settings › Rebates), loyalty and store discounts, and whether the ID was checked. Upload it to your scan data provider each week. Sales made before the item was tagged use the item's tag now.</span>`}
+
+/* ---- Lottery (scratch tickets and online lottery). S.lot (saved in pos_lot): settings, games, and packs.
+   S.lotc: counts, saved by day in pos_Q_<day>: {loc, at, by, t: {packId: next ticket number, or 'end' when sold out}, os: online sales and oc: online cashes from the
+   lottery terminal's daily report, note}. Scratch tickets sold = the change in ticket numbers between counts, times the ticket price.
+   Rung-up lottery sales are register items tagged lottery-scratch or lottery-online; prizes paid in cash are Cash out with the reason "Lottery payout".
+   Settings, games and returns are admin only; any cashier can receive and activate packs, mark a pack sold out, and save a count. ---- */
+const LOT=()=>{const x=S.lot||{};return{on:x.on?1:0,comm:+x.comm>=0?+x.comm:5,ocomm:+x.ocomm>=0?+x.ocomm:5,dir:x.dir==='down'?'down':'up',gd:+x.gd||4,pd:+x.pd||6,bins:x.bins||{},games:x.games||{},books:x.books||{}}};
+const lotG=b=>LOT().games[b.g]||{n:'Game '+b.g,p:0,sz:0};
+const lotS0=b=>{const g=lotG(b);return LOT().dir==='up'?0:Math.max(0,(+g.sz||1)-1)};
+const lotEnd=b=>LOT().dir==='up'?(+lotG(b).sz||0):-1;
+const lotSold=(b,a,c)=>{const v=c==='end'?lotEnd(b):+c;return Math.max(0,LOT().dir==='up'?v-a:a-v)};
+const LOTC=()=>S.lotc=S.lotc||{};
+const lotCounts=loc=>Object.entries(LOTC()).filter(([k,c])=>c&&c.loc===loc).map(([k,c])=>({k,...c})).sort((a,b)=>a.at-b.at);
+// ticket number a pack was at just before time t (its start number if it was never counted)
+function lotPrev(id,t){const b=LOT().books[id];if(!b)return 0;let v=null,at=0;for(const c of Object.values(LOTC()))if(c&&c.t&&id in c.t&&c.at<t&&c.at>at){at=c.at;v=c.t[id]}
+  return v==null?(b.s0!=null?+b.s0:lotS0(b)):v==='end'?lotEnd(b):+v}
+const lotCountSold=c=>Object.entries(c.t||{}).reduce((a,[id,v])=>{const b=LOT().books[id];if(!b)return a;const n=lotSold(b,lotPrev(id,c.at),v);return{n:a.n+n,amt:a.amt+n*(+lotG(b).p||0)}},{n:0,amt:0});
+const lotPk=v=>String(v||'').replace(/\D/g,'');
+const lotKey=(g,pk)=>String(+lotPk(g))+'-'+String(+lotPk(pk));
+// scratch ticket and pack barcodes start with the game number then the pack number; a ticket barcode then has the ticket number
+function lotParse(code){const d=lotPk(code),L=LOT();if(d.length<L.gd+L.pd)return null;return{g:String(+d.slice(0,L.gd)),pk:String(+d.slice(L.gd,L.gd+L.pd)),t:d.length>=L.gd+L.pd+3?+d.slice(L.gd+L.pd,L.gd+L.pd+3):null}}
+function lotFind(code){const x=lotParse(code);if(!x)return null;const L=LOT();for(const [id,b] of Object.entries(L.books))if(lotKey(b.g,b.pk)===lotKey(x.g,x.pk))return{id,b,t:x.t};return{x}}
+let LTAB='count',LLOC=null,LCN=null;
+const lotLoc=()=>S.locs.some(l=>l.id===LLOC)?LLOC:CUR;
+function lotOpen(t){if(!LOT().on){if(isAdmin()){lotSet();return}toast('Lottery is off');return}if(t)LTAB=t;if(LTAB==='count')LCN=null;lotDraw()}
+function lotTabs(){const T=[['count','Count'],['packs','Packs'],...(isAdmin()?[['report','Report'],['set','Settings']]:[])];
+  return`<div class="two" style="grid-template-columns:repeat(${T.length},1fr)">${T.map(([k,l])=>`<button class="${LTAB===k?'pri':''}" onclick="LTAB='${k}';${k==='set'?'lotSet()':'lotOpen()'}">${l}</button>`).join('')}</div>
+  ${S.locs.length>1&&LTAB!=='set'?`<select aria-label="Store" onchange="LLOC=this.value;LCN=null;lotDraw()">${S.locs.map(l=>`<option value="${l.id}" ${l.id===lotLoc()?'selected':''}>${esc(l.name)}</option>`).join('')}</select>`:''}`}
+function lotDraw(){if(LTAB==='packs')return lotPacks();if(LTAB==='report'&&isAdmin())return lotReport();return lotCountV()}
+// ---- Count: type or scan the next ticket number showing in each bin ----
+function lotCountV(){const loc=lotLoc(),L=LOT(),act=Object.entries(L.books).filter(([id,b])=>b.loc===loc&&b.st==='act').sort((a,b)=>(+a[1].bin||999)-(+b[1].bin||999)),cs=lotCounts(loc),last=cs[cs.length-1],la=last?last.at:0;
+  const outs=Object.entries(L.books).filter(([id,b])=>b.loc===loc&&b.st==='out'&&b.out>la&&b.act<=Date.now());
+  LCN=LCN||{t:{},os:'',oc:'',note:''};
+  modal(`<b>🎟 Lottery</b>${lotTabs()}
+  <span class="mute" style="font-size:13px">At the end of the day or shift, scan the top ticket in each bin, or type the ticket number showing. Bill Bex works out how many sold since the last count${last?' ('+new Date(la).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})+' by '+esc(last.by||'')+')':''}.</span>
+  <input id="lotscan" placeholder="Scan a ticket barcode" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();lotScanTo(this.value);this.value=''}">
+  ${act.length?`<div style="max-height:44vh;overflow:auto"><table style="font-size:14px"><thead><tr><th>Bin</th><th>Game</th><th class="num">Last</th><th>Now</th><th class="num">Sold</th></tr></thead><tbody>${act.map(([id,b])=>{const g=lotG(b),pv=lotPrev(id,Date.now());return`<tr><td>${esc(b.bin||'–')}</td><td>${esc(g.n)} <span class="mute">${money(+g.p)} · #${esc(b.g)}-${esc(b.pk)}</span></td><td class="num">${pv}</td>
+    <td><input id="lt_${id}" aria-label="Ticket number now for bin ${esc(b.bin||'')}" type="number" inputmode="numeric" min="0" style="width:84px" value="${LCN.t[id]??''}" oninput="LCN.t['${id}']=this.value;lotRow('${id}')"></td><td class="num" id="ls_${id}">${LCN.t[id]!==undefined&&LCN.t[id]!==''?lotSold(b,pv,LCN.t[id]):''}</td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty">No active packs at ${esc(locName(loc))}. Activate one in Packs.</div>`}
+  ${outs.length?`<div class="mute" style="font-size:13px">Sold out since the last count, counted to the end: ${outs.map(([id,b])=>esc(lotG(b).n)+' #'+esc(b.pk)+' ('+lotSold(b,lotPrev(id,Date.now()),'end')+' tickets)').join(', ')}</div>`:''}
+  <details><summary style="cursor:pointer">Online lottery from the lottery terminal's daily report (optional)</summary><div class="two" style="margin-top:6px"><div><label class="f" for="lotos">Online sales</label><input id="lotos" type="number" step="0.01" inputmode="decimal" value="${esc(LCN.os)}" oninput="LCN.os=this.value"></div><div><label class="f" for="lotoc">Prizes cashed (all)</label><input id="lotoc" type="number" step="0.01" inputmode="decimal" value="${esc(LCN.oc)}" oninput="LCN.oc=this.value"></div></div></details>
+  <input placeholder="Note (optional)" value="${esc(LCN.note)}" oninput="LCN.note=this.value">
+  <b id="lottot">${lotTotTxt(act)}</b>
+  <button class="pri big" ${act.length||outs.length?'':'disabled'} onclick="lotSave()">Save count</button><button onclick="closeM()">Close</button>`);setTimeout(()=>{const s=$('#lotscan');if(s&&!matchMedia('(pointer:coarse)').matches)s.focus()},30)}
+function lotTotTxt(act){act=act||Object.entries(LOT().books).filter(([id,b])=>b.loc===lotLoc()&&b.st==='act');let n=0,a=0,miss=0;act.forEach(([id,b])=>{const v=LCN.t[id];if(v===undefined||v===''){miss++;return}const k=lotSold(b,lotPrev(id,Date.now()),v);n+=k;a+=k*(+lotG(b).p||0)});
+  return n+' ticket'+(n===1?'':'s')+' · '+money(a)+(miss?' · '+miss+' bin'+(miss===1?'':'s')+' not counted yet':'')}
+function lotRow(id){const b=LOT().books[id],c=$('#ls_'+id),v=LCN.t[id];if(c)c.textContent=v===''||v==null?'':lotSold(b,lotPrev(id,Date.now()),v);const t=$('#lottot');if(t)t.textContent=lotTotTxt()}
+function lotScanTo(code){const f=lotFind(code);if(!f||!f.id){toast('No pack here matches that barcode');return}if(f.b.loc!==lotLoc()||f.b.st!=='act'){toast(lotG(f.b).n+' #'+f.b.pk+' is not active at this store');return}if(f.t==null){toast('That looks like a pack barcode. Scan a ticket.');return}
+  LCN.t[f.id]=String(f.t);const i=$('#lt_'+f.id);if(i){i.value=f.t;lotRow(f.id);i.closest('tr').style.background='color-mix(in srgb,var(--acc) 12%,transparent)'}camBeep&&camBeep()}
+function lotSave(){const loc=lotLoc(),L=LOT(),act=Object.entries(L.books).filter(([id,b])=>b.loc===loc&&b.st==='act'),cs=lotCounts(loc),la=cs.length?cs[cs.length-1].at:0,t={};
+  let miss=0,bad='';act.forEach(([id,b])=>{const v=LCN.t[id];if(v===undefined||v===''){miss++;return}const n=+v,pv=lotPrev(id,Date.now()),sz=+lotG(b).sz||0;if(!Number.isInteger(n)||n<0||(sz&&n>sz)){bad=lotG(b).n+': ticket '+v+' is not possible';return}
+    if(L.dir==='up'?n<pv:n>pv){bad=lotG(b).n+' #'+b.pk+': '+v+' is '+(L.dir==='up'?'lower':'higher')+' than the last count ('+pv+')';return}t[id]=n});
+  if(bad){toast(bad);return}
+  Object.entries(L.books).forEach(([id,b])=>{if(b.loc===loc&&b.st==='out'&&b.out>la)t[id]='end'});
+  if(miss&&!confirm(miss+' bin'+(miss===1?' is':'s are')+' not counted. Save anyway? They count as nothing sold.'))return;
+  const os=LCN.os===''?null:R2(LCN.os),oc=LCN.oc===''?null:R2(LCN.oc),k=tkey(),c={loc,at:Math.max(Date.now(),la+1),by:cashier||(me&&me.n)||'',t,...(os!=null?{os}:{}),...(oc!=null?{oc}:{}),...(LCN.note.trim()?{note:LCN.note.trim().slice(0,120)}:{}),d:dkey(Date.now())};
+  LOTC()[k]=c;save();const s=lotCountSold(c);LCN=null;closeM();toast('Lottery count saved: '+s.n+' tickets, '+money(s.amt))}
+// ---- Packs: receive, activate into a bin, sold out, return ----
+let LPK=null;
+function lotPacks(){const loc=lotLoc(),L=LOT(),B=Object.entries(L.books).filter(([id,b])=>b.loc===loc),g=s=>B.filter(([id,b])=>b.st===s);
+  const row=([id,b],btns)=>{const G=lotG(b);return`<div class="row" style="align-items:center;gap:6px"><span>${b.bin&&b.st==='act'?'<b>Bin '+esc(b.bin)+'</b> · ':''}${esc(G.n)} <span class="mute">${money(+G.p)} · #${esc(b.g)}-${esc(b.pk)}${b.st==='out'&&b.out?' · sold out '+new Date(b.out).toLocaleDateString():''}</span></span><span style="display:flex;gap:6px">${btns}</span></div>`};
+  modal(`<b>🎟 Lottery packs</b>${lotTabs()}
+  <div class="panel" style="display:flex;flex-direction:column;gap:6px"><b style="font-size:14px">Receive a pack</b><input id="lpscan" placeholder="Scan the pack barcode, or type it" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();lotRecvScan(this.value)}">
+   <div class="two"><input id="lpg" placeholder="Game number" inputmode="numeric"><input id="lpp" placeholder="Pack number" inputmode="numeric"></div><button onclick="lotRecv()">Add to safe</button></div>
+  <b style="font-size:14px">In the bins (${g('act').length})</b>${g('act').sort((a,b)=>(+a[1].bin||999)-(+b[1].bin||999)).map(x=>row(x,`<button onclick="lotOut('${x[0]}')">Sold out</button><button onclick="lotBin('${x[0]}')">Move</button>`)).join('')||'<span class="mute">None</span>'}
+  <b style="font-size:14px">In the safe (${g('in').length})</b>${g('in').map(x=>row(x,`<button class="pri" onclick="lotAct('${x[0]}')">Activate</button>${isAdmin()?`<button onclick="lotRet('${x[0]}')">Return</button>`:''}`)).join('')||'<span class="mute">None</span>'}
+  ${g('out').length?`<details><summary style="cursor:pointer">Sold out (${g('out').length})</summary>${g('out').sort((a,b)=>b[1].out-a[1].out).slice(0,40).map(x=>row(x,'')).join('')}</details>`:''}
+  ${g('ret').length?`<details><summary style="cursor:pointer">Returned (${g('ret').length})</summary>${g('ret').slice(-40).map(x=>row(x,'')).join('')}</details>`:''}
+  <button onclick="closeM()">Close</button>`)}
+function lotRecvScan(v){const x=lotParse(v);if(!x){toast('That barcode is too short. Check the game and pack number lengths in Lottery settings.');return}$('#lpg').value=x.g;$('#lpp').value=x.pk;lotRecv()}
+function lotRecv(){const g=String(+lotPk($('#lpg').value)||''),pk=String(+lotPk($('#lpp').value)||'');if(!g||!pk){toast('Enter the game and pack number');return}
+  const L=LOT();if(Object.values(L.books).some(b=>lotKey(b.g,b.pk)===lotKey(g,pk))){toast('Game '+g+' pack '+pk+' is already in Bill Bex');return}
+  if(!L.games[g]){if(!isAdmin()){toast('Game '+g+' is not set up yet. Ask an admin to add it in Lottery settings.');return}LPK={g,pk};lotGame(g,1);return}
+  lotAdd(g,pk)}
+function lotAdd(g,pk){S.lot={...(S.lot||{}),books:{...LOT().books,[tkey()]:{loc:lotLoc(),g,pk,st:'in',in:Date.now(),by:cashier||(me&&me.n)||''}}};save();toast(lotG({g}).n+' pack '+pk+' added to the safe');LTAB='packs';lotPacks();setTimeout(()=>{const s=$('#lpscan');if(s)s.focus()},30)}
+const lotBook=(id,ch)=>{const L=LOT();S.lot={...(S.lot||{}),books:{...L.books,[id]:{...L.books[id],...ch}}};save()};
+function lotFree(loc,skip){const L=LOT(),n=+(L.bins[loc]||0),used=new Set(Object.entries(L.books).filter(([id,b])=>id!==skip&&b.loc===loc&&b.st==='act').map(([id,b])=>String(b.bin)));const out=[];for(let i=1;i<=Math.max(n,1);i++)if(!used.has(String(i)))out.push(String(i));return out}
+function lotAct(id,move){const b=LOT().books[id],G=lotG(b),fr=lotFree(b.loc,id);
+  modal(`<b>${move?'Move':'Activate'} ${esc(G.n)} #${esc(b.pk)}</b>${move?'':`<span class="mute">Activate the pack on the lottery terminal too. Bill Bex starts counting from ticket ${lotS0(b)}.</span>`}
+  <label class="f" for="labin">Bin</label>${fr.length&&+(LOT().bins[b.loc]||0)?`<select id="labin">${fr.map(x=>`<option ${String(b.bin)===x?'selected':''}>${x}</option>`).join('')}</select>`:`<input id="labin" inputmode="numeric" value="${esc(b.bin||'')}" placeholder="Bin number">`}
+  ${move?'':`<label class="f" for="las0">Next ticket to sell</label><input id="las0" type="number" min="0" inputmode="numeric" value="${lotS0(b)}"><span class="mute" style="font-size:12px">Change it only if some tickets in this pack were already sold.</span>`}
+  <button class="pri big" onclick="lotActGo('${id}',${move?1:0})">${move?'Move':'Activate'}</button><button onclick="lotPacks()">Back</button>`)}
+const lotBin=id=>lotAct(id,1);
+function lotActGo(id,move){const bin=String($('#labin').value||'').trim().slice(0,6),b=LOT().books[id];if(!bin){toast('Choose a bin');return}
+  if(Object.entries(LOT().books).some(([k,x])=>k!==id&&x.loc===b.loc&&x.st==='act'&&String(x.bin)===bin)){toast('Bin '+bin+' already has a pack. Mark it sold out first.');return}
+  if(move){lotBook(id,{bin});toast('Moved to bin '+bin);lotPacks();return}
+  const s0=parseInt($('#las0').value),sz=+lotG(b).sz||0;if(!(s0>=0)||(sz&&s0>=sz)){toast('Check the ticket number');return}
+  lotBook(id,{st:'act',bin,act:Date.now(),s0,aby:cashier||(me&&me.n)||''});toast(lotG(b).n+' is in bin '+bin);lotPacks()}
+function lotOut(id){const b=LOT().books[id];if(!confirm(lotG(b).n+' #'+b.pk+' in bin '+b.bin+' is sold out? Its last tickets are counted at the next count.'))return;lotBook(id,{st:'out',out:Date.now(),oby:cashier||(me&&me.n)||''});lotPacks()}
+function lotRet(id){if(!isAdmin())return;const b=LOT().books[id];if(!confirm('Return '+lotG(b).n+' #'+b.pk+' to the lottery? It leaves the safe.'))return;lotBook(id,{st:'ret',ret:Date.now()});lotPacks()}
+// ---- Settings and games (admin) ----
+let LSE=null;
+function lotSet(){if(!isAdmin()){toast('Admin access needed');return}const L=LOT();LSE=LSE||{on:L.on,comm:L.comm,ocomm:L.ocomm,dir:L.dir,gd:L.gd,pd:L.pd,bins:{...L.bins}};LTAB='set';const e=LSE,gs=Object.entries(L.games).sort((a,b)=>(+a[1].p||0)-(+b[1].p||0)||a[1].n.localeCompare(b[1].n));
+  const its=S.products.filter(p=>(p.tags||[]).some(t=>t==='lottery-scratch'||t==='lottery-online'));
+  modal(`<b>🎟 Lottery settings</b>${L.on?lotTabs():''}
+  <label class="chk"><input type="checkbox" ${e.on?'checked':''} onchange="LSE.on=this.checked?1:0"> Track lottery in Bill Bex</label>
+  <span class="mute" style="font-size:13px">Cashiers see Lottery in Register › More: receive and activate packs, and count the bins at the end of the day. Reports show tickets sold by count against lottery rung up, prizes paid out, and what you owe the lottery.</span>
+  <label class="f">Bins (dispenser slots) at each store</label>${S.locs.map(l=>`<div class="row" style="align-items:center"><span>${esc(l.name)}</span><input type="number" min="0" max="200" style="width:90px" aria-label="Bins at ${esc(l.name)}" value="${+(e.bins[l.id]||0)||''}" placeholder="e.g. 32" onchange="LSE.bins['${l.id}']=Math.max(0,Math.min(200,parseInt(this.value)||0))"></div>`).join('')}
+  <div class="two"><div><label class="f" for="lsc">Scratch commission %</label><input id="lsc" type="number" step="0.01" min="0" value="${e.comm}" onchange="LSE.comm=+this.value"></div><div><label class="f" for="lso">Online commission %</label><input id="lso" type="number" step="0.01" min="0" value="${e.ocomm}" onchange="LSE.ocomm=+this.value"></div></div>
+  <label class="f" for="lsd">Ticket numbers in a new pack</label><select id="lsd" onchange="LSE.dir=this.value"><option value="up" ${e.dir==='up'?'selected':''}>Start at 000 and go up</option><option value="down" ${e.dir==='down'?'selected':''}>Start at the highest number and go down</option></select>
+  <div class="two"><div><label class="f" for="lsg">Game number digits</label><input id="lsg" type="number" min="2" max="6" value="${e.gd}" onchange="LSE.gd=Math.max(2,Math.min(6,parseInt(this.value)||4))"></div><div><label class="f" for="lsp">Pack number digits</label><input id="lsp" type="number" min="4" max="9" value="${e.pd}" onchange="LSE.pd=Math.max(4,Math.min(9,parseInt(this.value)||6))"></div></div>
+  <span class="mute" style="font-size:12px">How your lottery's barcodes start: the game number, then the pack number, then (on a ticket) the ticket number. Scan a ticket to check: <input style="width:200px;display:inline-block" placeholder="Scan a ticket" onkeydown="if(event.key==='Enter'){event.preventDefault();const g=LSE.gd,p=LSE.pd,d=lotPk(this.value);toast(d.length<g+p?'Too short for these digits':'Game '+(+d.slice(0,g))+', pack '+(+d.slice(g,g+p))+', ticket '+(d.length>=g+p+3?+d.slice(g+p,g+p+3):'none'))}"></span>
+  <label class="f">Games</label>${gs.map(([k,g])=>`<div class="row" style="align-items:center"><span>#${esc(k)} ${esc(g.n)} <span class="mute">${money(+g.p)} · ${+g.sz} tickets</span></span><button onclick="LPK=null;lotGame('${k}')">Edit</button></div>`).join('')||'<span class="mute">No games yet. They are added when you receive a pack of a new game, or here.</span>'}
+  <button onclick="LPK=null;lotGame('')">Add a game</button>
+  <label class="f">Register buttons</label><span class="mute" style="font-size:13px">${its.length?its.length+' lottery items on the register ('+esc(its.map(p=>p.name).slice(0,6).join(', '))+'). ':''}Cashiers ring up scratch tickets and online lottery with these, so Bill Bex can check them against the count. They have no sales tax, no discounts and earn no points. Pay prizes with Cash out › Lottery payout.</span>
+  <button onclick="lotItems()">${its.length?'Add any missing':'Add'} lottery items</button>
+  <button class="pri big" onclick="lotSetSave()">Save</button><button onclick="LSE=null;closeM()">Cancel</button>`)}
+function lotSetSave(){const e=LSE;S.lot={...(S.lot||{}),on:e.on,comm:Math.max(0,+e.comm||0),ocomm:Math.max(0,+e.ocomm||0),dir:e.dir,gd:e.gd,pd:e.pd,bins:e.bins};LSE=null;save();render();if(e.on){LTAB='count';toast('Lottery saved');closeM()}else{closeM();toast('Lottery is off')}}
+function lotGame(k,fromRecv){const g=LOT().games[k]||{};modal(`<b>${k&&LOT().games[k]?'Edit game #'+esc(k):'New game'+(k?' #'+esc(k):'')}</b>${fromRecv?'<span class="mute">This is the first pack of this game. Add its details once; the next packs fill in by themselves.</span>':''}
+  <label class="f" for="lgk">Game number</label><input id="lgk" inputmode="numeric" value="${esc(k)}" ${k&&LOT().games[k]?'disabled':''}>
+  <label class="f" for="lgn">Name</label><input id="lgn" value="${esc(g.n||'')}" placeholder="e.g. Lucky 7s">
+  <div class="two"><div><label class="f" for="lgp">Ticket price</label><input id="lgp" type="number" step="1" min="1" inputmode="decimal" value="${g.p||''}" placeholder="e.g. 5"></div><div><label class="f" for="lgs">Tickets in a pack</label><input id="lgs" type="number" min="1" inputmode="numeric" value="${g.sz||''}" placeholder="e.g. 60"></div></div>
+  <button class="pri big" onclick="lotGameSave()">Save</button>${k&&LOT().games[k]&&!Object.values(LOT().books).some(b=>b.g===k)?`<button onclick="lotGameDel('${k}')">Delete game</button>`:''}<button onclick="${fromRecv?'lotPacks()':'lotSet()'}">Back</button>`);setTimeout(()=>{const f=$(k?'#lgn':'#lgk');if(f)f.focus()},30)}
+function lotGameSave(){if(!isAdmin())return;const k=String(+lotPk($('#lgk').value)||''),n=$('#lgn').value.trim().slice(0,40),p=R2($('#lgp').value),sz=parseInt($('#lgs').value);
+  if(!k){toast('Enter the game number');return}if(!n){toast('Enter the name');return}if(!(p>0)){toast('Enter the ticket price');return}if(!(sz>0&&sz<=1000)){toast('Enter the number of tickets in a pack');return}
+  S.lot={...(S.lot||{}),games:{...LOT().games,[k]:{n,p,sz}}};save();if(LPK&&LPK.g===k){const x=LPK;LPK=null;lotAdd(x.g,x.pk);return}lotSet()}
+function lotGameDel(k){const G={...LOT().games};delete G[k];S.lot={...(S.lot||{}),games:G};save();lotSet()}
+function lotItems(){const have=new Set(S.products.filter(p=>(p.tags||[]).some(t=>t.startsWith('lottery-'))).map(p=>p.name)),prices=[...new Set([1,2,3,5,10,20,30,...Object.values(LOT().games).map(g=>+g.p).filter(x=>x>0)])].sort((a,b)=>a-b);
+  let id=Math.max(0,...S.products.map(p=>p.id)),n=0;const mk=(name,price,tag)=>{if(have.has(name))return;id++;n++;const p={id,name,cat:'Lottery',base:price,cost:0,sup:'',tags:[tag],bc:[],pk:[],L:{},nt:1,nd:1,tx:1,ch:[],web:0};S.locs.forEach(l=>p.L[l.id]={stock:0});S.products.push(p)};
+  prices.forEach(v=>mk('Scratch $'+v,v,'lottery-scratch'));mk('Online lottery $1',1,'lottery-online');norm();save();render();toast(n?n+' lottery item'+(n===1?'':'s')+' added. They check ID like other age-restricted items.':'All lottery items are already there');lotSet()}
+const lotItem=p=>p&&(p.tags||[]).some(t=>t==='lottery-scratch'||t==='lottery-online');
+// ---- Report (admin): by day for one store ----
+let LRA=null,LRB=null;
+function lotDays(loc,a,b){const L=LOT(),out={};for(let k=a;k<=b;k=sdAdd(k,1))out[k]={k,sc:0,scn:0,rs:0,ro:0,os:0,oc:0,po:0,cn:0,hasO:0,hasC:0};
+  lotCounts(loc).forEach(c=>{const k=dkey(c.at);if(!out[k])return;const s=lotCountSold(c),o=out[k];o.sc+=s.amt;o.scn+=s.n;o.cn++;if(c.os!=null){o.os+=+c.os;o.hasO=1}if(c.oc!=null){o.oc+=+c.oc;o.hasC=1}});
+  const L0=S.locs[0].id;S.sales.forEach(s=>{if((s.loc||L0)!==loc)return;const add=(t,l,q)=>{const p=pById(l.id),o=out[dkey(t)];if(!o||!lotItem(p))return;const v=(l.n!=null?l.n:l.price*l.qty)*(l.qty?q/l.qty:0);if((p.tags||[]).includes('lottery-online'))o.ro+=v;else o.rs+=v};
+    s.lines.forEach(l=>add(s.at,l,l.qty));if(s.refunded&&s.refAt)s.lines.forEach(l=>add(s.refAt,l,-l.qty));(s.returns||[]).forEach(r=>r.lines.forEach(y=>{const l=s.lines.find(x=>x.id===y.id);if(l)add(r.at,l,-y.qty)}))});
+  Object.entries((S.dl||{})[loc]||{}).forEach(([k,d])=>{if(out[k])(d.cio||[]).forEach(x=>{if(x.t==='out'&&/lottery/i.test(x.r||''))out[k].po+=x.a})});
+  return Object.values(out)}
+function lotReport(){const loc=lotLoc(),L=LOT(),b=LRB||dkey(Date.now()),a=LRA||sdMon(Date.now()),D=lotDays(loc,a,b),T=D.reduce((t,o)=>{for(const k in o)if(typeof o[k]==='number')t[k]=(t[k]||0)+o[k];return t},{});
+  const due=T.sc+T.os-T.oc-T.sc*L.comm/100-T.os*L.ocomm/100,act=Object.values(L.books).filter(x=>x.loc===loc&&x.st==='act').length,safe=Object.values(L.books).filter(x=>x.loc===loc&&x.st==='in'),sv=safe.reduce((s,x)=>s+(+lotG(x).p||0)*(+lotG(x).sz||0),0);
+  modal(`<b>🎟 Lottery report</b>${lotTabs()}
+  <div class="two"><div><label class="f" for="lra">From</label><input id="lra" type="date" value="${a}" onchange="LRA=this.value;lotReport()"></div><div><label class="f" for="lrb">To</label><input id="lrb" type="date" value="${b}" onchange="LRB=this.value;lotReport()"></div></div>
+  <div class="stats"><div class="panel stat"><span class="mute">Scratch sold (count)</span><b>${money(T.sc)}</b></div><div class="panel stat"><span class="mute">Scratch rung up</span><b>${money(T.rs)}</b></div><div class="panel stat"><span class="mute">${T.rs-T.sc>=0?'Over':'Short'}</span><b class="${Math.abs(T.rs-T.sc)>.004?'low':''}">${money(Math.abs(T.rs-T.sc))}</b></div></div>
+  <div class="stats"><div class="panel stat"><span class="mute">Online sales (terminal)</span><b>${money(T.os)}</b></div><div class="panel stat"><span class="mute">Prizes cashed (terminal)</span><b>${money(T.oc)}</b></div><div class="panel stat"><span class="mute">Lottery payouts from drawer</span><b>${money(T.po)}</b></div></div>
+  <div class="panel" style="font-size:14px;display:flex;flex-direction:column;gap:2px"><span>Commission: ${money(T.sc*L.comm/100)} scratch + ${money(T.os*L.ocomm/100)} online</span><b>Owed to the lottery (estimate): ${money(due)}</b><span class="mute" style="font-size:12px">Scratch sold + online sales − prizes cashed − commission. Check it against the lottery's weekly statement: they may bill scratch packs when they're activated or settled instead of as they sell.</span>
+   <span class="mute" style="font-size:12px">Now: ${act} pack${act===1?'':'s'} in the bins, ${safe.length} in the safe (${money(sv)} face value).</span></div>
+  <div style="max-height:30vh;overflow:auto"><table style="font-size:13px"><thead><tr><th>Day</th><th class="num">Tickets</th><th class="num">Count</th><th class="num">Rung</th><th class="num">Over/short</th><th class="num">Online</th><th class="num">Online rung</th><th class="num">Prizes</th><th class="num">Payouts</th></tr></thead>
+   <tbody>${D.filter(o=>o.cn||o.rs||o.ro||o.po).map(o=>`<tr><td>${fd0(o.k)}</td><td class="num">${o.scn}</td><td class="num">${o.cn?money(o.sc):'<span class="low">no count</span>'}</td><td class="num">${money(o.rs)}</td><td class="num ${Math.abs(o.rs-o.sc)>.004&&o.cn?'low':''}">${o.cn?money(o.rs-o.sc):''}</td><td class="num">${o.hasO?money(o.os):''}</td><td class="num">${money(o.ro)}</td><td class="num">${o.hasC?money(o.oc):''}</td><td class="num">${money(o.po)}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">Nothing in these days</td></tr>'}</tbody></table></div>
+  <button onclick="lotCsv('${loc}','${a}','${b}')">⬇ Download</button><button onclick="closeM()">Close</button>`)}
+function lotCsv(loc,a,b){csvDown('lottery-'+locName(loc).replace(/\W+/g,'-')+'-'+a+'-to-'+b+'.csv',[['Day','Tickets sold (count)','Scratch sold (count)','Scratch rung up','Over/short','Online sales (terminal)','Online rung up','Prizes cashed (terminal)','Payouts from drawer'],...lotDays(loc,a,b).map(o=>[o.k,o.scn,o.sc.toFixed(2),o.rs.toFixed(2),o.cn?(o.rs-o.sc).toFixed(2):'',o.hasO?o.os.toFixed(2):'',o.ro.toFixed(2),o.hasC?o.oc.toFixed(2):'',o.po.toFixed(2)])])}
+
+/* ---- Moving from another POS: read CSV or Excel files, match the columns, and bring in items, customers and gift card balances ---- */
+// Excel (.xlsx) is a zip of XML files; read the first sheet with the browser's own unzip (DecompressionStream)
+async function xlsxRows(buf){const u=new Uint8Array(buf),dv=new DataView(buf),td=new TextDecoder();let e=-1;for(let i=u.length-22;i>=Math.max(0,u.length-70000);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+  if(e<0)throw new Error('not a zip');const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const F={};
+  for(let i=0;i<n;i++){const m=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true),name=td.decode(u.subarray(p+46,p+46+nl));F[name]={m,cs,lo};p+=46+nl+xl+cl}
+  const get=async name=>{const f=F[name];if(!f)return null;const ln=dv.getUint16(f.lo+26,true),lx=dv.getUint16(f.lo+28,true),d=u.subarray(f.lo+30+ln+lx,f.lo+30+ln+lx+f.cs);
+    if(f.m===0)return td.decode(d);if(f.m!==8)throw new Error('zip method');return await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()};
+  const X=s=>new DOMParser().parseFromString(s,'application/xml'),ss=[];const sx=await get('xl/sharedStrings.xml');if(sx)[...X(sx).getElementsByTagName('si')].forEach(si=>ss.push([...si.getElementsByTagName('t')].map(t=>t.textContent).join('')));
+  let sheet='xl/worksheets/sheet1.xml';try{const wb=X(await get('xl/workbook.xml')),rid=wb.getElementsByTagName('sheet')[0].getAttribute('r:id'),rel=X(await get('xl/_rels/workbook.xml.rels'));const r=[...rel.getElementsByTagName('Relationship')].find(x=>x.getAttribute('Id')===rid);if(r){const t=r.getAttribute('Target').replace(/^\//,'');sheet=t.startsWith('xl/')?t:'xl/'+t}}catch(e){}
+  const sh=await get(sheet);if(!sh)throw new Error('no sheet');const col=r=>{let c=0;for(const ch of r.replace(/\d+$/,''))c=c*26+ch.charCodeAt(0)-64;return c-1},rows=[];
+  [...X(sh).getElementsByTagName('row')].forEach(row=>{const out=[];[...row.getElementsByTagName('c')].forEach((c,i)=>{const r=c.getAttribute('r'),t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0];let x='';
+    if(t==='s')x=ss[+(v&&v.textContent)]??'';else if(t==='inlineStr')x=[...c.getElementsByTagName('t')].map(z=>z.textContent).join('');else if(t==='b')x=v&&v.textContent==='1'?'TRUE':'FALSE';else x=v?v.textContent:'';
+    out[r?col(r):i]=x});for(let i=0;i<out.length;i++)if(out[i]==null)out[i]='';if(out.some(x=>String(x).trim()))rows.push(out.map(String))});
+  return rows}
+// any table file: CSV, TXT (comma, semicolon or tab) or Excel .xlsx
+function readTable(f){return new Promise((ok,no)=>{const r=new FileReader(),xl=/\.xlsx$/i.test(f.name);if(/\.xls$/i.test(f.name)){no(new Error('Old Excel files (.xls) can\'t be read. In Excel, choose File › Save as › CSV or Excel Workbook (.xlsx).'));return}
+  r.onload=async()=>{try{if(xl){ok(await xlsxRows(r.result));return}let t=String(r.result).replace(/^﻿/,'');const h=t.split('\n')[0];if((h.match(/\t/g)||[]).length>Math.max((h.match(/,/g)||[]).length,(h.match(/;/g)||[]).length))t=t.split(/\r?\n/).map(l=>l.split('\t').map(c=>/[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c).join(',')).join('\n');ok(csvParse(t))}catch(e){no(e)}};
+  if(xl)r.readAsArrayBuffer(f);else r.readAsText(f)})}
+const FILE_ACCEPT='.csv,text/csv,.txt,.tsv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+// Items: which column goes with each detail. Guesses cover Bill Bex, KORONA, Square, Clover, Lightspeed, Shopify and most other exports.
+const IM_F=[['name','Item name',1,['name','item','item name','product','product name','description','title','article','article name','product title','receipt text']],
+  ['vn','Variation / size',0,['variant','variation','variation name','size','flavor','flavour','option1 value','option value']],
+  ['cat','Category',0,['category','department','dept','type','commodity group','product group','group','product type','categories','category name','reporting category','sector']],
+  ['price','Price',1,['price','retail','retail price','sell price','sale price','selling price','unit price','msrp','price 1','default price','variant price','sales price']],
+  ['cost','Cost',0,['cost','unit cost','unit_cost','cost price','wholesale','purchase price','default cost','supply price','variant cost','cost per item','average cost','avg cost','last cost']],
+  ['stock','Stock on hand',0,['stock','qty','quantity','on hand','on_hand','count','current quantity','in stock','inventory','quantity on hand','qoh','stock level','available','current inventory']],
+  ['bc','Barcode / UPC',0,['barcodes','barcode','upc','ean','gtin','product code','upc code','codes','code','variant barcode','scan code','plu']],
+  ['sku','SKU (used as a barcode if there is no barcode)',0,['sku','item code','article number','number','product number','item number','variant sku','custom sku','manufacturer sku']],
+  ['sup','Supplier',0,['supplier','vendor','supplier name','vendor name','default vendor','manufacturer','brand']],
+  ['tx','Tax exempt (yes/no)',0,['tax_exempt','tax exempt','non taxable','nontaxable']]];
+let IMM=null;
+function invRead(inp){const f=inp.files&&inp.files[0];if(!f)return;if(f.size>15e6){toast('That file is too big (15 MB max)');return}readTable(f).then(rows=>invTake(rows,f.name)).catch(e=>toast(e&&e.message&&/xls|Excel/.test(e.message)?e.message:'Could not read that file'))}
+function invTake(rows,fname){if(rows.length<2){toast('The file has no rows');return}
+  const head=rows[0].map(h=>String(h).trim().toLowerCase().replace(/[_]+/g,' ').replace(/\s+/g,' ')),bb=head.includes('id')&&head.includes('name')&&head.some(h=>h.startsWith('price @')||h==='track stock');
+  if(bb){invPlan(rows,fname);return} // a Bill Bex export: every column is already known
+  const map={};IM_F.forEach(([k,,,names])=>{let i=head.findIndex(h=>names.includes(h));if(i<0&&k==='stock')i=head.findIndex(h=>/^(current |new )?quantity\b|^qty\b|in stock/.test(h));if(i<0&&k==='price')i=head.findIndex(h=>/price/.test(h)&&!/cost|purchase|compare|wholesale/.test(h));if(i<0&&k==='cost')i=head.findIndex(h=>/cost|purchase price/.test(h));map[k]=i});
+  if(map.bc>=0&&map.bc===map.sku)map.sku=-1;IMM={rows,head:rows[0],map,fname};invMap()}
+function invMap(){const M=IMM.map,opt=k=>`<select aria-label="Column for ${k}" onchange="IMM.map['${k}']=+this.value;invMap()" style="width:auto;max-width:210px"><option value="-1">(not in file)</option>${IMM.head.map((h,i)=>`<option value="${i}" ${M[k]===i?'selected':''}>${esc(h)}</option>`).join('')}</select>`;
+  const R=invRemap(),ex=R.slice(1,5),hi=['name','variant','category','price','cost','stock','barcodes'];
+  modal(`<b>Import items · ${esc(IMM.fname)}</b><span class="mute" style="font-size:13px">Check which column in your file goes with each detail. Item name and price are needed for new items.</span>
+  <table style="font-size:14px"><tbody>${IM_F.map(([k,l,req])=>`<tr><td>${l}${req?' <span class="low">*</span>':''}</td><td>${opt(k)}</td></tr>`).join('')}</tbody></table>
+  ${ex.length?`<div style="overflow:auto"><table style="font-size:12px"><thead><tr>${hi.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${ex.map(r=>`<tr>${hi.map(h=>{const i=R[0].indexOf(h);return`<td>${esc(i>=0?r[i]:'')}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`:''}
+  <span class="mute" style="font-size:12px">${IMM.rows.length-1} rows. Items already in Bill Bex are matched by barcode, then name, and only the details in the file change.</span>
+  <button class="pri big" ${M.name>=0?'':'disabled'} onclick="invPlan(invRemap(),IMM.fname)">Next: check the changes</button><button onclick="invImport()">Choose another file</button>`)}
+// the file in Bill Bex's own column names, so the usual import does the rest. Variations become "Name Size" items in a variant group.
+function invRemap(){const M=IMM.map,g=(r,k)=>M[k]>=0?String(r[M[k]]??'').trim():'',out=[['name','variant_group','variant','category','price','cost','stock','barcodes','supplier','tax_exempt']];let last='';
+  IMM.rows.slice(1).forEach(r=>{let nm=g(r,'name'),vn=g(r,'vn');if(!nm&&vn&&last)nm=last;if(nm)last=nm;if(!nm)return;const reg=/^(regular|default|default title|-|none)$/i.test(vn);
+    const fix=c=>c.split(/[;,|]/).map(x=>x.trim()).filter(Boolean).map(x=>/^\d{11}$/.test(x)?'0'+x:x).join(','),bc=fix([g(r,'bc'),...(g(r,'bc')?[]:[g(r,'sku')])].filter(Boolean).join(',')); // Excel drops the first 0 of a 12-digit UPC
+    out.push([vn&&!reg?nm+' '+vn:nm,vn&&!reg?nm:'',vn&&!reg?vn:'',g(r,'cat'),g(r,'price'),g(r,'cost'),g(r,'stock'),bc,g(r,'sup'),g(r,'tx')])});
+  return out}
+// Gift cards and store credit balances
+let GCI=null;
+function gcImport(){if(!isAdmin())return;modal(`<b>Import gift card balances</b><span class="mute">A file with each card number and its balance, from your old system's gift card report. Cards are matched by number; a card already in Bill Bex gets the balance from the file.</span>
+  <label class="btn" style="display:block"><input type="file" accept="${FILE_ACCEPT}" style="display:none" onchange="gcImpRead(this)"><span style="display:block;text-align:center;border:2px dashed var(--line);border-radius:12px;padding:18px;cursor:pointer">📄 Choose a CSV or Excel file</span></label><button onclick="closeM()">Cancel</button>`)}
+function gcImpRead(inp){const f=inp.files&&inp.files[0];if(!f)return;readTable(f).then(rows=>{if(rows.length<2){toast('The file has no rows');return}const h=rows[0].map(x=>String(x).trim().toLowerCase());
+  const c=h.findIndex(x=>/card|number|code|gift/.test(x)&&!/balance|amount/.test(x)),b=h.findIndex(x=>/balance|amount|remaining|value/.test(x));GCI={rows,head:rows[0],c,b,fname:f.name,kind:'gift'};gcImpMap()}).catch(()=>toast('Could not read that file'))}
+function gcImpPlan(){const out=[],bad=[];GCI.rows.slice(1).forEach((r,i)=>{const k=String(r[GCI.c]??'').toUpperCase().replace(/\s+/g,'').replace(/[^A-Z0-9-]/g,''),v=parseFloat(String(r[GCI.b]??'').replace(/[$,\s]/g,''));
+  if(GCI.c<0||GCI.b<0)return;if(!/^[A-Z0-9-]{4,40}$/.test(k)){bad.push('Row '+(i+2)+': card number "'+(r[GCI.c]||'')+'"');return}if(!(v>=0)||v>10000){bad.push('Row '+(i+2)+': balance "'+(r[GCI.b]||'')+'"');return}out.push({k,v:R2(v)})});return{out,bad}}
+function gcImpMap(){const P=gcImpPlan(),sel=(f)=>`<select onchange="GCI.${f}=+this.value;gcImpMap()"><option value="-1">(choose)</option>${GCI.head.map((h,i)=>`<option value="${i}" ${GCI[f]===i?'selected':''}>${esc(h)}</option>`).join('')}</select>`,tot=P.out.reduce((a,x)=>a+x.v,0);
+  modal(`<b>Import gift cards · ${esc(GCI.fname)}</b><label class="f">Card number column</label>${sel('c')}<label class="f">Balance column</label>${sel('b')}
+  <label class="f">These are</label><select onchange="GCI.kind=this.value"><option value="gift">Gift cards</option><option value="credit" ${GCI.kind==='credit'?'selected':''}>Store credit</option></select>
+  <span>${P.out.length} card${P.out.length===1?'':'s'}, ${money(tot)} in all${P.bad.length?` · <span class="low">${P.bad.length} skipped</span>`:''}</span>${P.bad.length?`<div class="mute" style="font-size:12px;max-height:100px;overflow:auto">${P.bad.slice(0,50).map(esc).join('<br>')}</div>`:''}
+  <button class="pri big" ${P.out.length?'':'disabled'} onclick="gcImpApply()">Import ${P.out.length} card${P.out.length===1?'':'s'}</button><button onclick="gcImport()">Back</button>`)}
+function gcImpApply(){const P=gcImpPlan();S.gc=S.gc||{};let n=0,u=0;P.out.forEach(({k,v})=>{const o=S.gc[k];if(o){u++;o.bal=v;(o.log=o.log||[]).push({at:Date.now(),a:v,t:'import'})}else{n++;S.gc[k]={bal:v,at:Date.now(),kind:GCI.kind,log:[{at:Date.now(),a:v,t:'import'}]}}});GCI=null;save();closeM();render();toast(n+' card'+(n===1?'':'s')+' added'+(u?', '+u+' updated':''))}
+// Settings › Backup and data › Moving from another POS
+const SW_SYS={korona:['KORONA',"In KORONA Studio, open the product list, select all products and use Export (Excel or CSV). For customers, export the customer list the same way."],square:['Square',"In the Square Dashboard, go to Items, then Actions › Export library (Excel). For customers, Customers › Export customers."],clover:['Clover',"In the Clover web dashboard, open Inventory › Items and use Export. For customers, open Customers and use Export."],lightspeed:['Lightspeed',"In Lightspeed Retail, the Products or Inventory list has Export (CSV). Customers have Export too."],shopify:['Shopify POS',"In Shopify admin, Products › Export (CSV for Excel). Customers › Export."],other:['Another POS',"Look for Export on the items or products list, and on the customers list. If you can't find it, the old system's support can send you the files."]};
+let SWS='korona';
+function switchModal(){if(!isAdmin())return;const [nm,how]=SW_SYS[SWS];
+  modal(`<b>Moving to Bill Bex from another POS</b><span class="mute">Bring your items, customers and gift cards in from files, in any order. You can import again as often as you like: items and customers are matched, not doubled.</span>
+  <label class="f" for="swsys">Your old system</label><select id="swsys" onchange="SWS=this.value;switchModal()">${Object.entries(SW_SYS).map(([k,v])=>`<option value="${k}" ${k===SWS?'selected':''}>${v[0]}</option>`).join('')}</select>
+  <div class="panel" style="font-size:14px">${esc(how)} Menus can differ by version. CSV and Excel (.xlsx) files both work.</div>
+  <div class="row" style="align-items:center"><span><b>1. Items</b><br><span class="mute" style="font-size:13px">Names, sizes, categories, prices, costs, stock and barcodes. You check the columns before anything changes.</span></span><button class="pri" onclick="invImport()">Import items</button></div>
+  <div class="row" style="align-items:center"><span><b>2. Customers</b><br><span class="mute" style="font-size:13px">Phone numbers, names, points, total spent and visits, so members keep their rewards.</span></span><button class="pri" onclick="custImport()">Import customers</button></div>
+  <div class="row" style="align-items:center"><span><b>3. Gift cards</b><br><span class="mute" style="font-size:13px">Card numbers and balances.</span></span><button class="pri" onclick="gcImport()">Import gift cards</button></div>
+  <div class="row" style="align-items:center"><span><b>4. Check</b><br><span class="mute" style="font-size:13px">Scan a few items at the register and look up a few customers before your first day.</span></span></div>
+  <span class="mute" style="font-size:12px">Sales history stays in your old system. Keep its reports until you no longer need them.</span><button onclick="closeM()">Close</button>`)}
 
 /* Reports */
 /* ---- Reports: one date range (shared with the Daily page: rFrom..rTo), one store or all stores, simple tabs.
