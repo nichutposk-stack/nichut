@@ -76,6 +76,7 @@ async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_inv (id text PRIMARY KEY, name text NOT NULL, pages integer NOT NULL, at bigint NOT NULL, data bytea NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sig (id text PRIMARY KEY, name text NOT NULL, data text NOT NULL, at bigint NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_sessions (token text PRIMARY KEY, name text NOT NULL, exp bigint NOT NULL)`);
+  for (const c of ['dev text', 'kind text', 'at bigint', 'ua text']) await pool.query(`ALTER TABLE pos_sessions ADD COLUMN IF NOT EXISTS ${c}`); // which till, PIN or email, when, which browser
   await pool.query(`DELETE FROM pos_sessions WHERE exp < $1 OR length(token) <> 64`, [Date.now()]); // drop expired and old unhashed sessions
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_esl (loc text PRIMARY KEY, brand text NOT NULL, cfg text NOT NULL, sent jsonb NOT NULL DEFAULT '{}', last jsonb)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pos_audit (at bigint NOT NULL, kind text NOT NULL, name text, ip text, info text)`);
@@ -719,10 +720,11 @@ async function pinLogin(req, b) {
   }
   const u = hit[0];
   if (u.role === 'admin' && u.ac) return [403, { error: 'Admins sign in with email and password', email: 1 }];
+  if (!onTill() && await pinOnlyNow()) return [403, { error: PIN_ONLY, till: 1 }];
   tries.delete(key);
   if (!u.h.startsWith('s2$')) await tx(async q => { const g = await getDoc(q, 'pos_g'), x = g && (g.users || []).find(y => y.n === u.n); if (x && pinMatches(x, pin)) { x.h = hashPin(pin, x.s); x.pl = pin.length; await putDoc(q, 'pos_g', g); } });
   await audit('login', u.n, ip, 'PIN');
-  return { token: await newSession(u.n), me: { n: u.n, role: u.role } };
+  return { token: await newSession(u.n, req, 'pin'), me: { n: u.n, role: u.role } };
 }
 // Change one admin's entry inside a transaction. fn(u, g) returns an error text or a result object.
 async function withAdmin(name, fn) {
@@ -745,17 +747,23 @@ async function sendMail(to, subject, text, html) {
 const escH = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const forgotHits = new Map(); // per email and per device: 3 emails an hour
 const AUTH_ROUTES = new Set(['/api/login-email', '/api/login-code', '/api/forgot', '/api/reset']);
-async function newSession(name) {
-  const token = crypto.randomBytes(32).toString('hex');
-  await pool.query('INSERT INTO pos_sessions (token,name,exp) VALUES ($1,$2,$3)', [tokHash(token), name, Date.now() + SESSION_HOURS * 36e5]);
+async function newSession(name, req, kind) {
+  const token = crypto.randomBytes(32).toString('hex'), st = bctx.getStore() || {}, ua = String((req && req.headers['user-agent']) || '').slice(0, 160);
+  await pool.query('INSERT INTO pos_sessions (token,name,exp,dev,kind,at,ua) VALUES ($1,$2,$3,$4,$5,$6,$7)', [tokHash(token), name, Date.now() + SESSION_HOURS * 36e5, st.dev ? st.dev.id : null, kind || 'pin', Date.now(), ua]);
   return token;
 }
+// "Staff PINs work only on store tills" (pos_g.pinOnly): PIN sign-in needs a till linked to the business. Admins sign in with email anywhere.
+const PIN_ONLY = "Staff PINs work only on this business's tills. This device isn't linked as a till. Admins can sign in with email.";
+const pinOnlyNow = async () => { const g = await getDoc((s, a) => pool.query(s, a), 'pos_g'); return !!(g && g.pinOnly); };
+const onTill = () => { const st = bctx.getStore() || {}; return !!st.dev; };
 async function whoIs(req) {
   const m = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization || '');
   if (!m) return null;
-  const r = await pool.query('SELECT name,exp FROM pos_sessions WHERE token=$1', [tokHash(m[1])]);
+  const r = await pool.query('SELECT name,exp,dev,kind FROM pos_sessions WHERE token=$1', [tokHash(m[1])]);
   if (!r.rows[0] || Number(r.rows[0].exp) < Date.now()) return null;
-  const u = (await users()).find(x => x.n === r.rows[0].name && x.h);
+  const g = await getDoc((s, a) => pool.query(s, a), 'pos_g'), us = (g && Array.isArray(g.users)) ? g.users : [];
+  if (g && g.pinOnly && r.rows[0].kind !== 'email' && r.rows[0].kind !== 'setup' && !r.rows[0].dev) return null; // a PIN sign-in from a device that isn't a till
+  const u = us.find(x => x.n === r.rows[0].name && x.h);
   return u ? { n: u.n, role: u.role, token: tokHash(m[1]) } : null; // role is always read fresh
 }
 
@@ -2095,8 +2103,8 @@ const routes = {
   'GET /api/status': async () => {
     const st = bctx.getStore() || {};
     if (st.bad === 'unlinked' || st.bad === 'unknown' || (biz() === LEGACY && !st.dev && process.env.LEGACY_OPEN === '0')) return { ok: true, link: 1, signup: 1 };
-    const us = await users(), r = await bizRow(biz());
-    return { ok: true, setup: hasAdmin(us), staff: us.filter(u => u.h).map(u => ({ n: u.n, role: u.role, ...(u.role === 'admin' && u.ac ? { em: 1 } : {}) })), mail: mailOn(),
+    const g0 = await getDoc((s, a) => pool.query(s, a), 'pos_g'), us = (g0 && Array.isArray(g0.users)) ? g0.users : [], r = await bizRow(biz());
+    return { ok: true, setup: hasAdmin(us), pinOnly: g0 && g0.pinOnly ? 1 : 0, staff: us.filter(u => u.h).map(u => ({ n: u.n, role: u.role, ...(u.role === 'admin' && u.ac ? { em: 1 } : {}) })), mail: mailOn(),
       biz: { id: biz(), name: r ? r.name : '', legacy: biz() === LEGACY ? 1 : 0, ...bizState(r), stripe: stripeOn() ? 1 : 0 }, ai: aiAllowed() ? 1 : 0, dev: st.dev ? { loc: st.dev.loc, name: st.dev.name, hw: hwRead(st.dev.hw) } : null };
   },
 
@@ -2123,7 +2131,7 @@ const routes = {
     });
     if (!res) return [409, { error: 'This POS is already set up. Sign in instead.' }];
     await audit('setup', res, ipOf(req));
-    return { token: await newSession(res), me: { n: res, role: 'admin' } };
+    return { token: await newSession(res, req, 'setup'), me: { n: res, role: 'admin' } };
   },
 
   'POST /api/login': async (req, b) => {
@@ -2145,10 +2153,11 @@ const routes = {
       await audit('fail', u ? name : '(unknown) ' + name, ip);
       return [401, { error: 'Wrong PIN' }];
     }
+    if (!onTill() && await pinOnlyNow()) return [403, { error: PIN_ONLY, till: 1 }];
     tries.delete(name);
     if (!u.h.startsWith('s2$')) await tx(async q => { const g = await getDoc(q, 'pos_g'), x = g && (g.users || []).find(y => y.n === u.n); if (x && pinMatches(x, b.pin)) { x.h = hashPin(b.pin, x.s); x.pl = b.pin.length; await putDoc(q, 'pos_g', g); } });
     await audit('login', u.n, ip);
-    return { token: await newSession(u.n), me: { n: u.n, role: u.role } };
+    return { token: await newSession(u.n, req, 'pin'), me: { n: u.n, role: u.role } };
   },
 
 
@@ -2176,7 +2185,7 @@ const routes = {
     tickets.delete(tk); tries.delete('n:' + t.n);
     const us = await users(), u = us.find(x => x.n === t.n);
     await audit('login', u.n, ip, r.k === 'backup' ? 'with a backup code' : 'email + app code');
-    return { token: await newSession(u.n), me: { n: u.n, role: u.role }, backupLeft: (u.bk || []).length };
+    return { token: await newSession(u.n, req, 'email'), me: { n: u.n, role: u.role }, backupLeft: (u.bk || []).length };
   },
   // Signed-in admin without email sign-in yet: step 1 of setup. Gives the QR code for the authenticator app.
   'POST /api/account/start': async (req, b, who) => {
@@ -2279,8 +2288,17 @@ const routes = {
   'GET /api/audit': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
     const r = await pool.query('SELECT at,kind,name,ip,info FROM pos_audit ORDER BY at DESC LIMIT 200');
-    const s = await pool.query('SELECT name,exp FROM pos_sessions WHERE exp > $1 ORDER BY exp DESC', [Date.now()]);
-    return { events: r.rows.map(x => ({ ...x, at: Number(x.at) })), sessions: s.rows.map(x => ({ n: x.name, exp: Number(x.exp) })) };
+    const s = await pool.query('SELECT token,name,exp,dev,kind,at,ua FROM pos_sessions WHERE exp > $1 ORDER BY at DESC NULLS LAST, exp DESC', [Date.now()]);
+    const devs = new Map((await rawPool.query('SELECT id,name,loc FROM bb_dev WHERE biz=$1', [biz()])).rows.map(d => [d.id, d]));
+    return { events: r.rows.map(x => ({ ...x, at: Number(x.at) })), sessions: s.rows.map(x => { const d = x.dev ? devs.get(x.dev) : null; return { id: x.token.slice(0, 16), n: x.name, exp: Number(x.exp), at: Number(x.at) || null, kind: x.kind || '', dev: d ? d.name || 'Till' : x.dev ? 'Removed till' : '', loc: d ? d.loc : '', ua: x.ua || '', me: x.token === who.token }; }) };
+  },
+  // Admin: sign out one device (from Settings › Account and security › Signed-in devices)
+  'POST /api/logout-one': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const id = String(b.id || ''); if (!/^[a-f0-9]{16}$/.test(id)) return [400, { error: 'Unknown device' }];
+    const r = await pool.query("DELETE FROM pos_sessions WHERE token LIKE $1 AND token <> $2 RETURNING name", [id + '%', who.token]);
+    if (r.rowCount) await audit('logout-one', who.n, ipOf(req), r.rows[0].name + ' signed out');
+    return { ok: true, n: r.rowCount };
   },
   // Admin: sign out every device except this one (for a lost tablet or a PIN someone saw).
   'POST /api/logout-all': async (req, b, who) => {
@@ -2793,7 +2811,8 @@ const routes = {
     const id = String(b.id || '').replace(/[^a-f0-9]/g, '');
     const r = id.length >= 16 && (await rawPool.query('SELECT id,loc FROM bb_dev WHERE biz=$1 AND id LIKE $2', [biz(), id + '%'])).rows[0];
     if (!r) return [404, { error: 'Till not found' }];
-    if (b.remove) { await rawPool.query('DELETE FROM bb_dev WHERE id=$1', [r.id]); await audit('device-remove', who.n, ipOf(req), r.loc); return { ok: true }; }
+    if (b.remove) { await rawPool.query('DELETE FROM bb_dev WHERE id=$1', [r.id]); await pool.query('DELETE FROM pos_sessions WHERE dev=$1', [r.id]); // whoever was signed in on it is signed out
+      await audit('device-remove', who.n, ipOf(req), r.loc); return { ok: true }; }
     if (b.name) await rawPool.query('UPDATE bb_dev SET name=$2 WHERE id=$1', [r.id, String(b.name).slice(0, 40)]);
     if (b.hw) { const h = hwClean(b.hw); if (!h) return [400, { error: 'Nothing to save' }]; await rawPool.query('UPDATE bb_dev SET hw=$2 WHERE id=$1', [r.id, JSON.stringify(h)]); await audit('device-hw', who.n, ipOf(req), r.loc); }
     if (b.loc && b.loc !== r.loc) {
@@ -2961,7 +2980,7 @@ async function handleReq(req, res) {
     const body = req.method === 'POST' ? await readBody(req, lim) : {};
     const who = url.pathname === '/api/status' || url.pathname === '/api/setup' || url.pathname === '/api/login' || AUTH_ROUTES.has(url.pathname) ? null : await whoIs(req);
     const out = await h(req, body, who, url);
-    if (out && !Array.isArray(out) && out.token && !devOf() && biz() === LEGACY) { const ls = await locsOf(); out.dev = await newDevice(LEGACY, (ls[0] && ls[0].id) || 'main', 'Till', req); out.biz = LEGACY; }
+    if (out && !Array.isArray(out) && out.token && !devOf() && biz() === LEGACY && !(await pinOnlyNow())) { /* the main business links a browser as a till when it first signs in, but not when PINs are limited to tills */ const ls = await locsOf(); out.dev = await newDevice(LEGACY, (ls[0] && ls[0].id) || 'main', 'Till', req); out.biz = LEGACY; }
     if (Array.isArray(out) && out[0] === 'raw') { res.writeHead(200, { 'Content-Type': out[2] || 'application/octet-stream', 'Cache-Control': 'private, max-age=3600', 'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'", 'Content-Disposition': 'inline' }); return res.end(out[1]); }
     if (Array.isArray(out)) return send(res, out[0], out[1], out[2]);
     return send(res, 200, out);

@@ -144,6 +144,26 @@ def main():
             n3 = len(pushes); E.evaluate("alNote('ret','Refund $5 on #1','test')")
             check('A refund alert from the phone reaches the owner', wait(lambda: len(pushes) > n3))
             check('Today opens for the owner', A.evaluate("setView('today');/Sales so far/.test($('#app').innerHTML)"))
+
+            # separate sign-ins: staff PINs only on store tills
+            A.evaluate("()=>{S.pinOnly=1;save()}"); wait(lambda: A.evaluate("OBX.length===0&&!pushing"), 20)
+            r = A.evaluate("""async()=>{const d=await api('GET','/api/dev');const x=(d.j.devs||[]).filter(v=>!v.me);for(const v of x)await api('POST','/api/dev/edit',{id:v.id,remove:1});return x.length}""")
+            check('The phone (linked as a till when it first signed in) is removed from Devices', r >= 1, r)
+            r = E.evaluate("""async()=>{const old=stok;const a=await fetch('/api/docs?since=0',{headers:{Authorization:'Bearer '+old}}).then(r=>r.status);
+              const l=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:'13579'})});const st=await fetch('/api/status').then(x=>x.json());return{a,l:l.status,j:await l.json(),st:{pinOnly:st.pinOnly,dev:st.dev},DEV,stok:!!stok}}""")
+            check('Removing it from Devices signs it out', r['a'] == 401, r)
+            check('PINs only on tills: a PIN is refused on it, with a clear message', r['l'] == 403 and r['j'].get('till') == 1 and 'tills' in r['j'].get('error', ''), r)
+            r = A.evaluate("async()=>{const c=await api('POST','/api/dev/code',{loc:S.locs[0].id});const d=await api('GET','/api/docs?since=0');return{code:c.j.code,owner:d.status}}")
+            check('The owner (signed in when setting up) stays signed in', r['owner'] == 200, r)
+            r = E.evaluate("""async(code)=>{const k=await fetch('/api/link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,name:'Ama phone'})}).then(x=>x.json());
+              DEV=k.dev;const l=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:'13579'})});const j=await l.json();window.T2=j.token;
+              const d=await fetch('/api/docs?since=0',{headers:{Authorization:'Bearer '+j.token}}).then(r=>r.status);return{linked:!!k.dev,l:l.status,d}}""", r['code'])
+            check('Once the phone is linked as a till, the PIN works', r['linked'] and r['l'] == 200 and r['d'] == 200, r)
+            r = A.evaluate("""async()=>{const a=await api('GET','/api/audit');const x=(a.j.sessions||[]).find(s=>s.n==='Ama');if(!x)return{none:a.j.sessions};const o=await api('POST','/api/logout-one',{id:x.id});return{dev:x.dev,kind:x.kind,out:o.j.n}}""")
+            check('Signed-in devices shows the till and PIN, and Sign out works', r.get('dev') == 'Ama phone' and r.get('kind') == 'pin' and r.get('out') == 1, r)
+            r = E.evaluate("fetch('/api/docs?since=0',{headers:{Authorization:'Bearer '+window.T2}}).then(r=>r.status)")
+            check('The signed-out device is really signed out', r == 401, r)
+            A.evaluate("()=>{S.pinOnly=0;save()}")
             check('No JavaScript errors', not errs, errs[:3])
             b.close()
     finally:
