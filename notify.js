@@ -9,7 +9,7 @@
 // and answer from any device. An approved return lets that employee save one return on that receipt (see grants()).
 const crypto = require('crypto');
 
-const KINDS = { appr: 'Approvals and messages from staff', ret: 'Refunds and returns', drawer: 'Cash drawer opened without a sale', cash: 'Cash drawer short or over at count', day: 'End of day sales total', low: 'Items running low (with the end of day total)' };
+const KINDS = { appr: 'Approvals and messages from staff', ret: 'Refunds and returns', drawer: 'Cash drawer opened without a sale', cash: 'Cash drawer short or over at count', day: 'End of day sales total', low: 'Items running low (with the end of day total)', dev: 'A till lost its link to the business' };
 const PUSH_HOSTS = [/(^|\.)push\.apple\.com$/, /^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/];
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const SQL = [`CREATE TABLE IF NOT EXISTS pos_pushsub (ep text PRIMARY KEY, who text NOT NULL, v text NOT NULL, at bigint NOT NULL)`,

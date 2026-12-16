@@ -164,6 +164,24 @@ def main():
             r = E.evaluate("fetch('/api/docs?since=0',{headers:{Authorization:'Bearer '+window.T2}}).then(r=>r.status)")
             check('The signed-out device is really signed out', r == 401, r)
             A.evaluate("()=>{S.pinOnly=0;save()}")
+
+            # tills keep the last 120 days; older days come from the server when needed
+            r = A.evaluate("""async()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-200);const k=dkey(d.getTime()),loc=S.locs[0].id;
+              const sale={id:'oldsale1',no:7777,at:d.getTime(),lines:[{id:TID,name:'Phone test item',price:5,qty:1,n:5}],sub:5,d:0,tax:0,total:5,method:'cash',tendered:5,change:0,cashier:'Owner',loc};
+              const p=await api('POST','/api/push',{ops:[{id:'pos_S_'+loc+'_'+k,merge:{sales:{oldsale1:sale}}}]});
+              const withD=await api('GET','/api/docs?since=0&days=120'),all=await api('GET','/api/docs?since=0');const has=x=>(x.j.docs||[]).some(d=>d.id==='pos_S_'+loc+'_'+k);
+              await srvLoad(true);const before=!!S.sales.find(x=>x.no===7777);setView('reports');setRange(k,k);
+              for(let i=0;i<30&&!S.sales.find(x=>x.no===7777);i++)await new Promise(r=>setTimeout(r,300));const report=!!S.sales.find(x=>x.no===7777);
+              await srvLoad(true);const gone=!S.sales.find(x=>x.no===7777);const f=await saleFetch(7777);setView('sell');
+              return{push:p.ok,withD:has(withD),all:has(all),before,report,gone,fetched:!!f}}""")
+            check('Starting up, a till gets only the last 120 days of sales', r['push'] and r['all'] and not r['withD'] and not r['before'], r)
+            check('A report for an older day loads it from the server', r['report'], r)
+            check('A receipt from before then is found for a return', r['gone'] and r['fetched'], r)
+
+            # a till whose link is gone is noted, and an admin can link this device without a code
+            r = E.evaluate("new Promise(ok=>{const x=new XMLHttpRequest();x.open('GET','/api/status');x.setRequestHeader('x-bb-dev','cd'.repeat(32));x.onload=()=>{const j=JSON.parse(x.responseText);ok({lost:j.lost,setup:j.setup})};x.send()})")
+            r2 = A.evaluate("async()=>{const d=await api('GET','/api/dev');return{lost:(d.j.lost||[]).length,linked:d.j.thisLinked,kinds:(d.j.devs||[]).map(x=>x.kind)}}")
+            check('A till with a lost link still signs in, and Devices shows it happened', r.get('lost') == 1 and r.get('setup') and r2['lost'] >= 1, [r, r2])
             check('No JavaScript errors', not errs, errs[:3])
             b.close()
     finally:
