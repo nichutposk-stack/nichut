@@ -2811,7 +2811,8 @@ const routes = {
     const id = String(b.id || '').replace(/[^a-f0-9]/g, '');
     const r = id.length >= 16 && (await rawPool.query('SELECT id,loc FROM bb_dev WHERE biz=$1 AND id LIKE $2', [biz(), id + '%'])).rows[0];
     if (!r) return [404, { error: 'Till not found' }];
-    if (b.remove) { await rawPool.query('DELETE FROM bb_dev WHERE id=$1', [r.id]); await audit('device-remove', who.n, ipOf(req), r.loc); return { ok: true }; }
+    if (b.remove) { await rawPool.query('DELETE FROM bb_dev WHERE id=$1', [r.id]); await pool.query('DELETE FROM pos_sessions WHERE dev=$1', [r.id]); // whoever was signed in on it is signed out
+      await audit('device-remove', who.n, ipOf(req), r.loc); return { ok: true }; }
     if (b.name) await rawPool.query('UPDATE bb_dev SET name=$2 WHERE id=$1', [r.id, String(b.name).slice(0, 40)]);
     if (b.hw) { const h = hwClean(b.hw); if (!h) return [400, { error: 'Nothing to save' }]; await rawPool.query('UPDATE bb_dev SET hw=$2 WHERE id=$1', [r.id, JSON.stringify(h)]); await audit('device-hw', who.n, ipOf(req), r.loc); }
     if (b.loc && b.loc !== r.loc) {
@@ -2979,7 +2980,7 @@ async function handleReq(req, res) {
     const body = req.method === 'POST' ? await readBody(req, lim) : {};
     const who = url.pathname === '/api/status' || url.pathname === '/api/setup' || url.pathname === '/api/login' || AUTH_ROUTES.has(url.pathname) ? null : await whoIs(req);
     const out = await h(req, body, who, url);
-    if (out && !Array.isArray(out) && out.token && !devOf() && biz() === LEGACY) { const ls = await locsOf(); out.dev = await newDevice(LEGACY, (ls[0] && ls[0].id) || 'main', 'Till', req); out.biz = LEGACY; }
+    if (out && !Array.isArray(out) && out.token && !devOf() && biz() === LEGACY && !(await pinOnlyNow())) { /* the main business links a browser as a till when it first signs in, but not when PINs are limited to tills */ const ls = await locsOf(); out.dev = await newDevice(LEGACY, (ls[0] && ls[0].id) || 'main', 'Till', req); out.biz = LEGACY; }
     if (Array.isArray(out) && out[0] === 'raw') { res.writeHead(200, { 'Content-Type': out[2] || 'application/octet-stream', 'Cache-Control': 'private, max-age=3600', 'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'", 'Content-Disposition': 'inline' }); return res.end(out[1]); }
     if (Array.isArray(out)) return send(res, out[0], out[1], out[2]);
     return send(res, 200, out);
