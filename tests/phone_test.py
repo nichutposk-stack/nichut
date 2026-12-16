@@ -227,6 +227,7 @@ def main():
             check('Shopify: the access token never comes back to the browser', 'test-token' not in json.dumps(r['status']) and r['status'].get('shop') == 'bb-test.myshopify.com', r['status'])
             wait(lambda: A.evaluate("OBX.length===0&&!pushing"), 20); time.sleep(1)
             r2 = A.evaluate("async()=>(await api('POST','/api/shopify',{a:'sync'})).j")
+            r['stock'] = A.evaluate("async id=>{const d=await api('GET','/api/docs?since=0');const L=(d.j.docs||[]).find(x=>x.id==='pos_L_'+CUR);return L&&L.data.stock[id]}", r['id'])
             sets = [x for x in shop if x['k'] == 'set']; invs = [x for x in shop if x['k'] == 'inv']
             inp = sets[-1]['v']['input'] if sets else {}
             check('Shopify: sync sends the item with its price, SKU and picture', r2.get('last', {}).get('ok') and len(sets) == 1 and inp.get('status') == 'ACTIVE' and inp['variants'][0]['sku'] == 'POS-%d' % r['id'] and inp['files'][0]['originalSource'].startswith('https://billbex.test/img/') and '/admin/api/' in sets[0]['path'], [r2, sets[-1:] ])
