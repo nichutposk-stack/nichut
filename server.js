@@ -2438,7 +2438,7 @@ const routes = {
     if (dup) return { ok: true, seq, dup: true }; // already saved earlier: nothing applied again
     if (who.gUsed && who.gUsed.size) await NOTE.used([...who.gUsed]).catch(() => {});
     wooSoon(); // keep WooCommerce prices and stock up to date after changes
-    if (ops.some(o => o && (o.id === 'pos_g' || String(o.id).startsWith('pos_L_')))) SHOP.later(); // and Shopify, if it's connected
+    if (ops.some(o => o && (o.id === 'pos_g' || String(o.id).startsWith('pos_L_')))) SHOP.later(); if (ops.some(o => o && o.id === 'pos_g')) { const bz = biz(); clearTimeout(valSoon[bz]); valSoon[bz] = setTimeout(() => forEachBiz(() => biz() === bz ? valSnap().catch(() => {}) : null), 5000); } // first value as soon as the report is turned on // and Shopify, if it's connected
     if (priceDocs.length) eslAfterPush(priceDocs); // and the shelf labels
     return { ok: true, seq };
   },
@@ -3102,9 +3102,11 @@ server.requestTimeout = 60000; server.headersTimeout = 20000; // slow or stuck c
 for (const f of [INDEX, SITE]) try { sendPage({ req: { headers: {} }, writeHead() {}, end() {} }, f); } catch (e) {} // warm the page cache
 // Stock value history: once a day, each store's stock value at cost, and how much of it is in items that sold in the last 30 days
 // (moving) or didn't (not moving). Kept 400 days in pos_valh, so Reports › Stock value can show the change over 8 weeks.
+const valSoon = {};
 async function valSnap() {
   const q = (s, a) => pool.query(s, a), g = (await getDoc(q, 'pos_g')) || {}, tz = (isObj(g.mkt) && g.mkt.tz) || 'America/Los_Angeles';
   let day; try { day = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); } catch (e) { day = new Date().toISOString().slice(0, 10); }
+  if (!g.valOn) return; // the stock value report is off
   const h = (await getDoc(q, 'pos_valh')) || {}, d = isObj(h.d) ? h.d : {}; if (d[day]) return;
   const prods = (Array.isArray(g.products) ? g.products : []).filter(p => isObj(p) && !p.nt), cut = new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 10), out = {};
   for (const l of (Array.isArray(g.locs) ? g.locs : []).filter(isObj)) {

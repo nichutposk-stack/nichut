@@ -233,6 +233,9 @@ def main():
         check('Quick photo add is off until an admin turns it on; then it opens and shrinks the photo', r['off'] is False and r['jpeg'] and r['w'] == 1100 and r['ok'], r)
 
         # 16. sold by weight, safe drops, importing past sales, stock value
+        r = pg.evaluate("""()=>{T.reset();const it=T.item(2.75);it.wt='lb';it.nt=1;const off={wt:!S.wtOn,drop:!S.dropOn,val:!S.valOn,past:!S.pastOn,shop:!S.shopOn};add(it.id);const byPiece=cart.length===1&&!cart[0].w;cart=[];delete it.wt;
+            const more=(moreMenu.toString().includes('dropOn'));S.wtOn=S.dropOn=S.valOn=S.pastOn=1;return{off,byPiece,more}}""")
+        check('Sold by weight, safe drops, stock value, past sales and Shopify are off until an admin turns them on', all(r['off'].values()) and r['byPiece'], r)
         r = pg.evaluate("""()=>{T.reset();const it=T.item(2.5);it.na=1;it.wt='lb';it.nt=1;const st0=it.stock;add(it.id);$('#wtw').value='1.5';wtAdd();const l1={...cart[0]};
             add(it.id);$('#wtw').value='0.5';wtAdd();const l2={...cart[0]};const s=T.payCash();return{p1:l1.price,w1:l1.w,p2:l2.price,w2:l2.w,n:l2.name,lines:cart.length,total:s&&s.sub,stock:it.stock===st0}}""")
         check('Sold by weight: 1.5 lb at $2.50 = $3.75, another 0.5 lb makes 2 lb = $5.00', r['p1'] == 3.75 and r['w1'] == 1.5 and r['p2'] == 5 and r['w2'] == 2 and '2 lb' in r['n'] and r['total'] == 5 and r['stock'], r)

@@ -18,6 +18,7 @@ module.exports = function shopify(H) {
   const init = async () => { if (!ready.has(H.biz())) { await q(SQL); ready.add(H.biz()); } };
   const get = async k => { await init(); const r = await q('SELECT v FROM pos_shop WHERE k=$1', [k]); return r.rows[0] ? JSON.parse(r.rows[0].v) : null; };
   const put = async (k, v) => { await init(); await q('INSERT INTO pos_shop (k,v,at) VALUES ($1,$2,$3) ON CONFLICT (k) DO UPDATE SET v=EXCLUDED.v,at=EXCLUDED.at', [k, JSON.stringify(v), Date.now()]); };
+  const isOn = async () => !!((await H.getDoc(q, 'pos_g')) || {}).shopOn; // an admin turned Shopify on in Settings
   const base = c => (process.env.SHOPIFY_TEST_URL && process.env.NODE_ENV !== 'production') ? process.env.SHOPIFY_TEST_URL : 'https://' + c.shop;
 
   async function gql(c, query, variables) {
@@ -41,6 +42,7 @@ module.exports = function shopify(H) {
     const b = H.biz(); if (busy.has(b)) return (await get('last')) || null; busy.add(b);
     let last;
     try {
+      if (!(await isOn())) throw new Error('Shopify is turned off in Settings');
       const c = await get('cfg'); if (!c || !c.tok || !c.loc || !c.sloc) throw new Error('Choose the Bill Bex store and the Shopify location first');
       const g = (await H.getDoc(q, 'pos_g')) || {}, L = (await H.getDoc(q, 'pos_L_' + c.loc)) || {}, pub = H.publicUrl;
       let sent = 0, drafts = 0, same = 0; const errors = [];
@@ -74,8 +76,8 @@ module.exports = function shopify(H) {
     await put('last', last).catch(() => {});
     return last;
   }
-  const later = () => { const b = H.biz(); clearTimeout(soon.get(b)); soon.set(b, setTimeout(() => H.forEachBiz(async () => { if (H.biz() === b && (await get('cfg'))) await sync(); }), 30000)); };
-  setInterval(() => H.forEachBiz(async () => { try { const c = await get('cfg'); if (c && c.tok && c.sloc) await sync(); } catch (e) { console.error('shopify', e.message); } }), 30 * 6e4).unref();
+  const later = () => { const b = H.biz(); clearTimeout(soon.get(b)); soon.set(b, setTimeout(() => H.forEachBiz(async () => { if (H.biz() === b && (await get('cfg')) && (await isOn())) await sync(); }), 30000)); };
+  setInterval(() => H.forEachBiz(async () => { try { const c = await get('cfg'); if (c && c.tok && c.sloc && (await isOn())) await sync(); } catch (e) { console.error('shopify', e.message); } }), 30 * 6e4).unref();
 
   return {
     sync, later,
@@ -84,6 +86,7 @@ module.exports = function shopify(H) {
       if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
       const a = String(b.a || ''), c = await get('cfg');
       if (a === 'status') return [200, { on: !!(c && c.tok), shop: c ? c.shop : '', loc: c ? c.loc : '', sloc: c ? c.sloc : '', slocName: c ? c.slocName || '' : '', last: await get('last') }];
+      if (a !== 'status' && a !== 'off' && !(await isOn())) return [200, { error: 'Turn Shopify on in Settings first' }];
       if (a === 'connect') {
         const shop = String(b.shop || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''), tok = String(b.token || '').trim();
         if (!okShop(shop)) return [200, { error: 'Enter the shop address ending in .myshopify.com' }];

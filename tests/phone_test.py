@@ -218,7 +218,9 @@ def main():
             check('Account: a sale on account from the phone adds to what the customer owes on the server', r and r[0]['m'] == 'acct' and abs((r2['hab'] or 0) - r[0]['a']) < .01, [r, r2])
             check('Quick photo add answers properly even when AI is not set up', r2['ai'] in (200, 400), r2)
             # Shopify: connect, pick the location, sync an item; the employee can't use it
-            r = A.evaluate("""async()=>{const p=S.products.find(p=>p.name==='Phone test item');p.web=1;p.ch=['shopify'];p.img=p.img||'abc';save();await new Promise(r=>setTimeout(r,200));
+            r0 = A.evaluate("async()=>(await api('POST','/api/shopify',{a:'connect',shop:'bb-test.myshopify.com',token:'test-token'})).j")
+            check('Shopify: refused while it is turned off in Settings', 'Turn Shopify on' in (r0.get('error') or ''), r0)
+            r = A.evaluate("""async()=>{const p=S.products.find(p=>p.name==='Phone test item');p.web=1;p.ch=['shopify'];p.img=p.img||'abc';S.shopOn=1;S.valOn=1;save();await new Promise(r=>setTimeout(r,200));await (async()=>{for(let i=0;i<50&&(OBX.length||pushing);i++)await new Promise(r=>setTimeout(r,200))})();await new Promise(r=>setTimeout(r,200));
               const k=await api('POST','/api/shopify',{a:'connect',shop:'nope.example.com',token:'test-token'});
               const c=await api('POST','/api/shopify',{a:'connect',shop:'https://bb-test.myshopify.com/admin',token:'test-token'});const l=await api('POST','/api/shopify',{a:'locations'});
               const st=await api('POST','/api/shopify',{a:'set',loc:CUR,sloc:l.j.locs[0].id,slocName:l.j.locs[0].name});const s0=await api('POST','/api/shopify',{a:'status'});
