@@ -108,7 +108,7 @@ def main():
             wait(lambda: E.evaluate("OBX.length===0&&!pushing"), 20)
             E.evaluate("no=>{const s=S.sales.find(x=>x.no===no);s.returns=[{at:Date.now(),by:'Ama',lines:[{id:%d,name:'x',price:10,qty:1}],amt:10,tax:0,m:'cash',restock:1}];save()}" % tid, n1)
             wait(lambda: E.evaluate("OBX.length===0&&!pushing"), 20)
-            E.evaluate("()=>{window.TL=[];const t0=toast;toast=(m,ms)=>{TL.push(m);t0(m,ms)}}")
+            E.evaluate("()=>{window.TL=[];const t0=toast;toast=(m,ms)=>{TL.push(m+' @ '+String(new Error().stack).split('\\n').slice(1,5).join(' | '));t0(m,ms)};const a0=api;api=async(...x)=>{const r=await a0(...x);TL.push('api '+x[1]+' '+r.status+' '+JSON.stringify(r.j).slice(0,120));return r}}")
             dbg = E.evaluate("""async(no)=>{const s0=S.sales.find(x=>x.no==no);const r=await api('POST','/api/appr',{a:'mine'});return{no,has:!!s0,me:me&&me.n,admin:isAdmin(),rtg:RTG[no],srv:srvOn(),net:NET,mine:r.status+' '+JSON.stringify(r.j).slice(0,200)}}""", n2)
             print('debug before return:', dbg)
             E.evaluate("no=>{window.OKR=0;retModal(no)}", n2)
