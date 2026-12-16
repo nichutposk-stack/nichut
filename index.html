@@ -1076,7 +1076,8 @@ function ddiff(a,b){if(isO(a)&&isO(b)){const o={};let any=false;for(const k in b
 async function api(m,u,b){const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json',...(stok?{Authorization:'Bearer '+stok}:{})},body:b?JSON.stringify(b):undefined});
   let j={};try{j=await r.json()}catch(e){}if(r.status===401&&j.link&&u!=='/api/link'){try{localStorage.removeItem('bb-dev')}catch(e){}DEV='';SRV={ok:true,link:1};me=null;stok='';render();return{ok:false,status:401,j}}if(r.status===401&&stok&&u!=='/api/login')srvLost();return{ok:r.ok,status:r.status,j}}
 async function srvStatus(){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),70000);const r=await fetch('/api/status',{signal:c.signal,cache:'no-store'});clearTimeout(t);
-  if(!r.ok)throw 0;const j=await r.json();if(!j||!j.ok)throw 0;SRV=j;try{localStorage.setItem(KEY+'-srvinfo',JSON.stringify(j))}catch(e){}hwApply();return true}catch(e){return false}}
+  if(!r.ok)throw 0;let j=await r.json();if(!j||!j.ok)throw 0;if(j.link&&DEV){try{localStorage.setItem('bb-dev-old',DEV);localStorage.removeItem('bb-dev')}catch(e){}DEV='';const r2=await fetch('/api/status',{cache:'no-store'});if(r2.ok){const j2=await r2.json();if(j2&&j2.ok)j=j2}} // this till's link is gone: try again without it
+  SRV=j;try{localStorage.setItem(KEY+'-srvinfo',JSON.stringify(j))}catch(e){}hwApply();return true}catch(e){return false}}
 async function srvInit(){
   if(srvState==='off'){cloudInit();return}
   if(!(await srvStatus())){
