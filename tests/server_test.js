@@ -26,6 +26,8 @@ const get = async (u, o) => { const r = await fetch(base + u, { redirect: 'manua
     for (const f of ['/manifest.webmanifest', '/sw.js']) { const r = await get(f); ok(f + ' is served', r.s === 200, 'status ' + r.s); }
     const st = await get('/api/status');
     ok('/api/status answers', st.s === 200 && /^\s*\{/.test(st.t), 'status ' + st.s);
+    const stale = await get('/api/status', { headers: { 'X-BB-Dev': 'ab'.repeat(32) } }); // a till whose link was removed
+    ok('A till with an old link still gets the sign-in screen', stale.s === 200 && !/"link":1/.test(stale.t) && /"setup"/.test(stale.t), stale.t.slice(0, 120));
     const api = await get('/api/docs?since=0');
     ok('Sales data needs a sign-in', api.s === 401 || api.s === 403, 'status ' + api.s);
     const plat = await get('/platform');

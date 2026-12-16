@@ -1333,7 +1333,8 @@ async function tenantRun(req, res, next) {
       if (r && (r.biz === LEGACY || await bizRow(r.biz))) {
         dev = r; b = r.biz;
         if (Date.now() - (seenAt.get(r.id) || 0) > 6e4) { seenAt.set(r.id, Date.now()); rawPool.query('UPDATE bb_dev SET seen=$2, ip=$3 WHERE id=$1', [r.id, Date.now(), ipOf(req)]).catch(() => {}); }
-      } else bad = 'unlinked';
+      } else if (process.env.LEGACY_OPEN === '0') bad = 'unlinked';
+      // a till whose link is gone, where the main business is open to any browser: carry on as a browser with no link, instead of locking it out
     } else {
       const q = new URL(req.url, 'http://x').searchParams.get('b') || '';
       if (q && q !== LEGACY) { if (/^[a-z0-9]{6,12}$/.test(q) && await bizRow(q)) b = q; else bad = 'unknown'; }
