@@ -148,7 +148,7 @@ def main():
             # separate sign-ins: staff PINs only on store tills
             A.evaluate("()=>{S.pinOnly=1;save()}"); wait(lambda: A.evaluate("OBX.length===0&&!pushing"), 20)
             r = E.evaluate("""async()=>{const old=stok;const a=await fetch('/api/docs?since=0',{headers:{Authorization:'Bearer '+old}}).then(r=>r.status);
-              const l=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:'13579'})});return{a,l:l.status,j:await l.json()}}""")
+              const l=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:'13579'})});const st=await fetch('/api/status').then(x=>x.json());return{a,l:l.status,j:await l.json(),st:{pinOnly:st.pinOnly,dev:st.dev},DEV,stok:!!stok}}""")
             check('PINs only on tills: the phone that is not a till is signed out', r['a'] == 401, r)
             check('PINs only on tills: a PIN is refused on it, with a clear message', r['l'] == 403 and r['j'].get('till') == 1 and 'tills' in r['j'].get('error', ''), r)
             r = A.evaluate("async()=>{const c=await api('POST','/api/dev/code',{loc:S.locs[0].id});const d=await api('GET','/api/docs?since=0');return{code:c.j.code,owner:d.status}}")
