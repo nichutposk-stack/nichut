@@ -38,7 +38,7 @@ const PUBLIC_FILES = {
   '/icons/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
   '/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
 };
-const DOC_ID = /^pos_(g|cust|gc|cpn|mkt|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2}|K_\d{4}-\d{2}-\d{2})$/;
+const DOC_ID = /^pos_(g|cust|gc|cpn|mkt|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2}|K_\d{4}-\d{2}-\d{2}|lot|Q_\d{4}-\d{2}-\d{2})$/;
 let rcptHits = [];
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -321,6 +321,43 @@ function empGc(cur, m) {
   return out;
 }
 
+// Lottery packs (pos_lot.books). Employees may receive a pack (new, in the safe), activate it into a bin, move it, or mark it sold out.
+// Games, settings and returns are for admins only.
+function empLot(who, cur, m) {
+  const out = {}, old = isObj(cur && cur.books) ? cur.books : {}, games = isObj(cur && cur.games) ? cur.games : {};
+  if (!isObj(m) || !isObj(m.books)) return {};
+  const str = (v, n) => String(v ?? '').slice(0, n), now = Date.now();
+  for (const k of Object.keys(m.books).slice(0, 60)) {
+    const v = m.books[k], o = old[k];
+    if (!/^[a-z0-9]{4,24}$/i.test(k) || !isObj(v)) continue;
+    if (!o) { // receive: a new pack of a game that is already set up
+      const g = str(v.g, 12), pk = str(v.pk, 16);
+      if (v.st === 'in' && /^\d+$/.test(g) && /^\d+$/.test(pk) && games[g] && typeof v.loc === 'string')
+        out[k] = { loc: str(v.loc, 40), g, pk, st: 'in', in: now, by: who.n };
+      continue;
+    }
+    if (!isObj(o)) continue;
+    if (o.st === 'in' && v.st === 'act') { const s0 = Number(v.s0); if (Number.isInteger(s0) && s0 >= 0 && s0 <= 1000) out[k] = { ...o, st: 'act', bin: str(v.bin, 6), act: now, s0, aby: who.n }; }
+    else if (o.st === 'act' && v.st === 'out') out[k] = { ...o, st: 'out', out: now, oby: who.n };
+    else if (o.st === 'act' && (v.st === undefined || v.st === 'act') && v.bin !== undefined && String(v.bin) !== String(o.bin)) out[k] = { ...o, bin: str(v.bin, 6) };
+  }
+  return Object.keys(out).length ? { books: out } : {};
+}
+// Lottery counts (pos_Q_<day>.c): employees add new counts, in their own name, and can't change old ones
+function empLotCount(who, cur, c) {
+  const out = {}, ex = isObj(cur && cur.c) ? cur.c : {};
+  if (!isObj(c)) return out;
+  for (const k of Object.keys(c).slice(0, 10)) {
+    const v = c[k];
+    if (k in ex || !/^[a-z0-9]{4,24}$/i.test(k) || !isObj(v) || !isObj(v.t) || typeof v.loc !== 'string') continue;
+    const t = {};
+    for (const [id, x] of Object.entries(v.t).slice(0, 300)) if (/^[a-z0-9]{4,24}$/i.test(id) && (x === 'end' || (Number.isInteger(x) && x >= -1 && x <= 1000))) t[id] = x;
+    const n = x => (x == null || !Number.isFinite(Number(x)) ? undefined : Math.round(Number(x) * 100) / 100);
+    out[k] = { loc: String(v.loc).slice(0, 40), at: Date.now(), by: who.n, t, ...(n(v.os) != null ? { os: n(v.os) } : {}), ...(n(v.oc) != null ? { oc: n(v.oc) } : {}), ...(typeof v.note === 'string' && v.note ? { note: v.note.slice(0, 120) } : {}) };
+  }
+  return out;
+}
+
 // What each role may change. Admins: everything except staff/PINs (those use /api/users).
 // Employees: put orders on hold, record new sales, customer points, stock going down/up from sales, drawer counts.
 function allowed(who, id, cur, op, g) { // g: pos_g, for employees' settings
@@ -349,6 +386,8 @@ function allowed(who, id, cur, op, g) { // g: pos_g, for employees' settings
   if (id === 'pos_gc') return { merge: { cards: empGc(cur && cur.cards, merge.cards) }, inc: {} };
   if (id.startsWith('pos_L_')) return { merge: pick(merge, rsHas(g, 'ed', who.n) ? ['dl', 'price'] : ['dl']), inc: pick(inc, ['stock']) };
   if (id.startsWith('pos_T_')) return { merge: { sh: empShift(who, id, cur, merge.sh) }, inc: {} };
+  if (id === 'pos_lot') return { merge: empLot(who, cur, merge), inc: {} };
+  if (id.startsWith('pos_Q_')) return { merge: { c: empLotCount(who, cur, merge.c) }, inc: {} };
   if (id.startsWith('pos_S_')) {
     const s = isObj(merge.sales) ? merge.sales : {}, ex = (cur && cur.sales) || {}, ok = {};
     for (const k in s) if (!(k in ex) && isObj(s[k])) ok[k] = s[k]; // new sales only: no editing or refunding
