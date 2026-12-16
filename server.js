@@ -1303,6 +1303,7 @@ async function initGlobal() {
     trial_end bigint, stores integer NOT NULL DEFAULT 1, dps integer NOT NULL DEFAULT 3, cus text, sub text, paid_until bigint, sec text, note text)`);
   await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_dev (id text PRIMARY KEY, biz text NOT NULL, loc text NOT NULL, name text, created bigint NOT NULL, seen bigint, ip text)`);
   await rawPool.query(`ALTER TABLE bb_dev ADD COLUMN IF NOT EXISTS hw text`); // this till's card terminal and receipt printer settings (JSON)
+  await rawPool.query(`ALTER TABLE bb_dev ADD COLUMN IF NOT EXISTS ua text`); // which browser and computer or phone it is
   await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_code (code text PRIMARY KEY, biz text NOT NULL, loc text NOT NULL, exp bigint NOT NULL, by text)`);
   await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_ai (biz text NOT NULL, ym text NOT NULL, n integer NOT NULL DEFAULT 0, tin bigint NOT NULL DEFAULT 0, tout bigint NOT NULL DEFAULT 0, usd double precision NOT NULL DEFAULT 0, PRIMARY KEY (biz, ym))`);
   await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_ai_set (biz text PRIMARY KEY, cap double precision, mail boolean)`);
@@ -1333,7 +1334,7 @@ function bizState(r) {
 }
 const seenAt = new Map();
 async function tenantRun(req, res, next) {
-  let b = LEGACY, dev = null, bad = '';
+  let b = LEGACY, dev = null, bad = '', lost = '';
   try {
     const dt = String(req.headers['x-bb-dev'] || '');
     if (/^[a-f0-9]{64}$/.test(dt)) {
@@ -1341,14 +1342,14 @@ async function tenantRun(req, res, next) {
       if (r && (r.biz === LEGACY || await bizRow(r.biz))) {
         dev = r; b = r.biz;
         if (Date.now() - (seenAt.get(r.id) || 0) > 6e4) { seenAt.set(r.id, Date.now()); rawPool.query('UPDATE bb_dev SET seen=$2, ip=$3 WHERE id=$1', [r.id, Date.now(), ipOf(req)]).catch(() => {}); }
-      } else if (process.env.LEGACY_OPEN === '0') bad = 'unlinked';
+      } else { lost = tokHash(dt).slice(0, 16); if (process.env.LEGACY_OPEN === '0') bad = 'unlinked'; }
       // a till whose link is gone, where the main business is open to any browser: carry on as a browser with no link, instead of locking it out
     } else {
       const q = new URL(req.url, 'http://x').searchParams.get('b') || '';
       if (q && q !== LEGACY) { if (/^[a-z0-9]{6,12}$/.test(q) && await bizRow(q)) b = q; else bad = 'unknown'; }
     }
   } catch (e) { console.error('tenant', e.message); }
-  return bctx.run({ b, dev, bad }, () => next(req, res));
+  return bctx.run({ b, dev, bad, lost }, () => next(req, res));
 }
 async function forEachBiz(fn) { // background jobs: run once for every business
   await bctx.run({ b: LEGACY }, fn).catch(e => console.error('job', e.message));
@@ -1371,11 +1372,15 @@ function hwClean(h) {
   return out;
 }
 function hwRead(t) { try { const h = JSON.parse(t || 'null'); return isObj(h) ? h : null; } catch (e) { return null; } }
+// what kind of device a browser is, from its user agent: for names like "Till (Windows)" and the Devices list
+const devKind = ua => { ua = String(ua || ''); return /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'Android phone' : 'Android tablet') : /Windows/.test(ua) ? 'Windows' : /Macintosh/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux' : ''; };
 async function newDevice(b, loc, name, req) {
-  const token = crypto.randomBytes(32).toString('hex');
-  await rawPool.query('INSERT INTO bb_dev (id,biz,loc,name,created,seen,ip) VALUES ($1,$2,$3,$4,$5,$5,$6)', [tokHash(token), b, loc, String(name || 'Till').slice(0, 40), Date.now(), req ? ipOf(req) : null]);
+  const token = crypto.randomBytes(32).toString('hex'), ua = String((req && req.headers['user-agent']) || '').slice(0, 200);
+  await rawPool.query('INSERT INTO bb_dev (id,biz,loc,name,created,seen,ip,ua) VALUES ($1,$2,$3,$4,$5,$5,$6,$7)', [tokHash(token), b, loc, String(name || 'Till').slice(0, 40), Date.now(), req ? ipOf(req) : null, ua]);
   return token;
 }
+// Tills whose link is gone: noted once every 6 hours per till, so Settings › Devices can show it and admins get an alert
+const lostSeen = new Map();
 async function locsOf() { const g = (await getDoc((s, a) => pool.query(s, a), 'pos_g')) || {}; return Array.isArray(g.locs) ? g.locs : []; }
 // Twilio account for this business: the original business uses Render's settings, others their own (saved sealed).
 async function twCreds() {
@@ -2100,11 +2105,12 @@ const routes = {
     try { await sendMail(c.to, '[Test] ' + (out.length ? m.subject : 'Nothing is low right now'), out.length ? m.text : 'Your low-stock email works. Nothing is low right now.', out.length ? m.html : '<p>Your low-stock email works. Nothing is low right now.</p>'); } catch (e) { console.error('lowstock test', e.message); return [502, { error: 'The email could not be sent. Check the email settings in Render.' }]; }
     return { ok: true, n: out.length };
   },
-  'GET /api/status': async () => {
+  'GET /api/status': async (req) => {
     const st = bctx.getStore() || {};
     if (st.bad === 'unlinked' || st.bad === 'unknown' || (biz() === LEGACY && !st.dev && process.env.LEGACY_OPEN === '0')) return { ok: true, link: 1, signup: 1 };
+    if (st.lost && Date.now() - (lostSeen.get(biz() + st.lost) || 0) > 6 * 36e5) { lostSeen.set(biz() + st.lost, Date.now()); audit('till-link-lost', '', ipOf(req), devKind(req.headers['user-agent']) || 'browser').catch(() => {}); }
     const g0 = await getDoc((s, a) => pool.query(s, a), 'pos_g'), us = (g0 && Array.isArray(g0.users)) ? g0.users : [], r = await bizRow(biz());
-    return { ok: true, setup: hasAdmin(us), pinOnly: g0 && g0.pinOnly ? 1 : 0, staff: us.filter(u => u.h).map(u => ({ n: u.n, role: u.role, ...(u.role === 'admin' && u.ac ? { em: 1 } : {}) })), mail: mailOn(),
+    return { ok: true, setup: hasAdmin(us), pinOnly: g0 && g0.pinOnly ? 1 : 0, ...(st.lost ? { lost: 1 } : {}), staff: us.filter(u => u.h).map(u => ({ n: u.n, role: u.role, ...(u.role === 'admin' && u.ac ? { em: 1 } : {}) })), mail: mailOn(),
       biz: { id: biz(), name: r ? r.name : '', legacy: biz() === LEGACY ? 1 : 0, ...bizState(r), stripe: stripeOn() ? 1 : 0 }, ai: aiAllowed() ? 1 : 0, dev: st.dev ? { loc: st.dev.loc, name: st.dev.name, hw: hwRead(st.dev.hw) } : null };
   },
 
@@ -2312,10 +2318,31 @@ const routes = {
 
   'GET /api/docs': async (req, b, who, url) => {
     if (!who) return [401, { error: 'Sign in' }];
-    const since = Math.max(0, parseInt(url.searchParams.get('since')) || 0);
-    const r = await pool.query('SELECT id,data,seq FROM pos_docs WHERE seq>$1 ORDER BY seq', [since]);
+    const since = Math.max(0, parseInt(url.searchParams.get('since')) || 0), days = Math.max(0, Math.min(3650, parseInt(url.searchParams.get('days')) || 0));
+    // a till starting up asks for the last N days of sales, counts, shifts and lottery counts only; older days come when a report needs them (GET /api/docs/days)
+    const cut = days && !since ? new Date(Date.now() - (days + 1) * 864e5).toISOString().slice(0, 10) : '';
+    const r = cut ? await pool.query(`SELECT id,data,seq FROM pos_docs WHERE seq>$1 AND NOT (id ~ '^pos_(S_.+|K|T|Q)_[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND right(id, 10) < $2) ORDER BY seq`, [since, cut])
+      : await pool.query('SELECT id,data,seq FROM pos_docs WHERE seq>$1 ORDER BY seq', [since]);
     const g = who.role === 'admin' ? null : await getDoc((s, a) => pool.query(s, a), 'pos_g');
     return { me: { n: who.n, role: who.role }, seq: r.rows.length ? Number(r.rows[r.rows.length - 1].seq) : since, docs: r.rows.map(x => ({ id: x.id, data: docFor(who, x.id, x.data, g) })) };
+  },
+
+  // Older days for a report: sales, stock counts, shifts and lottery counts from day 'from' to day 'to'
+  'GET /api/docs/days': async (req, b, who, url) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    const d = x => /^\d{4}-\d{2}-\d{2}$/.test(x || '') ? x : '', from = d(url.searchParams.get('from')), to = d(url.searchParams.get('to'));
+    if (!from || !to || to < from) return [400, { error: 'Choose the days' }];
+    const r = await pool.query(`SELECT id,data FROM pos_docs WHERE id ~ '^pos_(S_.+|K|T|Q)_[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND right(id, 10) BETWEEN $1 AND $2 ORDER BY id LIMIT 4000`, [from, to]);
+    const g = who.role === 'admin' ? null : await getDoc((s, a) => pool.query(s, a), 'pos_g');
+    return { docs: r.rows.map(x => ({ id: x.id, data: docFor(who, x.id, x.data, g) })) };
+  },
+  // One sale by receipt number, from any day (a return on an old receipt)
+  'GET /api/sale': async (req, b, who, url) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    const no = parseInt(url.searchParams.get('no')); if (!(no > 0)) return [400, { error: 'Enter the receipt number' }];
+    const r = await pool.query(`SELECT id,data FROM pos_docs WHERE id LIKE 'pos\\_S\\_%' AND jsonb_path_exists(data, '$.sales.* ? (@.no == $n)', jsonb_build_object('n', $1::int)) LIMIT 3`, [no]);
+    const g = who.role === 'admin' ? null : await getDoc((s, a) => pool.query(s, a), 'pos_g');
+    return { docs: r.rows.map(x => ({ id: x.id, data: docFor(who, x.id, x.data, g) })) };
   },
 
   // Save changes. ops: [{id, merge:{...deep patch, null deletes}, inc:{stock:{productId:+/-n}}}]
@@ -2730,8 +2757,9 @@ const routes = {
   // Admin: the tills linked to this business
   'GET /api/dev': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
-    const rows = (await rawPool.query('SELECT id,loc,name,created,seen,ip,hw FROM bb_dev WHERE biz=$1 ORDER BY created', [biz()])).rows, me = devOf();
-    return { devs: rows.map(r => ({ id: r.id.slice(0, 16), loc: r.loc, name: r.name, created: Number(r.created), seen: Number(r.seen || 0), ip: r.ip, hw: hwRead(r.hw), me: me && me.id === r.id ? 1 : 0 })), ...bizState(await bizRow(biz())) };
+    const rows = (await rawPool.query('SELECT id,loc,name,created,seen,ip,hw,ua FROM bb_dev WHERE biz=$1 ORDER BY created', [biz()])).rows, me = devOf();
+    const lost = (await pool.query(`SELECT at,ip,info FROM pos_audit WHERE kind='till-link-lost' AND at > $1 ORDER BY at DESC LIMIT 20`, [Date.now() - 14 * 864e5])).rows.map(x => ({ at: Number(x.at), ip: x.ip, kind: x.info }));
+    return { devs: rows.map(r => ({ id: r.id.slice(0, 16), loc: r.loc, name: r.name, created: Number(r.created), seen: Number(r.seen || 0), ip: r.ip, hw: hwRead(r.hw), kind: devKind(r.ua), me: me && me.id === r.id ? 1 : 0 })), lost, thisLinked: me ? 1 : 0, ...bizState(await bizRow(biz())) };
   },
   // ---- AI assistant (see aiAsk) ----
   'GET /api/ai': async (req, b, who) => {
@@ -2805,6 +2833,27 @@ const routes = {
     await rawPool.query('INSERT INTO bb_code (code,biz,loc,exp,by) VALUES ($1,$2,$3,$4,$5)', [tokHash(code), biz(), loc, Date.now() + 36e5, who.n]);
     await audit('device-code', who.n, ipOf(req), loc);
     return { code: code.slice(0, 4) + '-' + code.slice(4), exp: Date.now() + 36e5 };
+  },
+  // An admin links the device they are on as a till, without a code (e.g. a till whose link was lost)
+  'POST /api/dev/self': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    if (devOf()) return [200, { error: 'This device is already linked' }];
+    const loc = String(b.loc || ''); if (!(await locsOf()).some(l => l.id === loc)) return [400, { error: 'Choose a store' }];
+    const st = bizState(await bizRow(biz())), n = Number((await rawPool.query('SELECT count(*) AS n FROM bb_dev WHERE biz=$1 AND loc=$2', [biz(), loc])).rows[0].n);
+    if (n >= st.dps) return [402, { error: 'This store already has ' + n + ' tills, the most your plan allows. Remove an old till first.' }];
+    const dev = await newDevice(biz(), loc, String(b.name || '').trim().slice(0, 40) || 'Till' + (devKind(req.headers['user-agent']) ? ' (' + devKind(req.headers['user-agent']) + ')' : ''), req);
+    await pool.query('UPDATE pos_sessions SET dev=$2 WHERE token=$1', [who.token, tokHash(dev)]);
+    await audit('device-link', who.n, ipOf(req), loc + ' (this device)');
+    return { ok: 1, dev, biz: biz() };
+  },
+  // Remove tills not used for a number of days (not the one asking), and sign out whoever was on them
+  'POST /api/dev/clean': async (req, b, who) => {
+    if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
+    const days = Math.max(7, Math.min(365, parseInt(b.days) || 30)), me = devOf(), cut = Date.now() - days * 864e5;
+    const r = await rawPool.query('DELETE FROM bb_dev WHERE biz=$1 AND COALESCE(seen, created) < $2 AND id <> $3 RETURNING id', [biz(), cut, me ? me.id : '']);
+    for (const x of r.rows) await pool.query('DELETE FROM pos_sessions WHERE dev=$1', [x.id]);
+    await audit('device-clean', who.n, ipOf(req), r.rowCount + ' not used in ' + days + ' days');
+    return { ok: 1, n: r.rowCount };
   },
   'POST /api/dev/edit': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
@@ -2980,7 +3029,7 @@ async function handleReq(req, res) {
     const body = req.method === 'POST' ? await readBody(req, lim) : {};
     const who = url.pathname === '/api/status' || url.pathname === '/api/setup' || url.pathname === '/api/login' || AUTH_ROUTES.has(url.pathname) ? null : await whoIs(req);
     const out = await h(req, body, who, url);
-    if (out && !Array.isArray(out) && out.token && !devOf() && biz() === LEGACY && !(await pinOnlyNow())) { /* the main business links a browser as a till when it first signs in, but not when PINs are limited to tills */ const ls = await locsOf(); out.dev = await newDevice(LEGACY, (ls[0] && ls[0].id) || 'main', 'Till', req); out.biz = LEGACY; }
+    if (out && !Array.isArray(out) && out.token && !devOf() && biz() === LEGACY && !(await pinOnlyNow())) { /* the main business links a browser as a till when it first signs in, but not when PINs are limited to tills */ const ls = await locsOf(); out.dev = await newDevice(LEGACY, (ls[0] && ls[0].id) || 'main', 'Till' + (devKind(req.headers['user-agent']) ? ' (' + devKind(req.headers['user-agent']) + ')' : ''), req); out.biz = LEGACY; }
     if (Array.isArray(out) && out[0] === 'raw') { res.writeHead(200, { 'Content-Type': out[2] || 'application/octet-stream', 'Cache-Control': 'private, max-age=3600', 'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'", 'Content-Disposition': 'inline' }); return res.end(out[1]); }
     if (Array.isArray(out)) return send(res, out[0], out[1], out[2]);
     return send(res, 200, out);
