@@ -185,9 +185,9 @@ def main():
 
             # staff tasks and customer accounts, checked by the server (the phone is signed in again as a till)
             r = E.evaluate("""async()=>{const l=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:'13579'})}).then(x=>x.json());stok=l.token;me=l.me;return !!l.token}""")
-            A.evaluate("""()=>{S.tasks={tama1:{n:'Clean the counter',who:'Ama',loc:'',rep:'',due:'',ph:1,ap:1,log:{}},town1:{n:'Owner job',who:'Owner',loc:'',rep:'',due:'',ph:0,ap:0,log:{}}};S.cust['5550002222'].ha={on:1,lim:50};save()}""")
+            A.evaluate("""()=>{S.tasks={tama1:{n:'Clean the counter',who:'Ama',loc:'',rep:'',due:'',ph:1,ap:1,log:{}},town1:{n:'Owner job',who:'Owner',loc:'',rep:'',due:'',ph:0,ap:0,log:{}}};S.cust['5550002222'].ha={on:1,lim:50};S.haOn=1;S.qpOn=1;S.rset={...(S.rset||{}),ha:['Ama']};save()}""")
             wait(lambda: A.evaluate("OBX.length===0&&!pushing"), 20)
-            wait(lambda: E.evaluate("!!(S.tasks&&S.tasks.tama1)&&!!(S.cust['5550002222']&&S.cust['5550002222'].ha)"), 25)
+            wait(lambda: E.evaluate("!!(S.tasks&&S.tasks.tama1)&&!!(S.cust['5550002222']&&S.cust['5550002222'].ha)&&S.haOn===1&&rsHas('ha','Ama')"), 25)
             r = E.evaluate("""async()=>{const c=document.createElement('canvas');c.width=400;c.height=300;c.getContext('2d').fillRect(0,0,400,300);TKD={k:'tama1',img:c.toDataURL('image/jpeg',.7)};await tkSave();try{closeM()}catch(e){}
               S.tasks.town1.log={once:{by:'Ama',at:Date.now(),st:'done'}};save();
               cart=[];disc={type:'%',val:0};cust='5550002222';add(S.products.find(p=>p.name==='Phone test item').id,1);payModal();haPay();finish();try{closeM()}catch(e){}return S.sales[S.sales.length-1].pays}""")

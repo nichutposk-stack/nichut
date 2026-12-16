@@ -417,7 +417,8 @@ function allowed(who, id, cur, op, g) { // g: pos_g, for employees' settings
     if (o) m.orq = o;
     return { merge: m, inc: {} };
   }
-  if (id === 'pos_cust') return { merge: { cust: empCust(cur && cur.cust, merge.cust, rsHas(g, 'ce', who.n)) }, inc: { cust: empCustInc(inc.cust) } };
+  if (id === 'pos_cust') { const ic = empCustInc(inc.cust); if (!(g && g.haOn && rsHas(g, 'ha', who.n))) for (const k in ic) { delete ic[k].hab; if (!Object.keys(ic[k]).length) delete ic[k]; } // account charges: only staff an admin allows
+    return { merge: { cust: empCust(cur && cur.cust, merge.cust, rsHas(g, 'ce', who.n)) }, inc: { cust: ic } }; }
   if (id === 'pos_cpn') return { merge: { c: empCpn(cur && cur.c, merge.c) }, inc: {} };
   if (id === 'pos_gc') return { merge: { cards: empGc(cur && cur.cards, merge.cards) }, inc: {} };
   if (id.startsWith('pos_L_')) return { merge: pick(merge, rsHas(g, 'ed', who.n) ? ['dl', 'price'] : ['dl']), inc: pick(inc, ['stock']) };
@@ -2832,7 +2833,9 @@ const routes = {
   // Quick photo add: read a product photo (name, brand, size, flavour, category, barcode, age-restricted)
   'POST /api/ai/item': async (req, b, who) => {
     if (!who) return [401, { error: 'Sign in' }];
-    if (who.role !== 'admin' && !rsHas(await getDoc((s, a) => pool.query(s, a), 'pos_g'), 'ed', who.n)) return [403, { error: 'Not allowed to add items' }];
+    { const g = (await getDoc((s, a) => pool.query(s, a), 'pos_g')) || {};
+      if (!g.qpOn) return [403, { error: 'Quick photo add is off. An admin can turn it on in Settings › Items.' }];
+      if (who.role !== 'admin' && !(rsHas(g, 'ed', who.n) && rsHas(g, 'qp', who.n))) return [403, { error: 'Quick photo add needs permission from an admin' }]; }
     const img = String(b.img || ''); if (!/^[A-Za-z0-9+/=]{100,}$/.test(img) || img.length > 4e6) return [400, { error: 'Take the photo again' }];
     const content = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img } }, { type: 'text', text: 'This is a photo of one product in a convenience, vape or coffee shop. Read the package. Reply with JSON only: {"name": string (product name as a shopper would say it, without the brand if the brand is separate), "brand": string, "size": string (e.g. "12 oz", "30ml", "20 ct", "" if not shown), "flavor": string ("" if none), "category": string (a short store category such as "Energy drinks", "Snacks", "Vapes", "Coffee"), "barcode": string (only the digits of a UPC/EAN barcode if you can clearly read all of them, else ""), "age": boolean (true for tobacco, nicotine, vape, alcohol or lottery)}' }];
     let t; try { t = await aiAsk('You read product packaging accurately and reply only with the JSON asked for.', content, 600, true); } catch (e) { return [400, { error: e.message }]; }
