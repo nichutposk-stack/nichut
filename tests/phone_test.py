@@ -182,6 +182,24 @@ def main():
             r = E.evaluate("new Promise(ok=>{const x=new XMLHttpRequest();x.open('GET','/api/status');x.setRequestHeader('x-bb-dev','cd'.repeat(32));x.onload=()=>{const j=JSON.parse(x.responseText);ok({lost:j.lost,setup:j.setup})};x.send()})")
             r2 = A.evaluate("async()=>{const d=await api('GET','/api/dev');return{lost:(d.j.lost||[]).length,linked:d.j.thisLinked,kinds:(d.j.devs||[]).map(x=>x.kind)}}")
             check('A till with a lost link still signs in, and Devices shows it happened', r.get('lost') == 1 and r.get('setup') and r2['lost'] >= 1, [r, r2])
+
+            # staff tasks and customer accounts, checked by the server (the phone is signed in again as a till)
+            r = E.evaluate("""async()=>{const l=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:'13579'})}).then(x=>x.json());stok=l.token;me=l.me;return !!l.token}""")
+            A.evaluate("""()=>{S.tasks={tama1:{n:'Clean the counter',who:'Ama',loc:'',rep:'',due:'',ph:1,ap:1,log:{}},town1:{n:'Owner job',who:'Owner',loc:'',rep:'',due:'',ph:0,ap:0,log:{}}};S.cust['5550002222'].ha={on:1,lim:50};S.haOn=1;S.qpOn=1;S.rset={...(S.rset||{}),ha:['Ama']};save()}""")
+            wait(lambda: A.evaluate("OBX.length===0&&!pushing"), 20)
+            wait(lambda: E.evaluate("!!(S.tasks&&S.tasks.tama1)&&!!(S.cust['5550002222']&&S.cust['5550002222'].ha)&&S.haOn===1&&rsHas('ha','Ama')"), 25)
+            r = E.evaluate("""async()=>{const c=document.createElement('canvas');c.width=400;c.height=300;c.getContext('2d').fillRect(0,0,400,300);TKD={k:'tama1',img:c.toDataURL('image/jpeg',.7)};await tkSave();try{closeM()}catch(e){}
+              S.tasks.town1.log={once:{by:'Ama',at:Date.now(),st:'done'}};save();
+              cart=[];disc={type:'%',val:0};cust='5550002222';add(S.products.find(p=>p.name==='Phone test item').id,1);payModal();haPay();finish();try{closeM()}catch(e){}return S.sales[S.sales.length-1].pays}""")
+            wait(lambda: E.evaluate("OBX.length===0&&!pushing"), 20); time.sleep(1)
+            r2 = A.evaluate("""async()=>{const d=await api('GET','/api/docs?since=0');const T=(d.j.docs||[]).find(x=>x.id==='pos_tasks'),C=(d.j.docs||[]).find(x=>x.id==='pos_cust');const t=T&&T.data.t;
+              const x=t&&t.tama1&&t.tama1.log&&t.tama1.log.once;let img=0;if(x&&x.img)img=await fetch('/api/taskimg?id='+x.img,{headers:{Authorization:'Bearer '+stok}}).then(r=>r.headers.get('content-type'));
+              const cu=C&&Object.values(C.data.cust||{}).find(c=>c.mc==='CARDTST1');const ai=await api('POST','/api/ai/item',{img:'A'.repeat(200)});
+              return{done:x&&x.st,by:x&&x.by,img,other:!!(t&&t.town1&&t.town1.log&&t.town1.log.once),hab:cu&&cu.hab,ai:ai.status}}""")
+            check("Tasks: an employee marks their task done with a photo; the owner can see the photo", r2['done'] == 'done' and r2['by'] == 'Ama' and r2['img'] == 'image/jpeg', r2)
+            check("Tasks: an employee can't mark someone else's task done", r2['other'] is False, r2)
+            check('Account: a sale on account from the phone adds to what the customer owes on the server', r and r[0]['m'] == 'acct' and abs((r2['hab'] or 0) - r[0]['a']) < .01, [r, r2])
+            check('Quick photo add answers properly even when AI is not set up', r2['ai'] in (200, 400), r2)
             check('No JavaScript errors', not errs, errs[:3])
             b.close()
     finally:

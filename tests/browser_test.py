@@ -213,6 +213,25 @@ def main():
         check('Today shows the sales so far', r['today'], r)
         check('Clock in by location: 2 km away is refused, 55 m away clocks in', r['far'] == 0 and r['near'] and r['near']['ok'] == 1 and r['near']['d'] < 100 and 2200 < r['d'] < 2250, r)
 
+        # 15. customer accounts (buy now, pay later), staff tasks, quick photo add
+        r = pg.evaluate("""async()=>{T.reset();S.haOn=1;const it=T.item(15);const k=T.customer();S.cust[k].ha={on:1,lim:100};S.cust[k].hab=0;
+            cust=k;add(it.id,2);payModal();haPay();const sp=splits.map(p=>({m:p.m,a:p.a}));finish();try{closeM()}catch(e){}const s=S.sales[S.sales.length-1];const owe1=S.cust[k].hab;
+            RT={no:s.no,q:{0:1},m:'acct',rs:1};retSave(s,R2(s.total/2));try{closeM()}catch(e){}const owe2=S.cust[k].hab;
+            haTake(k);$('#hpa').value='5';haTake2(k,'cash');const owe3=S.cust[k].hab,cio=((DY()[dkey(Date.now())]||{}).cio||[]).slice(-1)[0];
+            cart=[];cust=k;add(it.id,9);payModal();haPay();const capped=splits.find(p=>p.m==='acct');splits=[];method='cash';try{closeM()}catch(e){}cart=[];cust='';
+            const rows=haRows(k).length;haStmt(k);const st=/Account statement/.test($('#layer').innerText);closeM();
+            return{sp,total:s.total,pays:s.pays,owe1,owe2,owe3,cio:cio&&cio.a,capped:capped&&capped.a,avail:R2(100-owe3),rows,st}}""")
+        check('Account: the sale goes on the account and they owe the total', r['sp'] and r['sp'][0]['m'] == 'acct' and abs(r['owe1'] - r['total']) < .005 and r['pays'][0]['m'] == 'acct', r)
+        check('Account: a return goes back on it, a cash payment comes off it and into the drawer', abs(r['owe2'] - (r['total'] - round(r['total']/2, 2))) < .01 and abs(r['owe3'] - (r['owe2'] - 5)) < .01 and r['cio'] == 5, r)
+        check('Account: charging stops at the limit, and the statement lists it all', abs(r['capped'] - r['avail']) < .01 and r['rows'] == 3 and r['st'], r)
+        r = pg.evaluate("""()=>{T.reset();S.tasks={};TKE={k:''};tkEdit('');$('#tke1').value='Restock the drinks fridge';$('#tke5').value='day';$('#tke8').checked=true;tkEditSave();closeM();
+            const k=Object.keys(TK())[0],n0=tkCount();tkDo(k);tkSave();closeM();const w=tkWaiting().length,n1=tkCount();setView('today');const today=/Tasks/.test($('#app').innerText);
+            tkAns(k,1);const st=tkNow(TK()[k]).st;setView('sell');return{n0,w,n1,today,st}}""")
+        check('Tasks: a daily task shows, is done, waits for a manager and is approved', r['n0'] == 1 and r['w'] == 1 and r['n1'] == 0 and r['today'] and r['st'] == 'ok', r)
+        r = pg.evaluate("""async()=>{const c=document.createElement('canvas');c.width=1600;c.height=1200;const x=c.getContext('2d');x.fillStyle='#c33';x.fillRect(0,0,1600,1200);
+            const b=await new Promise(ok=>c.toBlob(ok,'image/png'));const d=await shrinkImg(b,1100,.84);const i=new Image();await new Promise(ok=>{i.onload=ok;i.src=d});S.qpOn=0;const off=qpUse();S.qpOn=1;qpaOpen();const ok=/Quick photo add/.test($('#layer').innerText);closeM();S.qpOn=0;return{jpeg:d.startsWith('data:image/jpeg'),w:i.width,ok,off}}""")
+        check('Quick photo add is off until an admin turns it on; then it opens and shrinks the photo', r['off'] is False and r['jpeg'] and r['w'] == 1100 and r['ok'], r)
+
         check('No JavaScript errors during the checks', not errors, errors[:5])
         b.close()
     httpd.shutdown()
