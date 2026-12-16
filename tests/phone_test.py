@@ -222,7 +222,7 @@ def main():
               const k=await api('POST','/api/shopify',{a:'connect',shop:'nope.example.com',token:'test-token'});
               const c=await api('POST','/api/shopify',{a:'connect',shop:'https://bb-test.myshopify.com/admin',token:'test-token'});const l=await api('POST','/api/shopify',{a:'locations'});
               const st=await api('POST','/api/shopify',{a:'set',loc:CUR,sloc:l.j.locs[0].id,slocName:l.j.locs[0].name});const s0=await api('POST','/api/shopify',{a:'status'});
-              return{bad:k.j.error,c:c.j,locs:l.j.locs,set:st.j,status:s0.j,stock:p.stock,id:p.id}}""")
+              return{bad:k.j.error,c:c.j,locs:l.j.locs,set:st.j,status:s0.j,stock:(p.L[CUR]||{}).stock,id:p.id}}""")
             check('Shopify: a wrong shop address is refused; the right one connects; locations come from Shopify', r['bad'] and r['c'].get('ok') and r['locs'][0]['name'] == 'Main shop' and r['set'].get('ok'), r)
             check('Shopify: the access token never comes back to the browser', 'test-token' not in json.dumps(r['status']) and r['status'].get('shop') == 'bb-test.myshopify.com', r['status'])
             wait(lambda: A.evaluate("OBX.length===0&&!pushing"), 20); time.sleep(1)
