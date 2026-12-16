@@ -15,7 +15,7 @@ const rawPool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: loca
 const { AsyncLocalStorage } = require('async_hooks');
 const bctx = new AsyncLocalStorage(); // which business this request / job belongs to (see "Businesses" below)
 const rwSql = sql => { const st = bctx.getStore(), b = st && st.b; if (!b || b === 'main') return sql; const s = 't_' + b; let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0;
-  return sql.replace(/\bpos_(docs|img|media|inv|sig|sessions|esl|audit|seq|push|pushsub|appr|scan)\b/g, s + '.pos_$1').replace('pg_advisory_xact_lock(7171)', 'pg_advisory_xact_lock(7171, ' + h + ')'); };
+  return sql.replace(/\bpos_(docs|img|media|inv|sig|sessions|esl|audit|seq|push|pushsub|appr|scan|timg)\b/g, s + '.pos_$1').replace('pg_advisory_xact_lock(7171)', 'pg_advisory_xact_lock(7171, ' + h + ')'); };
 const pool = { query: (sql, args) => rawPool.query(rwSql(sql), args), connect: async () => { const c = await rawPool.connect(); return { query: (s, a) => c.query(rwSql(s), a), release: () => c.release() }; } };
 const LEGACY = 'main';
 const biz = () => (bctx.getStore() || {}).b || LEGACY;
@@ -38,7 +38,7 @@ const PUBLIC_FILES = {
   '/icons/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
   '/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
 };
-const DOC_ID = /^pos_(g|cust|gc|cpn|mkt|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2}|K_\d{4}-\d{2}-\d{2}|lot|Q_\d{4}-\d{2}-\d{2})$/;
+const DOC_ID = /^pos_(g|cust|gc|cpn|mkt|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2}|K_\d{4}-\d{2}-\d{2}|lot|tasks|Q_\d{4}-\d{2}-\d{2})$/;
 let rcptHits = [];
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -316,6 +316,7 @@ function empCustInc(m) {
     if (p && Number.isFinite(p) && p >= -1e6 && p <= 1e4) o.pts = Math.round(p);
     if (sp && Number.isFinite(sp) && sp > 0 && sp <= 1e5) o.spent = Math.round(sp * 100) / 100;
     if (vi && Number.isInteger(vi) && vi > 0 && vi <= 5) o.visits = vi;
+    const hb = Number(v.hab) || 0; if (hb && Number.isFinite(hb) && hb >= -1e4 && hb <= 5000) o.hab = Math.round(hb * 100) / 100; // account charges and payments
     if (isObj(v.pc)) { const pc = {}; for (const id of Object.keys(v.pc).slice(0, 10)) { const d = Number(v.pc[id]); if (/^[0-9a-z]{1,20}$/i.test(id) && Number.isInteger(d) && d >= -200 && d <= 50 && d) pc[id] = d; } if (Object.keys(pc).length) o.pc = pc; }
     for (const f of ['ys', 'sv']) if (isObj(v[f])) { const m = {}; for (const y of Object.keys(v[f]).slice(0, 3)) { const d = Number(v[f][y]); if (/^20\d\d$/.test(y) && Number.isFinite(d) && d && d >= -1e5 && d <= 1e5) m[y] = Math.round(d * 100) / 100; } if (Object.keys(m).length) o[f] = m; }
     if (Object.keys(o).length) out[k] = o;
@@ -376,6 +377,23 @@ function empLotCount(who, cur, c) {
   return out;
 }
 
+// Staff tasks (pos_tasks.t): employees can only mark a task theirs to do as done (with a photo id and a note), for its current period
+function empTasks(who, cur, m) {
+  const old = isObj(cur && cur.t) ? cur.t : {}, out = {};
+  if (!isObj(m) || !isObj(m.t)) return {};
+  for (const k of Object.keys(m.t).slice(0, 20)) {
+    const t = old[k], v = m.t[k];
+    if (!isObj(t) || !isObj(v) || !isObj(v.log) || t.off || (t.who && t.who !== who.n)) continue;
+    for (const per of Object.keys(v.log).slice(0, 3)) {
+      const x = v.log[per], o = isObj(t.log) && isObj(t.log[per]) ? t.log[per] : null;
+      if (!/^(\d{4}-\d{2}-\d{2}|once)$/.test(per) || !isObj(x) || x.st !== 'done' || (o && o.st !== 'redo')) continue;
+      if (t.ph && !(typeof x.img === 'string' && /^[a-f0-9]{20}$/.test(x.img))) continue; // the photo must have been uploaded
+      (out[k] = out[k] || { log: {} }).log[per] = { by: who.n, at: Date.now(), st: 'done', ...(typeof x.img === 'string' && /^[a-f0-9]{20}$/.test(x.img) ? { img: x.img } : {}), ...(typeof x.note === 'string' && x.note ? { note: x.note.slice(0, 160) } : {}) };
+    }
+  }
+  return Object.keys(out).length ? { t: out } : {};
+}
+
 // What each role may change. Admins: everything except staff/PINs (those use /api/users).
 // Employees: put orders on hold, record new sales, customer points, stock going down/up from sales, drawer counts.
 function allowed(who, id, cur, op, g) { // g: pos_g, for employees' settings
@@ -405,6 +423,7 @@ function allowed(who, id, cur, op, g) { // g: pos_g, for employees' settings
   if (id.startsWith('pos_L_')) return { merge: pick(merge, rsHas(g, 'ed', who.n) ? ['dl', 'price'] : ['dl']), inc: pick(inc, ['stock']) };
   if (id.startsWith('pos_T_')) return { merge: { sh: empShift(who, id, cur, merge.sh, g) }, inc: {} };
   if (id === 'pos_lot') return { merge: empLot(who, cur, merge), inc: {} };
+  if (id === 'pos_tasks') return { merge: empTasks(who, cur, merge), inc: {} };
   if (id.startsWith('pos_Q_')) return { merge: { c: empLotCount(who, cur, merge.c) }, inc: {} };
   if (id.startsWith('pos_S_')) {
     const s = isObj(merge.sales) ? merge.sales : {}, ex = (cur && cur.sales) || {}, ok = {};
@@ -2399,7 +2418,8 @@ const routes = {
           for (const k in p.inc[f]) {
             if (op.id === 'pos_cust' && f === 'cust' && isObj(p.inc[f][k])) { // a customer's points, spending, visits
               const c = t[f][k] = isObj(t[f][k]) ? t[f][k] : {};
-              for (const x of ['pts', 'spent', 'visits']) { const d = Number(p.inc[f][k][x]); if (Number.isFinite(d) && d) c[x] = (Number(c[x]) || 0) + d; }
+              for (const x of ['pts', 'spent', 'visits', 'hab']) { const d = Number(p.inc[f][k][x]); if (Number.isFinite(d) && d) c[x] = (Number(c[x]) || 0) + d; }
+              if ('hab' in c) c.hab = Math.round((Number(c.hab) || 0) * 100) / 100; // what the customer owes on their account
               if (isObj(p.inc[f][k].pc)) { c.pc = isObj(c.pc) ? c.pc : {}; for (const id in p.inc[f][k].pc) { const d = Number(p.inc[f][k].pc[id]); if (Number.isFinite(d) && d) c.pc[id] = Math.max(0, Math.round((Number(c.pc[id]) || 0) + d)); } }
               for (const yf of ['ys', 'sv']) if (isObj(p.inc[f][k][yf])) { c[yf] = isObj(c[yf]) ? c[yf] : {}; for (const y in p.inc[f][k][yf]) { const d = Number(p.inc[f][k][yf][y]); if (/^20\d\d$/.test(y) && Number.isFinite(d) && d) c[yf][y] = Math.max(0, Math.round(((Number(c[yf][y]) || 0) + d) * 100) / 100); } }
               c.pts = Math.max(0, Math.round(Number(c.pts) || 0)); c.spent = Math.max(0, Math.round((Number(c.spent) || 0) * 100) / 100); c.visits = Math.max(0, Number(c.visits) || 0);
@@ -2808,6 +2828,39 @@ const routes = {
     const lines = j.lines.filter(isObj).slice(0, 300).map(l => ({ name: String(l.name || '').slice(0, 120), code: String(l.code || '').replace(/[^\w-]/g, '').slice(0, 40), qty: Math.max(0, Math.min(1e5, Math.round(+l.qty || 0))), cost: Math.max(0, Math.round((+l.unitCost || 0) * 100) / 100) }));
     await audit('ai-invoice', who.n, ipOf(req), lines.length + ' lines');
     return { ok: true, supplier: String(j.supplier || '').slice(0, 80), invoiceNo: String(j.invoiceNo || '').slice(0, 40), notes: String(j.notes || '').slice(0, 600), lines };
+  },
+  // Quick photo add: read a product photo (name, brand, size, flavour, category, barcode, age-restricted)
+  'POST /api/ai/item': async (req, b, who) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    if (who.role !== 'admin' && !rsHas(await getDoc((s, a) => pool.query(s, a), 'pos_g'), 'ed', who.n)) return [403, { error: 'Not allowed to add items' }];
+    const img = String(b.img || ''); if (!/^[A-Za-z0-9+/=]{100,}$/.test(img) || img.length > 4e6) return [400, { error: 'Take the photo again' }];
+    const content = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img } }, { type: 'text', text: 'This is a photo of one product in a convenience, vape or coffee shop. Read the package. Reply with JSON only: {"name": string (product name as a shopper would say it, without the brand if the brand is separate), "brand": string, "size": string (e.g. "12 oz", "30ml", "20 ct", "" if not shown), "flavor": string ("" if none), "category": string (a short store category such as "Energy drinks", "Snacks", "Vapes", "Coffee"), "barcode": string (only the digits of a UPC/EAN barcode if you can clearly read all of them, else ""), "age": boolean (true for tobacco, nicotine, vape, alcohol or lottery)}' }];
+    let t; try { t = await aiAsk('You read product packaging accurately and reply only with the JSON asked for.', content, 600, true); } catch (e) { return [400, { error: e.message }]; }
+    let j = null; try { j = JSON.parse((t.match(/\{[\s\S]*\}/) || ['null'])[0]); } catch (e) {}
+    if (!isObj(j)) return [400, { error: 'The AI could not read this photo. Try a clearer one.' }];
+    const S = (x, n) => String(x || '').replace(/[<>]/g, '').trim().slice(0, n);
+    await audit('ai-item', who.n, ipOf(req), S(j.name, 60));
+    return { ok: true, item: { name: S(j.name, 80), brand: S(j.brand, 40), size: S(j.size, 20), flavor: S(j.flavor, 30), category: S(j.category, 40), barcode: String(j.barcode || '').replace(/\D/g, '').slice(0, 14), age: j.age === true } };
+  },
+  // Photo proof for a staff task: saved once, read back by admins (and the person who took it)
+  'POST /api/taskimg': async (req, b, who) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.data || '')); if (!m) return [400, { error: 'Use a photo' }];
+    const buf = Buffer.from(m[1], 'base64'); if (buf.length > 1.5e6) return [413, { error: 'The photo is too large' }];
+    if (!(buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff)) return [400, { error: 'That file is not a real photo' }];
+    await pool.query('CREATE TABLE IF NOT EXISTS pos_timg (id text PRIMARY KEY, by text, at bigint, data bytea)');
+    const id = crypto.randomBytes(10).toString('hex');
+    await pool.query('INSERT INTO pos_timg (id,by,at,data) VALUES ($1,$2,$3,$4)', [id, who.n, Date.now(), buf]);
+    await pool.query('DELETE FROM pos_timg WHERE at < $1', [Date.now() - 180 * 864e5]); // kept for 6 months
+    return { ok: 1, id };
+  },
+  'GET /api/taskimg': async (req, b, who, url) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    const id = String(url.searchParams.get('id') || ''); if (!/^[a-f0-9]{20}$/.test(id)) return [404, { error: 'Not found' }];
+    await pool.query('CREATE TABLE IF NOT EXISTS pos_timg (id text PRIMARY KEY, by text, at bigint, data bytea)');
+    const r = (await pool.query('SELECT by,data FROM pos_timg WHERE id=$1', [id])).rows[0];
+    if (!r || (who.role !== 'admin' && r.by !== who.n)) return [404, { error: 'Not found' }];
+    return ['raw', r.data, 'image/jpeg'];
   },
   'POST /api/ai/help': async (req, b, who) => {
     if (!who) return [401, { error: 'Sign in' }];
