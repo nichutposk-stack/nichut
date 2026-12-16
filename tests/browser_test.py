@@ -203,6 +203,16 @@ def main():
         r = pg.evaluate("""()=>{GCI={rows:[['Card Number','Balance'],['GC 1001','25.00'],['GC-1002','$10'],['x','5']],head:['Card Number','Balance'],c:0,b:1,fname:'g.csv',kind:'gift'};const P=gcImpPlan();gcImpApply();return{n:P.out.length,bad:P.bad.length,a:S.gc['GC1001']&&S.gc['GC1001'].bal,b:S.gc['GC-1002']&&S.gc['GC-1002'].bal}}""")
         check('Gift card balances import', r['n'] == 2 and r['bad'] == 1 and r['a'] == 25 and r['b'] == 10, r)
 
+        # 14. Today at a glance, and clock in by location (phone location is faked here)
+        r = pg.evaluate("""async()=>{T.reset();const it=T.item(7);add(it.id,2);T.payCash();setView('today');const html=$('#app').innerHTML;
+            const L=S.locs.find(l=>l.id===CUR);L.geo={lat:47.6,lng:-122.3,r:150,m:'block'};const fake=(lat,lng)=>{navigator.geolocation.getCurrentPosition=(ok)=>ok({coords:{latitude:lat,longitude:lng,accuracy:10}})};
+            Object.keys(TC()).forEach(k=>{if(TC()[k].by===me.n)delete TC()[k]});const before=Object.keys(TC()).length;
+            fake(47.62,-122.3);await clockInGeo();await new Promise(r=>setTimeout(r,50));const far=Object.keys(TC()).length-before;closeM();
+            fake(47.6005,-122.3);await clockInGeo();await new Promise(r=>setTimeout(r,50));const sh=Object.values(TC()).find(s=>s.by===me.n&&!s.out);
+            delete L.geo;setView('sell');return{today:/Sales so far/.test(html)&&/[$]14[.]00/.test(html),far,near:sh&&sh.g,d:Math.round(geoDist({lat:47.6,lng:-122.3},{lat:47.62,lng:-122.3}))}}""")
+        check('Today shows the sales so far', r['today'], r)
+        check('Clock in by location: 2 km away is refused, 55 m away clocks in', r['far'] == 0 and r['near'] and r['near']['ok'] == 1 and r['near']['d'] < 100 and 2200 < r['d'] < 2250, r)
+
         check('No JavaScript errors during the checks', not errors, errors[:5])
         b.close()
     httpd.shutdown()

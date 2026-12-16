@@ -933,8 +933,8 @@ const tm=t=>t?new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'
 const dt=t=>new Date(t).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
 const tkey=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const tStatus=s=>!s.out?(onBreak(s)?'On break':'Working'):s.sig?(s.ed?'Signed · edited by '+esc(s.ed.by):'Signed ✓'):'Not signed';
-function clockIn(){if(!me)return;if(unsigned(me.n)){toast('Sign your last shift first');render();return}if(openShift(me.n))return;
-  const t=Date.now();TC()[tkey()]={by:me.n,loc:CUR,in:t,d:dkey(t)};save();render();toast('Clocked in at '+tm(t));if(TCM)closeM()}
+function clockIn(geo){if(!me)return;if(unsigned(me.n)){toast('Sign your last shift first');render();return}if(openShift(me.n))return;
+  const t=Date.now();TC()[tkey()]={by:me.n,loc:CUR,in:t,d:dkey(t),...(geo?{g:geo}:{})};save();render();toast('Clocked in at '+tm(t)+(geo&&geo.ok===0?' (away from the store, marked on your shift)':''));if(TCM)closeM()}
 function brkStart(){const o=me&&openShift(me.n);if(!o||onBreak(o[1]))return;const s=o[1];s.b=s.b||{};s.b[tkey()]={s:Date.now()};save();render();toast('Break started');if(TCM)closeM()}
 function brkEnd(){const o=me&&openShift(me.n),b=o&&onBreak(o[1]);if(!b)return;b.e=Date.now();save();render();toast('Back from break');if(TCM)closeM()}
 function clockOut(){const o=me&&openShift(me.n);if(!o)return;if(!confirm('Clock out now? You will sign your shift next.'))return;
@@ -979,7 +979,7 @@ function clockCard(){
     <button class='pri big' id='sigok' ${SIG.some(st=>st.length>2)?'':'disabled'} onclick='signShift("${k}")'>Sign shift</button>
     <span class='mute' style='font-size:13px'>You can clock in again after this shift is signed.</span></div>`}
   if(!s)return`<div class='panel' style='max-width:560px;display:flex;flex-direction:column;gap:10px'><b style='font-size:18px'>You are clocked out</b>
-    <span class='mute'>Clock in when you start work at ${esc(locName())}.</span><button class='pri big' onclick='clockIn()'>Clock in</button></div>`;
+    <span class='mute'>Clock in when you start work at ${esc(locName())}.</span><button class='pri big' onclick='clockInGeo()'>Clock in</button></div>`;
   return`<div class='panel' style='max-width:560px;display:flex;flex-direction:column;gap:10px'>
     <b style='font-size:18px'>${br?'On break since '+tm(br.s):'Working since '+tm(s.in)}</b>
     <div class='mute'>${esc(locName(s.loc))} · worked ${hm(workMs(s))} so far${brkMs(s)?' · breaks '+hm(brkMs(s)):''}</div>
@@ -1057,7 +1057,7 @@ function mySubmit(){if(!me||isAdmin())return;const e=$('#dct'),v=e?e.value.trim(
   const k=dkey(Date.now()),d=DY()[k]=DY()[k]||{};
   if(d.closed){toast('Today is closed. Ask an admin to reopen it.');render();return}
   if(!confirm('Submit '+money(x)+' as your counted cash?'))return;
-  d.tills=d.tills||{};const t=d.tills[me.n]=d.tills[me.n]||{};t.counted=Math.round(x*100)/100;t.at=Date.now();delete d.ap;save();render();toast('Count submitted');cntSlip()}
+  d.tills=d.tills||{};const t=d.tills[me.n]=d.tills[me.n]||{};t.counted=Math.round(x*100)/100;t.at=Date.now();delete d.ap;save();render();toast('Count submitted');try{const k0=dkey(Date.now());if(zOff(k0).length)alNote('cash','Drawer count off at '+locName(),me.n+' counted '+money(t.counted)+'. Check the end of day.')}catch(e){}cntSlip()}
 // The paper the employee signs: only their name, store, date, time and the cash they counted.
 function cntSlip(){if(!me)return;const k=dkey(Date.now()),c=(((DY()[k]||{}).tills||{})[me.n])||{};if(c.counted==null){toast('Submit your count first');return}
   const at=new Date(c.at||Date.now()),L=(a,b)=>`<div class='row'><span>${a}</span><b>${b}</b></div>`;
@@ -1187,7 +1187,7 @@ async function srvExport(){try{const r=await fetch('/api/export',{headers:{Autho
   a.href=URL.createObjectURL(b);a.download='till-backup-'+dkey(Date.now())+'.json';document.body.appendChild(a);a.click();a.remove();toast('Backup downloaded')}catch(e){toast('Could not download the backup')}}
 /* ---- end staff access ---- */
 
-function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
+function toast(m,ms){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),ms||2200)}
 const noDisc=id=>{const p=S.products.find(x=>x.id===id);return!!(p&&p.nd)};
 // Totals for the cart. Tax-exempt items (p.tx) pay no sales tax. EBT-eligible items (p.ebt) can be paid with EBT,
 // and the part paid with EBT is tax free (EBT is applied to taxable eligible items first). e = amount paid with EBT.
@@ -1221,12 +1221,12 @@ function chg(id,n){
 function setView(v){if(v==='settings')ESLD=null;if(v==='settings')SEC=null;if(!canSee(v)){toast('Admin access needed');return}if($('#layer .ipage'))closeM();view=v;render()}
 
 function render(){
-  const IC0={sell:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',inventory:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .8 3.2 2.6 3.8 5.5"/>',insights:'<path d="M12 3a6 6 0 00-3 11.2V17h6v-2.8A6 6 0 0012 3zM9.5 21h5"/>',orders:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',daily:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',dashboard:'<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>',time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',assistant:'<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',drawer:'<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="2.5"/><path d="M6 10v6M18 10v6"/>'};const IC={...IC0,settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'};
-  checkMe();drawLock();if(me&&!isAdmin()&&SRV&&SRV.dev&&S.locs.some(l=>l.id===SRV.dev.loc))CUR=SRV.dev.loc;if(!cart.length)splits=[];
+  const IC0={today:'<path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/><circle cx="12" cy="12" r="4"/>',sell:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',inventory:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .8 3.2 2.6 3.8 5.5"/>',insights:'<path d="M12 3a6 6 0 00-3 11.2V17h6v-2.8A6 6 0 0012 3zM9.5 21h5"/>',orders:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',daily:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',dashboard:'<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>',time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',assistant:'<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',drawer:'<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="2.5"/><path d="M6 10v6M18 10v6"/>'};const IC={...IC0,settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'};
+  checkMe();drawLock();if(me&&isAdmin()&&/appr=/.test(location.hash))setTimeout(apHash,0);if(me&&!isAdmin()&&SRV&&SRV.dev&&S.locs.some(l=>l.id===SRV.dev.loc))CUR=SRV.dev.loc;if(!cart.length)splits=[];
   if(!me||srvState==='checking'){$('#nav').innerHTML='';$('#app').innerHTML='';return}
   if(!canSee(view))view='sell';
   document.body.classList.toggle('bo',view!=='sell');
-  const NV=Object.keys(IC).filter(canSee),NP=[...['sell','inventory','customers','insights','dashboard','time'].filter(v=>NV.includes(v)),...NV].filter((v,i,a)=>a.indexOf(v)===i).slice(0,4); // on phones: these four, then More
+  const NV=Object.keys(IC).filter(canSee),NP=[...['sell','today','inventory','customers','insights','dashboard','time'].filter(v=>NV.includes(v)),...NV].filter((v,i,a)=>a.indexOf(v)===i).slice(0,4); // on phones: these four, then More
   $('#nav').innerHTML=NV.map(v=>`<button class="${view===v?'on':''}${NP.includes(v)?'':' nmore'}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}${v==='orders'&&isAdmin()&&Object.keys(OQ()).length?' ('+Object.keys(OQ()).length+')':''}${v==='inventory'&&isAdmin()&&Object.keys(RQ()).length+Object.keys(CQ()).length+Object.keys(XQ()).length?' ('+(Object.keys(RQ()).length+Object.keys(CQ()).length+Object.keys(XQ()).length)+')':''}</button>`).join('')
     +(empRcv()?`<button onclick="rcvOpen()" title="Receive a delivery of stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive</button>`:'')
     +(empCnt()?`<button onclick="cntOpen()" title="Count the stock on the shelves"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM6 6h2M16 6h2M6 6v14h12V6"/><path d="M9 12l2 2 4-4"/></svg>Count</button>`:'')
@@ -1234,7 +1234,7 @@ function render(){
     +`<button class="nmore" onclick="lockNow()" title="Signed in as ${esc(me.n)} (${ROLES[me.role]}). Tap to sign out."><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg>Sign out</button>`
     +`<button class="nmorebtn ${NP.includes(view)?'':'on'}" onclick="navMore()" aria-label="More pages"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>`;
   $('#nav').querySelectorAll('button:not(.nmore):not(.nmorebtn)').forEach(b=>{if(b.getAttribute('onclick')&&!/setView/.test(b.getAttribute('onclick')))b.classList.add('nmore')});
-  $('#app').innerHTML=bizBanner()+(!isAdmin()&&!EMP_VIEWS.includes(view)?`<div class="panel mute" style="margin-bottom:10px;padding:8px 14px">View only. Ask an admin to make changes.</div>`:'')+(view==='dashboard'||view==='sell'||view==='customers'||view==='reports'?'':locBar())+(view==='customers'?custV():view==='dashboard'?eapBanner()+oqBanner()+dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():view==='drawer'?drawerV():view==='time'?timeV():view==='settings'?settingsV():view==='assistant'?aiV():repV());
+  $('#app').innerHTML=bizBanner()+(!isAdmin()&&!EMP_VIEWS.includes(view)?`<div class="panel mute" style="margin-bottom:10px;padding:8px 14px">View only. Ask an admin to make changes.</div>`:'')+(view==='dashboard'||view==='today'||view==='sell'||view==='customers'||view==='reports'?'':locBar())+(view==='customers'?custV():view==='today'?todayV():view==='dashboard'?eapBanner()+oqBanner()+dashV():view==='sell'?sellV2():view==='inventory'?invV():view==='insights'?insightsV():view==='orders'?ordersV():view==='daily'?dailyV():view==='drawer'?drawerV():view==='time'?timeV():view==='settings'?settingsV():view==='assistant'?aiV():repV());
   if(view==='time')sigInit();
   if(view==='sell')dispSend();
   if(view==='sell'&&selScroll){selScroll=0;const e=document.querySelector('.slines .sl.sel');if(e)e.scrollIntoView({block:'nearest'})}
@@ -1269,7 +1269,7 @@ function sellV(){
     <button class="pri big" onclick="payModal()" ${cart.length?'':'disabled'}>Charge ${money(c.total)}</button>
   </aside></div>`;
 }
-function discSet(v){if(!canDisc()){toast('Manual discounts need an admin. Ask an admin to sign in');return}disc.val=+v||0;sxOpen='';render()}
+function discSet(v){if(!canDisc()&&!disc.ap){toast('Manual discounts need an admin. Ask an admin to sign in');return}disc.val=+v||0;sxOpen='';render()}
 function hold(){idOk=null;S.held.push({cart,disc:{...disc},at:Date.now()});cart=[];disc={type:'%',val:0};save();toast('Order put on hold');render()}
 function heldModal(){
   modal(`<b>Orders on hold</b>${S.held.map((h,i)=>`<div class="row"><span>${h.cart.reduce((a,l)=>a+l.qty,0)} items · ${new Date(h.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>
@@ -1532,7 +1532,7 @@ function finish(){
   const lines=cart.map((l0,i)=>{const{snSkip,...l}=l0,p=S.products.find(x=>x.id===l.id)||{};if(l.sns&&!l.sns.filter(Boolean).length)delete l.sns;return{...l,...(!l.gc&&nets[i]!=null?{n:r2(nets[i])}:{}),...(!l.gc?rbLine(l.id,Date.now()):{}),...(!l.gc&&p.mf?sdLine(p,lb[i],!!(disc.r||disc.tier)):{}),...(!l.gc&&Number.isFinite(p.cost)?{cost:p.cost}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{})}});
   if(!cs.ebt)delete cs.ebt;if(method==='ebt'){method='cash';if(ebtRest==='split')ebtRest='cash'}if(method==='split')method='cash';ebtAmt=null;cardOff=0;
   const tipV=m==='card'?R2((tc&&tc.tip!=null)?tc.tip:tipA):0;tipA=0;
-  const sale={no:++S.receiptNo,at:Date.now(),...(tipV>.004?{tip:tipV}:{}),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines,...cs,method:m,...(pays?{pays}:{}),...(tc&&tc.card?{card:tc.card}:{}),tendered,change,cashier,cust,redeemed:!!disc.r,idChecked:needId()?(idOk&&idOk.man?'typed':'scan'):false,...(needId()?{idAge:idOk.age}:{}),loc:CUR};
+  const sale={no:++S.receiptNo,at:Date.now(),...(disc.ap&&disc.val?{dap:disc.ap}:{}),...(tipV>.004?{tip:tipV}:{}),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lines,...cs,method:m,...(pays?{pays}:{}),...(tc&&tc.card?{card:tc.card}:{}),tendered,change,cashier,cust,redeemed:!!disc.r,idChecked:needId()?(idOk&&idOk.man?'typed':'scan'):false,...(needId()?{idAge:idOk.age}:{}),loc:CUR};
   splits=[];idOk=null;idErr='';tendV='';
   cart.forEach(l=>{if(!l.gc)stockMove(l.id,-l.qty)});
   cpnUse(sale,c);let tierUp=null;if(cust){const L=LOY(),cu=S.cust[cust]=S.cust[cust]||{pts:0,spent:0,visits:0},gcs=gcsOf(sale),t0=tierOf(cu);cu.pts=ptsOf(cu); // expired points go now
@@ -2214,8 +2214,8 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
   let body='';
   if(SETTAB==='staff')body=accPanel(emp,adm);
   else if(SETTAB==='stores')body=`<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">Your stores</h3>
-   <div style="overflow-x:auto"><table class="stbl"><thead><tr><th>Store name</th><th>Sales tax %</th><th>Auto sign-out</th></tr></thead><tbody>
-   ${S.locs.map((l,i)=>`<tr><td data-l="Store name"><input value="${esc(l.name)}" aria-label="Store name" onchange="locRename(${i},this.value)"></td><td data-l="Sales tax %"><input type="number" step="0.001" min="0" style="width:110px" placeholder="${S.taxRate}" value="${l.tax??''}" aria-label="Sales tax % at ${esc(l.name)}" onchange="locTax(${i},this.value)"></td><td data-l="Auto sign-out"><select style="width:auto" aria-label="Auto sign-out at ${esc(l.name)}" onchange="locIdle(${i},this.value)">${IDLE_OPT.map(([v,t])=>`<option value="${v}" ${(l.idle!=null?l.idle:IDLE_MIN)===v?'selected':''}>${t}</option>`).join('')}</select></td></tr>`).join('')}
+   <div style="overflow-x:auto"><table class="stbl"><thead><tr><th>Store name</th><th>Sales tax %</th><th>Auto sign-out</th><th>Clock in</th></tr></thead><tbody>
+   ${S.locs.map((l,i)=>`<tr><td data-l="Store name"><input value="${esc(l.name)}" aria-label="Store name" onchange="locRename(${i},this.value)"></td><td data-l="Sales tax %"><input type="number" step="0.001" min="0" style="width:110px" placeholder="${S.taxRate}" value="${l.tax??''}" aria-label="Sales tax % at ${esc(l.name)}" onchange="locTax(${i},this.value)"></td><td data-l="Auto sign-out"><select style="width:auto" aria-label="Auto sign-out at ${esc(l.name)}" onchange="locIdle(${i},this.value)">${IDLE_OPT.map(([v,t])=>`<option value="${v}" ${(l.idle!=null?l.idle:IDLE_MIN)===v?'selected':''}>${t}</option>`).join('')}</select></td><td data-l="Clock in"><button onclick="geoModal('${l.id}')">📍 ${!l.geo||l.geo.m==='off'?'Anywhere':l.geo.m==='block'?'At the store only':'Marked if away'}</button></td></tr>`).join('')}
    </tbody></table></div>
    <div class="row" style="align-items:center;justify-content:flex-start;gap:10px"><label for="taxdef">Default sales tax % (used where a store's box is empty)</label><input id="taxdef" type="number" step="0.001" min="0" style="width:110px" value="${S.taxRate}" onchange="taxDef(this.value)"></div>
    <span class="mute" style="font-size:13px">Auto sign-out: how long a register can sit without a tap or key press before Bill Bex signs the person out. Shorter is safer on a shared counter.</span></div>
@@ -2242,7 +2242,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
    +setCard('Card terminal (PAX)','Send card amounts to the PAX terminal. Set on each computer.'+(paxOn()?' <b>Connected on this computer.</b>':' <b>Not connected on this computer.</b>'),'<button onclick="paxModal()">Card terminal</button>')
    +setCard('Card sales on registers without the card machine',S.cardOnlyTerm?'Blocked. Cards can only be taken on registers connected to the card machine.':'Allowed, but the cashier must key the amount into the card machine and tick that it was approved. Shown in Reports › Payments so you can check them against the batch.',`<label class="chk"><input type="checkbox" style="width:auto" ${S.cardOnlyTerm?'checked':''} onchange="if(this.checked)S.cardOnlyTerm=1;else delete S.cardOnlyTerm;stage();render()"> Only take cards through the connected card machine</label>`);
   else if(SETTAB==='labels')body=(srvOn()?eslPanel():'')+setCard('Online selling','WooCommerce, Uber Eats and DoorDash.','<button onclick="onlineModal()">Online selling</button>');
-  else if(SETTAB==='account')body=acctPanel()+secPanel();
+  else if(SETTAB==='account')body=(srvOn()?setCard('Alerts on this device','Get alerts on your phone for staff requests, refunds, drawer opened without a sale, drawer counts that are off, and the end of day total. Set on each phone.','<button onclick="alModal()">📱 Alerts</button>'):'')+acctPanel()+secPanel();
   else if(SETTAB==='data')body=setCard('Moving from another POS','Bring in items, customers and gift card balances from KORONA, Square, Clover or any POS, from CSV or Excel files.','<button onclick="switchModal()">Move to Bill Bex</button>')+(srvOn()?setCard('Download a backup','A copy of all your Bill Bex data. Keep one before big changes.','<button onclick="srvExport()">Download a backup</button>'):'')
    +`<div class="panel" style="display:flex;flex-direction:column;gap:8px;border-color:color-mix(in srgb,var(--bad) 40%,var(--line))"><h3 style="margin:0;color:var(--bad)">Delete data</h3><span class="mute" style="font-size:13px">Permanent. Download a backup first.</span><div><button style="color:var(--bad);border-color:var(--bad)" onclick="rpClear()">Delete sales history…</button></div></div>`;
   return`<div class="top"><div><div class="mute">Back office</div><h2>Settings</h2></div></div>
@@ -2371,7 +2371,9 @@ function moreMenu(){modal(`<b>More</b>
    <button onclick="gcCheck()"><i>🔎</i><span>Gift card balance</span></button>
    <button onclick="cioModal()"><i>💵</i><span>Cash in / out</span></button>
    ${LOT().on?`<button onclick="lotOpen('count')"><i>🎟</i><span>Lottery</span></button>`:''}
-   ${canDrawer()?`<button onclick="drawerOpen(1)"><i>🗄</i><span>Open cash drawer</span></button>`:''}
+   ${srvOn()&&!isAdmin()?`<button onclick="askMgr()"><i>✋</i><span>Ask a manager</span></button>`:''}${srvOn()&&isAdmin()?`<button onclick="closeM();apList(true)"><i>✋</i><span>Staff requests</span></button>`:''}
+   ${srvOn()?`<button onclick="alModal()"><i>📱</i><span>Alerts on this phone</span></button>`:''}
+   ${canDrawer()||srvOn()?`<button onclick="drawerOpen(1)"><i>🗄</i><span>Open cash drawer${canDrawer()?'':' (ask)'}</span></button>`:''}
    ${canEd()?`<button onclick="regNewItem()"><i>➕</i><span>Add a new item</span></button>`:''}
    ${isAdmin()||empRcv()?`<button onclick="closeM();rcvOpen()"><i>📦</i><span>Receive stock</span></button>`:''}
    ${canOrd()?`<button onclick="ordOpen()"><i>🛒</i><span>Order stock</span></button>`:''}
@@ -2431,7 +2433,7 @@ const unitBack=s=>{const g=s.lines.filter(l=>l.gc).reduce((a,l)=>a+l.price*l.qty
 function retFind(){modal(`<b>Return or exchange</b><span class="mute">Scan or type the receipt number.</span><input id="rtn" inputmode="numeric" placeholder="Receipt #" onkeydown="if(event.key==='Enter')retFind2()"><button class="pri big" onclick="retFind2()">Find sale</button><button onclick="closeM()">Cancel</button>`);$('#rtn').focus()}
 function retFind2(){const n=parseInt(String($('#rtn').value).replace(/\D/g,'')),s=S.sales.find(x=>x.no===n);if(!s){toast('No sale #'+($('#rtn').value||''));return}retModal(s.no)}
 let RT={};
-function retModal(no){if(!isAdmin()){toast('Returns need an admin. Ask an admin to sign in');return}const s=S.sales.find(x=>x.no==no);if(!s)return;if(s.refunded){toast('This sale was already refunded');return}
+let RTG={};function retModal(no){if(!isAdmin()&&!RTG[no]){if(srvOn()){const s0=S.sales.find(x=>x.no==no);if(!s0)return;apAsk('ret','Return on receipt #'+no+' ('+money(s0.total)+', '+new Date(s0.at).toLocaleDateString()+')',{no:+no,amt:s0.total},a=>{RTG[no]=a.by||1;retModal(no)})}else toast('Returns need an admin. Ask an admin to sign in');return}const s=S.sales.find(x=>x.no==no);if(!s)return;if(s.refunded){toast('This sale was already refunded');return}
   RT={no:s.no,q:{},m:RT.no===s.no?RT.m:'',rs:1};
   const ls=s.lines.map((l,i)=>({l,i,left:l.gc?0:l.qty-retQty(s,l.id)}));
   const hasCard=payAmt(s,'card')>0,hasCash=payAmt(s,'cash')>0;RT.m=RT.m||(hasCash?'cash':hasCard?'card':'credit');
@@ -2458,7 +2460,7 @@ function retSave(s,a,card){const lines=Object.entries(RT.q).filter(([i,q])=>q>0)
   {const n=rpNet(s),u=loyUndo(s,n>0?Math.min(1,Math.max(0,(a-r.tax)/n)):0,false,lines);if(u.p)r.pts=u.p;if(u.sp)r.spentB=u.sp;if(u.svb)r.svB=u.svb;if(u.pc&&Object.keys(u.pc).length)r.pc=u.pc}
   if(m==='credit'){r.gc=gcMake('SC');gcGive(r.gc,a,'Return from #'+s.no,'credit')}
   if(RT.rs)lines.forEach(l=>stockMove(l.id,l.qty));
-  (s.returns=s.returns||[]).push(r);save();
+  (s.returns=s.returns||[]).push(r);if(RTG[s.no]){r.ap=RTG[s.no];delete RTG[s.no]}save();alNote('ret','Return '+money(a)+' on #'+s.no,(cashier||'')+' at '+locName()+(r.ap?' · approved by '+r.ap:''));
   if(m==='cash')drawerOpen();
   if(RT.m==='ex'){exCredit=r.gc;closeM();view='sell';render();toast('Exchange: '+money(a)+' credit ready. Ring up the new items and tap Charge.');return}
   retSlip(s,r)}
@@ -2588,7 +2590,7 @@ async function prnKick(){if(PRN.cx==='win')return br('/drawer',{printer:PRN.name
 function prnReturn(no,i){const s=S.sales.find(x=>x.no==no),r=s&&(s.returns||[])[i];if(!r)return;const w=PRN.w||48,hr='-'.repeat(w),pad=(a,b)=>{a=asc(a);b=asc(b);return a.slice(0,w-b.length-1)+' '.repeat(Math.max(1,w-a.length-b.length))+b};
   const L=[...rcLines({...s,at:r.at,cashier:r.by},w,'RETURN for #'+s.no),hr,...r.lines.map(l=>pad(l.qty+' x '+l.name,'-'+money(l.qty*l.price))),hr,['B',pad(r.m==='credit'?'Store credit':'Refunded '+r.m,money(r.amt))]];
   if(r.gc)L.push('','Store credit number:',['B',r.gc],'Give this number at checkout to spend it.');prnLines(L,false)}
-async function drawerOpen(manual){if(manual&&!canDrawer()){toast('Opening the drawer without a sale needs an admin. Ask an admin to sign in');return}if(manual){const d=DY();(d.ns=d.ns||[]).push({at:Date.now(),by:cashier});save()}
+let DWG=null;async function drawerOpen(manual){if(manual&&!canDrawer()&&!DWG){if(srvOn()){apAsk('drawer','Open the cash drawer without a sale at '+locName(),{},a=>{DWG=a.by||1;drawerOpen(1)})}else toast('Opening the drawer without a sale needs an admin. Ask an admin to sign in');return}if(manual){const d=DY();(d.ns=d.ns||[]).push({at:Date.now(),by:cashier,...(DWG?{ap:DWG}:{})});DWG=null;save();alNote('drawer','Drawer opened without a sale',(cashier||'')+' at '+locName())}
   if(!prnOn()||!PRN.drawer){if(manual)toast(prnOn()?'Turn on "Open the drawer" in Settings > Receipt printer':'Set up the receipt printer first: Settings > Receipt printer');return}
   try{await prnKick();if(manual){closeM();toast('Cash drawer opened')}}catch(e){toast('Cash drawer: '+e.message)}}
 async function prnModal(){const P=PRN;let list=[];
@@ -2987,7 +2989,7 @@ function custMini(){const c=S.cust[cust],L=LOY(),cps=cpnFor(cust);
    ${PCS().map(x=>{const n=pcOf(c,x.id),rd=n>=+x.need;return`<div class="row"><span>☕ ${esc(x.n)}: ${Math.min(n,+x.need)}/${x.need}${rd?' <b style="color:var(--good)">free one ready</b>':''}</span>${rd&&pcCanUse(x)?`<a href="#" style="color:var(--acc);font-weight:600" onclick="pcUse('${esc(x.id)}');return false">${pcR===x.id?'Remove free item':'Give free item'}</a>`:''}</div>`}).join('')}
    ${bxToday().length?`<div class="mute" style="font-size:12px">⚡ Today: ${bxToday().map(x=>esc(bxName(x))).join(' · ')}</div>`:''}
    ${cps.map(([code,x])=>`<div class="row"><span>${x.bd?'🎂 Birthday: ':'🎟 '}${esc(cpnTxt(x))}</span>${disc.cpn===code||cpnB===code?'<span class="mute">applied</span>':`<a href="#" style="color:var(--acc);font-weight:600" onclick="cpnApply('${code}');return false">Apply</a>`}</div>`).join('')}
-   <div>${cBadge(c.sms,'Texts')} ${cBadge(c.eml,'Email')}</div></div>`}
+   <div class="row"><span>${cBadge(c.sms,'Texts')} ${cBadge(c.eml,'Email')}</span>${srvOn()?`<a href="#" style="color:var(--acc)" onclick="cardLinkFor(cust);return false">📱 Card on their phone</a>`:''}</div></div>`}
 function custForm(k){k=k||'';const c=S.cust[k]||{},isNew=!S.cust[k],sms=c.sms||{},eml=c.eml||{},M=MK(),lk=f=>!isNew&&!canCustEd()&&!!c[f]?'disabled':'';
   modal(`<b>${isNew?'Rewards sign-up':esc(c.nm||fmtPh(k))}</b>
   <div class="two"><div><label class="f" for="cfn">Name</label><input id="cfn" value="${esc(c.nm||'')}" autocomplete="off" ${lk('nm')}></div><div><label class="f" for="cfp">Mobile</label><input id="cfp" type="tel" inputmode="tel" value="${esc(k?fmtPh(k):'')}" ${isNew?'':'disabled'}></div></div>
@@ -4302,6 +4304,126 @@ function switchModal(){if(!isAdmin())return;const [nm,how]=SW_SYS[SWS];
   <div class="row" style="align-items:center"><span><b>4. Check</b><br><span class="mute" style="font-size:13px">Scan a few items at the register and look up a few customers before your first day.</span></span></div>
   <span class="mute" style="font-size:12px">Sales history stays in your old system. Keep its reports until you no longer need them.</span><button onclick="closeM()">Close</button>`)}
 
+/* ---- Phone alerts (web push). Turn on per device in Settings › Account and security (admins) or from Today.
+   On iPhone, alerts work once Bill Bex is added to the Home Screen and opened from there (iOS 16.4 or later). ---- */
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let ALS=null; // {on, kinds, all: names}
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function alSub(){const reg=await navigator.serviceWorker.ready;return reg.pushManager.getSubscription()}
+async function alState(){if(!srvOn()||!pushOK())return null;try{const k=await api('POST','/api/alerts',{a:'key'});if(!k.ok||k.j.error)return{err:k.j&&k.j.error||'Not available'};const s=await alSub();let me2={on:false,kinds:[]};
+  if(s){const r=await api('POST','/api/alerts',{a:'me',ep:s.endpoint});if(r.ok)me2=r.j}ALS={...me2,all:k.j.kinds||{},pub:k.j.pub,perm:Notification.permission};return ALS}catch(e){return{err:e.message}}}
+function alModal(){if(!srvOn()){toast('Alerts need Bill Bex online');return}
+  if(!pushOK()||(isIOS()&&!standalone())){modal(`<b>📱 Alerts on this phone</b>${isIOS()?`<span>On iPhone, alerts work when Bill Bex is on your Home Screen:</span><ol style="margin:0;padding-left:20px;line-height:1.7"><li>In Safari, tap the Share button <b>⬆︎</b></li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b></li><li>Open Bill Bex from the new icon and sign in</li><li>Come back here and turn alerts on</li></ol><span class="mute" style="font-size:13px">Needs iOS 16.4 or later.</span>`:`<span>This browser can't show alerts. Use Chrome, Edge, Firefox or Safari.</span>`}<button onclick="closeM()">OK</button>`);return}
+  modal('<b>📱 Alerts on this phone</b><span class="mute">Checking…</span>');alState().then(st=>{if(!st||st.err){modal(`<b>📱 Alerts</b><span>${esc((st&&st.err)||'Not available')}</span><button onclick="closeM()">OK</button>`);return}alDraw()})}
+function alDraw(){const st=ALS,A=isAdmin(),K=Object.entries(st.all||{}),on=new Set(st.on?st.kinds:K.map(x=>x[0]));
+  modal(`<b>📱 Alerts on this ${matchMedia('(pointer:coarse)').matches?'phone':'device'}</b>
+  <span class="mute">${A?'Choose what this device alerts you about. Each phone or computer is set on its own.':'Get an alert here when a manager answers you.'}</span>
+  ${st.perm==='denied'?`<span class="low">Alerts are blocked for Bill Bex in this browser's settings. Allow notifications for this site, then come back.</span>`:''}
+  ${A?K.map(([k,l])=>`<label class="chk"><input type="checkbox" class="alk" value="${k}" ${on.has(k)?'checked':''}> ${esc(l)}</label>`).join(''):''}
+  <button class="pri big" ${st.perm==='denied'?'disabled':''} onclick="alOn()">${st.on?'Save':'Turn on alerts'}</button>
+  ${st.on?`<button onclick="alTest()">Send a test alert</button><button onclick="alOff()">Turn off on this device</button>`:''}<button onclick="closeM()">Close</button>`)}
+async function alOn(){try{const kinds=[...document.querySelectorAll('.alk:checked')].map(x=>x.value);
+  if(Notification.permission!=='granted'){const p=await Notification.requestPermission();if(p!=='granted'){toast('Alerts were not allowed');ALS.perm=p;alDraw();return}}
+  const reg=await navigator.serviceWorker.ready;let s=await reg.pushManager.getSubscription();if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(ALS.pub)});
+  const r=await api('POST','/api/alerts',{a:'sub',sub:s.toJSON(),kinds,dev:(matchMedia('(pointer:coarse)').matches?'Phone':'Computer')+' · '+(navigator.userAgentData&&navigator.userAgentData.platform||navigator.platform||'')});
+  if(!r.ok||r.j.error){toast(r.j&&r.j.error||'Could not turn alerts on');return}ALS={...ALS,on:true,kinds:r.j.kinds,perm:'granted'};toast('Alerts are on');alDraw()}catch(e){toast('Could not turn alerts on: '+e.message)}}
+async function alTest(){const s=await alSub();if(!s){toast('Turn alerts on first');return}const r=await api('POST','/api/alerts',{a:'test',ep:s.endpoint});toast(r.j&&r.j.error?r.j.error:'Test alert sent. It can take a few seconds.')}
+async function alOff(){const s=await alSub();if(s){await api('POST','/api/alerts',{a:'unsub',ep:s.endpoint}).catch(()=>{});await s.unsubscribe().catch(()=>{})}ALS={...ALS,on:false};toast('Alerts are off on this device');closeM()}
+// a member's card for their phone: a link that opens their card barcode and points, to add to the Home Screen or Google Wallet
+async function cardLinkFor(k){const c=S.cust[k];if(!c){toast('No customer');return}if(!srvOn()){toast('Card links need Bill Bex online');return}if(!c.mc){c.mc=mcMake();save();await new Promise(r=>setTimeout(r,1200))}
+  const r=await api('POST','/api/cardlink',{mc:c.mc});if(!r.ok||r.j.error){toast(r.j&&r.j.error||'Could not make the link');return}const u=r.j.url;
+  modal(`<b>📱 Member card on the phone</b><span class="mute">Send this link to ${esc(c.nm||fmtPh(k))}. It opens their member card with the barcode and points; they can add it to their Home Screen${''}.</span><input readonly value="${esc(u)}" onclick="this.select()">
+  <div class="two"><button class="pri" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(u)}').then(()=>toast('Link copied'),()=>toast('Select the link and copy it'))">Copy link</button>${navigator.share?`<button onclick="navigator.share({title:'Your member card',url:'${esc(u)}'}).catch(()=>{})">Share</button>`:`<button onclick="window.open('${esc(u)}','_blank')">Open</button>`}</div><button onclick="closeM()">Close</button>`)}
+// the till tells the server about things worth an alert; the server sends them to admins who asked for that kind
+function alNote(k,title,body){if(!srvOn()||!NET)return;api('POST','/api/alerts',{a:'notify',k,title,body}).catch(()=>{})}
+
+/* ---- Ask a manager: approvals for a discount, a return or opening the drawer, and messages. A manager answers from their phone
+   (alert → Bill Bex opens on the request) or from any signed-in admin screen. ---- */
+let APW=null; // waiting request {id, k, ok, t}
+const AP_K={disc:'Discount',ret:'Return',drawer:'Open the cash drawer',msg:'Message'};
+async function apAsk(k,t,d,ok){if(!srvOn()){toast('Asking a manager needs Bill Bex online. Ask a manager to sign in here.');return}if(!NET){toast('No internet. Ask a manager to sign in here.');return}
+  const r=await api('POST','/api/appr',{a:'ask',k,t,d:d||{},loc:CUR});if(!r.ok||r.j.error){toast(r.j&&r.j.error||'Could not send');return}
+  APW={id:r.j.id,k,ok,t,sent:r.j.sent,at:Date.now()};apWait();apPoll()}
+function apWait(){if(!APW)return;const w=APW,msg=w.k==='msg';modal(`<b>${msg?'💬 Message sent':'✋ Waiting for a manager'}</b><span>${esc(w.t)}</span>
+  <span class="mute" style="font-size:13px">${w.sent?'Sent to '+w.sent+' manager phone'+(w.sent===1?'':'s')+'.':'No manager has alerts on, so they will see it when they open Bill Bex.'} ${msg?'Their reply shows here.':'This screen goes on by itself when they answer.'}</span>
+  <div id="apst" class="mute">Waiting…</div>${msg?'':`<button onclick="APW=null;closeM();lockNow()">Or a manager signs in here instead</button>`}<button onclick="APW=null;closeM()">${msg?'Close':'Cancel'}</button>`)}
+async function apPoll(){const w=APW;if(!w)return;if(Date.now()-w.at>(w.k==='msg'?15:10)*6e4){if(APW===w){APW=null;toast('No answer yet. You can ask again.')}return}
+  let r=null;try{r=await api('POST','/api/appr',{a:'get',id:w.id})}catch(e){}
+  if(APW!==w&&w.k!=='msg')return;
+  if(r&&r.ok&&r.j.st&&r.j.st!=='wait'){const a=r.j.ans||{};if(w.k==='msg'){toast('💬 '+(a.by||'Manager')+(a.note?': '+a.note:' saw your message'),9000);if(APW===w)APW=null;if($('#apst'))closeM();return}
+    APW=null;if(r.j.st==='ok'){closeM();toast('✓ Approved by '+(a.by||'a manager')+(a.note?': '+a.note:''));try{w.ok(a)}catch(e){console.error(e)}}else{modal(`<b>Not approved</b><span>${esc(a.by||'The manager')} said no${a.note?': '+esc(a.note):'.'}</span><button onclick="closeM()">OK</button>`)}return}
+  setTimeout(apPoll,2500)}
+// approved discount: kept with the sale (sale.dap = who approved)
+function discAsk(){const t=($('#sdisct')||{}).value||'%',v=+(($('#sdiscv')||{}).value||0);if(!(v>0)){toast('Enter the discount');return}if(t==='%'&&v>100){toast('That is more than 100%');return}
+  const c=calc(curEbt());apAsk('disc',(t==='%'?v+'% off':money(v)+' off')+' a sale of '+money(c.total)+' at '+locName()+' ('+cart.length+' item'+(cart.length===1?'':'s')+')',{dt:t,dv:v,amt:c.total},a=>{disc={type:t,val:v,ap:a.by||'manager'};sxOpen='';render()})}
+// Ask a manager (Register › More)
+function askMgr(){modal(`<b>✋ Ask a manager</b><span class="mute">Sends a message to the managers' phones. Their reply shows here.</span>
+  <div class="quick">${['Please come to the front','Customer asking for a manager','Need change for the drawer','Running low on cups or bags','Can I take my break?'].map(x=>`<button onclick="$('#amt').value='${x}'">${x}</button>`).join('')}</div>
+  <textarea id="amt" rows="3" maxlength="200" placeholder="Type a message"></textarea><button class="pri big" onclick="const t=$('#amt').value.trim();if(!t){toast('Type a message');return}apAsk('msg',t,{},()=>{})">Send</button><button onclick="closeM()">Cancel</button>`);setTimeout(()=>{const e=$('#amt');if(e)e.focus()},40)}
+// managers: requests and messages, newest first
+let APL=null;
+async function apList(open){if(!isAdmin()||!srvOn())return;const r=await api('POST','/api/appr',{a:'list'}).catch(()=>null);APL=r&&r.ok?r.j.list||[]:[];if(open)apDraw(open===true?null:open)}
+function apDraw(focus){const L=APL||[],w=L.filter(x=>x.st==='wait'),o=L.filter(x=>x.st!=='wait').slice(0,15),ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'};
+  const card=x=>`<div class="panel" style="display:flex;flex-direction:column;gap:6px;${x.id===focus?'border-color:var(--acc)':''}"><div class="row"><b>${x.k==='msg'?'💬':'✋'} ${esc(x.by)} · ${esc(AP_K[x.k]||x.k)}</b><span class="mute" style="font-size:12px">${ago(x.at)}${x.loc&&S.locs.length>1?' · '+esc(locName(x.loc)):''}</span></div><span>${esc(x.t)}</span>
+   ${x.st==='wait'?`<input id="apn_${x.id}" placeholder="${x.k==='msg'?'Reply (optional)':'Note (optional)'}" maxlength="160"><div class="two">${x.k==='msg'?`<button class="pri" onclick="apAns('${x.id}',1)">Reply</button><button onclick="$('#apn_${x.id}').value='On my way';apAns('${x.id}',1)">On my way</button>`:`<button class="pri" onclick="apAns('${x.id}',1)">Approve</button><button onclick="apAns('${x.id}',0)">Say no</button>`}</div>`
+   :`<span class="mute" style="font-size:13px">${x.st==='ok'?'✓ Approved':x.st==='no'?'✕ Not approved':'Answered'}${x.ans?' by '+esc(x.ans.by)+(x.ans.note?': '+esc(x.ans.note):''):''}${x.used?' · used':''}</span>`}</div>`;
+  modal(`<b>✋ Staff requests</b>${w.length?w.map(card).join(''):'<span class="mute">Nothing waiting.</span>'}${o.length?`<details><summary style="cursor:pointer">Answered (${o.length})</summary>${o.map(card).join('')}</details>`:''}
+  <button onclick="apList(true)">Refresh</button><button onclick="closeM()">Close</button>`)}
+async function apAns(id,ok){const n=($('#apn_'+id)||{}).value||'';const r=await api('POST','/api/appr',{a:'ans',id,ok:ok?1:0,note:n});if(!r.ok||r.j.error){toast(r.j&&r.j.error||'Could not answer');await apList(true);return}toast(ok?'Sent':'Answered');await apList(true);render()}
+// a manager's screen checks for new requests now and then, and tapping an alert opens the request
+let APN=0;
+setInterval(()=>{if(me&&isAdmin()&&srvOn()&&NET&&document.visibilityState==='visible')apList().then(()=>{const n=(APL||[]).filter(x=>x.st==='wait').length;if(n>APN&&!$('#layer .modal'))toast('✋ '+n+' staff request'+(n===1?'':'s')+' waiting. Open Today to answer.',6000);APN=n;if(view==='today')render()})},20000);
+function apHash(){const m=/appr=([a-f0-9]{18})/.exec(location.hash);if(!m||!me||!isAdmin())return;history.replaceState(null,'',location.pathname+location.search);apList(m[1])}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.bb==='open'&&d.url){const u=new URL(d.url,location.origin);if(u.hash)location.hash=u.hash;apHash()}});
+addEventListener('hashchange',apHash);
+
+/* ---- Today at a glance (admins): sales so far by store against the same day last week, staff on the clock, requests, cash and stock ---- */
+function todayV(){const k=dkey(Date.now()),lw=sdAdd(k,-7),now=new Date(),hm=now.getHours()*60+now.getMinutes(),L0=S.locs[0].id;
+  const net=s=>s.sub-gcsOf(s)-(s.d||0),day=(loc,key,cut)=>{const g=S.sales.filter(s=>(!loc||(s.loc||L0)===loc)&&dkey(s.at)===key&&(!cut||(new Date(s.at).getHours()*60+new Date(s.at).getMinutes())<=hm));const ok=g.filter(s=>!s.refunded);return{n:ok.length,t:ok.reduce((a,s)=>a+net(s),0),ref:g.filter(s=>s.refunded).length+g.reduce((a,s)=>a+(s.returns||[]).length,0),disc:ok.reduce((a,s)=>a+(s.d||0),0),cash:ok.reduce((a,s)=>a+payAmt(s,'cash'),0),card:ok.reduce((a,s)=>a+payAmt(s,'card'),0)}};
+  const T=day('',k),P=day('',lw,1),pct=P.t>.004?Math.round((T.t-P.t)/P.t*100):null,on=Object.values(TC()).filter(s=>!s.out&&s.in),wait=(APL||[]).filter(x=>x.st==='wait');
+  const hrs=Array.from({length:24},(_,h)=>S.sales.filter(s=>dkey(s.at)===k&&!s.refunded&&new Date(s.at).getHours()===h).reduce((a,s)=>a+net(s),0)),mx=Math.max(1,...hrs),h0=Math.max(0,Math.min(...hrs.map((v,i)=>v?i:99),now.getHours())),h1=now.getHours();
+  const top={};S.sales.filter(s=>dkey(s.at)===k&&!s.refunded).forEach(s=>s.lines.forEach(l=>{if(!l.gc){const o=top[l.id]=top[l.id]||{n:l.name,q:0,t:0};o.q+=l.qty;o.t+=l.n!=null?l.n:l.price*l.qty}}));
+  const tops=Object.values(top).sort((a,b)=>b.t-a.t).slice(0,5),low=S.products.filter(p=>!p.nt&&S.locs.some(l=>{const r=rpOf(p,l.id);return r!=null&&((p.L[l.id]||{}).stock||0)<=r})).length;
+  const dw=S.locs.reduce((a,l)=>a+((((S.dl||{})[l.id]||{}).ns)||[]).filter(x=>dkey(x.at)===k).length,0);
+  if(!APL&&srvOn())apList().then(()=>{if(view==='today')render()});
+  return`<div class="top"><div><div class="mute">${now.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})}</div><h2>Today</h2></div><div style="display:flex;gap:8px">${srvOn()?`<button onclick="alModal()">📱 Alerts</button>`:''}</div></div>
+  ${wait.length?`<button class="pri big" style="margin-bottom:12px;width:100%" onclick="apDraw()">✋ ${wait.length} staff request${wait.length===1?'':'s'} waiting</button>`:''}
+  <div class="stats"><div class="panel stat"><span class="mute">Sales so far</span><b>${money(T.t)}</b><span class="${pct==null?'mute':pct>=0?'':'low'}" style="font-size:13px">${pct==null?'Nothing at this time last week':(pct>=0?'▲ ':'▼ ')+Math.abs(pct)+'% vs last '+now.toLocaleDateString([],{weekday:'long'})+' by now ('+money(P.t)+')'}</span></div>
+   <div class="panel stat"><span class="mute">Sales</span><b>${T.n}</b><span class="mute" style="font-size:13px">${T.n?money(T.t/T.n)+' average':''}</span></div></div>
+  <div class="panel" style="margin-top:12px"><b>By hour</b><div style="display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:8px" aria-label="Sales by hour">${hrs.slice(h0,h1+1).map((v,i)=>`<div title="${(h0+i)%12||12}${h0+i<12?'am':'pm'}: ${money(v)}" style="flex:1;background:var(--acc);opacity:${v?1:.15};height:${Math.max(3,v/mx*100)}%;border-radius:3px 3px 0 0"></div>`).join('')}</div><div class="row mute" style="font-size:11px"><span>${h0%12||12}${h0<12?'am':'pm'}</span><span>now</span></div></div>
+  ${S.locs.length>1?`<div class="panel" style="margin-top:12px"><b>Stores</b>${S.locs.map(l=>{const a=day(l.id,k),b=day(l.id,lw,1);return`<div class="row"><span>${esc(l.name)}</span><span><b>${money(a.t)}</b> <span class="mute">${a.n} sales${b.t>.004?' · '+(a.t>=b.t?'▲':'▼')+Math.abs(Math.round((a.t-b.t)/b.t*100))+'%':''}</span></span></div>`}).join('')}</div>`:''}
+  <div class="panel" style="margin-top:12px"><b>Money</b><div class="row"><span>Cash</span><span>${money(T.cash)}</span></div><div class="row"><span>Card</span><span>${money(T.card)}</span></div><div class="row"><span>Discounts given</span><span>${money(T.disc)}</span></div><div class="row"><span>Refunds and returns</span><span class="${T.ref?'low':''}">${T.ref}</span></div>${dw?`<div class="row"><span>Drawer opened without a sale</span><span class="low">${dw}</span></div>`:''}</div>
+  <div class="panel" style="margin-top:12px"><b>On the clock (${on.length})</b>${on.map(s=>`<div class="row"><span>${esc(s.by)}${S.locs.length>1?' <span class="mute">· '+esc(locName(s.loc))+'</span>':''}${s.g&&s.g.d!=null?` <span class="${s.g.ok===0?'low':'mute'}" style="font-size:12px">📍 ${s.g.ok===0?geoTxt(s.g.d)+' away':'at the store'}</span>`:''}</span><span class="mute">since ${tm(s.in)}${onBreak(s)?' · on break':''}</span></div>`).join('')||'<div class="mute">Nobody right now</div>'}</div>
+  <div class="panel" style="margin-top:12px"><b>Best sellers today</b>${tops.map(x=>`<div class="row"><span>${esc(x.n)} <span class="mute">× ${x.q}</span></span><span>${money(x.t)}</span></div>`).join('')||'<div class="mute">No sales yet</div>'}</div>
+  ${low?`<div class="panel" style="margin-top:12px"><div class="row"><span>${low} item${low===1?' is':'s are'} at or below the reorder point</span><button onclick="setView('inventory')">See them</button></div></div>`:''}`}
+
+/* ---- Clock in by location: each store can ask phones to be at the store to clock in. Tills at the store (card machine or receipt printer set up) don't need it.
+   S.locs[i].geo = {lat, lng, r: metres, m: 'flag' (allowed, marked) | 'block' (must be there)}. The shift keeps g = {d: metres away, acc, ok}. ---- */
+const geoDist=(a,b)=>{const R=6371e3,t=x=>x*Math.PI/180,dl=t(b.lat-a.lat),dn=t(b.lng-a.lng),h=Math.sin(dl/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const geoTxt=d=>d<1000?Math.round(d)+' m':(d/1609.34).toFixed(1)+' miles';
+const geoOf=loc=>{const l=S.locs.find(x=>x.id===loc);return l&&l.geo&&l.geo.m&&l.geo.m!=='off'&&Number.isFinite(+l.geo.lat)?l.geo:null};
+const geoTill=loc=>!!(SRV&&SRV.dev&&SRV.dev.loc===loc&&(PAX.on||PAX.ip||PRN.on)); // a till at the store: card machine or receipt printer set up
+const geoNeed=loc=>!!geoOf(loc)&&!geoTill(loc);
+function geoHere(){return new Promise((ok,no)=>{if(!navigator.geolocation){no(new Error('This device cannot share its location'));return}navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy||0)}),e=>no(new Error(e.code===1?'Location is turned off for Bill Bex. Allow location for this site in your phone settings.':'Could not find your location. Try again near a window.')),{enableHighAccuracy:true,timeout:15000,maximumAge:30000})})}
+let GEOE=null;
+function geoModal(loc){if(!isAdmin())return;const l=S.locs.find(x=>x.id===loc),g=l.geo||{};GEOE={loc,lat:g.lat,lng:g.lng,r:g.r||150,m:g.m||'off'};geoDraw()}
+function geoDraw(){const e=GEOE,l=S.locs.find(x=>x.id===e.loc);modal(`<b>📍 Clock in at ${esc(l.name)}</b><span class="mute">Ask staff clocking in on a phone to be at the store. Tills at the store (with the card machine or receipt printer set up) don't ask.</span>
+  <select onchange="GEOE.m=this.value"><option value="off" ${e.m==='off'?'selected':''}>Off: clock in from anywhere</option><option value="flag" ${e.m==='flag'?'selected':''}>Allow, but mark shifts started away from the store</option><option value="block" ${e.m==='block'?'selected':''}>Only at the store</option></select>
+  <div class="panel" style="font-size:14px">${Number.isFinite(+e.lat)?`Store location saved (${(+e.lat).toFixed(5)}, ${(+e.lng).toFixed(5)}).`:'No store location yet.'}<br><span class="mute" style="font-size:12px">Stand inside the store and tap the button to save its location.</span></div>
+  <button onclick="geoGet()">Use where I am now as the store</button>
+  <label class="f" for="geor">How close counts as "at the store"</label><select id="geor" onchange="GEOE.r=+this.value">${[75,150,300,500,1000].map(r=>`<option value="${r}" ${+e.r===r?'selected':''}>${r} m (${Math.round(r*3.28)} ft)</option>`).join('')}</select>
+  <button class="pri big" onclick="geoSave()">Save</button><button onclick="closeM()">Cancel</button>`)}
+async function geoGet(){toast('Finding your location…');try{const p=await geoHere();GEOE.lat=+p.lat.toFixed(6);GEOE.lng=+p.lng.toFixed(6);toast('Location found'+(p.acc?' (within '+p.acc+' m)':''));geoDraw()}catch(e){toast(e.message)}}
+function geoSave(){const e=GEOE,l=S.locs.find(x=>x.id===e.loc);if(e.m!=='off'&&!Number.isFinite(+e.lat)){toast('Save the store location first');return}l.geo=e.m==='off'&&!Number.isFinite(+e.lat)?undefined:{lat:e.lat,lng:e.lng,r:e.r,m:e.m};if(!l.geo)delete l.geo;save();closeM();render();toast('Saved')}
+// clock in, checking the location first when the store asks for it
+async function clockInGeo(){if(!me)return;const loc=CUR,g=geoOf(loc);if(!geoNeed(loc)){clockIn();return}
+  toast('Checking you are at '+locName(loc)+'…');let p;try{p=await geoHere()}catch(e){if(g.m==='block'){modal(`<b>📍 Location needed</b><span>${esc(e.message)}</span><span class="mute">${esc(locName(loc))} asks staff to be at the store to clock in on a phone. You can also clock in on the till.</span><button onclick="closeM()">OK</button>`);return}clockIn({ok:0,err:1});return}
+  const d=geoDist(p,g),ok=d<=(+g.r||150)+Math.min(p.acc||0,100)?1:0;
+  if(!ok&&g.m==='block'){modal(`<b>📍 You're not at ${esc(locName(loc))}</b><span>This phone is about ${geoTxt(d)} from the store. Clock in when you get there, or on the till.</span><button onclick="closeM()">OK</button>`);return}
+  clockIn({d:Math.round(d),acc:p.acc,ok,lat:+p.lat.toFixed(5),lng:+p.lng.toFixed(5)})}
+
 /* Reports */
 /* ---- Reports: one date range (shared with the Daily page: rFrom..rTo), one store or all stores, simple tabs.
    Sales count on the day they were made; full refunds and returns count on the day they happened (same as the accounting file).
@@ -4538,7 +4660,7 @@ function refund(no){const s=S.sales.find(x=>x.no==no);if(!s||s.refunded||!confir
   const parts=s.pays?s.pays.filter(p=>p.m==='card'):s.method==='card'?[{a:r2(s.total-(s.ebt||0)+(s.tip||0)),card:s.card}]:[];
   if(paxOn()&&parts.length&&confirm('Send the card refund of '+money(parts.reduce((a,p)=>a+p.a,0))+' to the card terminal now? The customer taps or inserts the card they paid with.\n\nChoose Cancel if you will refund the card another way.')){refundTerm(s,parts,0);return}
   doRefund(s)}
-function doRefund(s){loyUndo(s,1,true);(s.pays||[]).forEach(p=>{if(p.m==='credit')gcGive(p.gc,p.a,'Refund of #'+s.no)});s.lines.forEach(l=>{if(l.gc&&GC()[l.gc])gcGive(l.gc,-R2(l.price*l.qty),'Refund of #'+s.no)});s.refunded=true;s.refBy=cashier;s.refAt=Date.now();s.lines.forEach(l=>{if(!l.gc)stockMove(l.id,l.qty)});save();closeM();render()}
+function doRefund(s){loyUndo(s,1,true);(s.pays||[]).forEach(p=>{if(p.m==='credit')gcGive(p.gc,p.a,'Refund of #'+s.no)});s.lines.forEach(l=>{if(l.gc&&GC()[l.gc])gcGive(l.gc,-R2(l.price*l.qty),'Refund of #'+s.no)});s.refunded=true;s.refBy=cashier;s.refAt=Date.now();s.lines.forEach(l=>{if(!l.gc)stockMove(l.id,l.qty)});save();alNote('ret','Refund '+money(s.total)+' on #'+s.no,(cashier||'')+' at '+locName());closeM();render()}
 function addExp(){const n=$('#en').value.trim(),a=parseFloat($('#ea').value);if(!n||isNaN(a)){toast('Enter a name and amount');return}S.exp.push({n,a,at:Date.now()});save();render()}
 function demo(){
   const now=Date.now(),P=S.products,pick=()=>P[Math.floor(Math.pow(Math.random(),2)*(P.length-2))];
@@ -4989,7 +5111,7 @@ function sellV2(){
       <button onclick="moreMenu()"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>More</button>
       <button class="tcb ${me&&openShift(me.n)?'on':''}" onclick="tcOpen()" title="Clock in, breaks and clock out"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${tcLabel()}</button></div>
     ${sxOpen==='cust'?`<div class="sx"><input id="scust" placeholder="Customer phone for rewards" aria-label="Customer phone" inputmode="tel" value="${esc(cust?fmtPh(cust):'')}" onchange="cust=custFind(this.value);disc.r=0;if(disc.tier)disc={type:'%',val:0};render()" onkeydown="if(event.key==='Enter')this.blur()">${cust?custMini():`<a href="#" style="color:var(--acc);font-size:14px" onclick="custForm('');return false">+ Sign up a new member</a>`}</div>`:''}
-    ${sxOpen==='disc'?`<div class="sx"><div class="two"><input id="scpn" placeholder="Coupon code" aria-label="Coupon code" autocomplete="off" onkeydown="if(event.key==='Enter')cpnApply(this.value)"><button onclick="cpnApply($('#scpn').value)">Apply coupon</button></div>${canDisc()?`<div class="two"><select aria-label="Discount type" onchange="disc.type=this.value;render()"><option ${disc.type==='%'?'selected':''}>%</option><option ${disc.type==='$'?'selected':''}>$</option></select><input id="sdisc" type="number" min="0" step="any" placeholder="Discount" aria-label="Discount amount" value="${disc.val||''}" onchange="discSet(this.value)" onkeydown="if(event.key==='Enter')this.blur()"></div>`:`<span class="mute" style="font-size:13px">Manual discounts need an admin. Coupons and reward points still work.</span>`}${disc.val?`<a href="#" style="color:var(--acc);font-size:14px" onclick="disc={type:'%',val:0};render();return false">Remove discount</a>`:''}</div>`:''}
+    ${sxOpen==='disc'?`<div class="sx"><div class="two"><input id="scpn" placeholder="Coupon code" aria-label="Coupon code" autocomplete="off" onkeydown="if(event.key==='Enter')cpnApply(this.value)"><button onclick="cpnApply($('#scpn').value)">Apply coupon</button></div>${canDisc()?`<div class="two"><select aria-label="Discount type" onchange="disc.type=this.value;render()"><option ${disc.type==='%'?'selected':''}>%</option><option ${disc.type==='$'?'selected':''}>$</option></select><input id="sdisc" type="number" min="0" step="any" placeholder="Discount" aria-label="Discount amount" value="${disc.val||''}" onchange="discSet(this.value)" onkeydown="if(event.key==='Enter')this.blur()"></div>`:(srvOn()?`<div class="two"><select id="sdisct" aria-label="Discount type"><option>%</option><option>$</option></select><input id="sdiscv" type="number" min="0" step="any" placeholder="Discount" aria-label="Discount to ask for"></div><button onclick="discAsk()">✋ Ask a manager to approve</button>`:`<span class="mute" style="font-size:13px">Manual discounts need an admin. Coupons and reward points still work.</span>`)}${disc.ap?`<span class="mute" style="font-size:12px">Approved by ${esc(disc.ap)}</span>`:''}${disc.val?`<a href="#" style="color:var(--acc);font-size:14px" onclick="disc={type:'%',val:0};render();return false">Remove discount</a>`:''}</div>`:''}
     <div class="slines">${cart.length?cart.map(line).join(''):`<div class="sempty">${IK.cart}<b style="color:var(--ink)">No items yet</b><span>Scan a barcode or tap an item to start a sale.</span></div>`}</div>
     ${padOn?`<div class="sx"><span class="mute" style="font-size:13px">${sel&&cart.some(l=>l.id===sel)?'Type a quantity for the selected line':'Tap a line, then type its quantity'}</span><div class="padk">${['7','8','9','4','5','6','1','2','3','<','0','C'].map(k=>`<button onclick="key('${k}')" aria-label="${k==='<'?'Backspace':k==='C'?'Reset quantity':'Digit '+k}">${k==='<'?'⌫':k}</button>`).join('')}</div></div>`:''}
     <div class="sfoot">
@@ -5245,7 +5367,7 @@ function dayStats0(k){
    ebt:sum(g,s=>s.ebt||0),ebtRef:sum(r,s=>s.ebt||0),tb:sum(g,s=>s.tb??rpNet(s)),refTb:sum(r,s=>s.tb??rpNet(s)),cogs:cg(g)-cg(r),exp:sum(S.exp.filter(e=>dkey(e.at)===k),e=>e.a),tips:sum(g,s=>s.tip||0),tipRef:sum(r,s=>s.tip||0)}}
 function dset(f,v){DY()[dayK]=DY()[dayK]||{};DY()[dayK][f]=v===''?null:parseFloat(v);stage();render()}
 function dclose(){const d=DY()[dayK]=DY()[dayK]||{};if(!d.closed&&!Object.values(d.tills||{}).some(c=>c.counted!=null)){toast('Enter the counted cash first');return}
-  if(!d.closed&&zNeeds(dayK).length){if(!isAdmin()){toast('This day needs an admin to approve it before it can be closed');return}if(!confirm('Drawer counts are off by more than '+money(EAP().lim)+'. Approve this Z report and close the day?'))return;d.ap={by:me.n,at:Date.now()}}d.closed=!d.closed;d.closedAt=Date.now();save();render();if(d.closed)eod(dayK)}
+  if(!d.closed&&zNeeds(dayK).length){if(!isAdmin()){toast('This day needs an admin to approve it before it can be closed');return}if(!confirm('Drawer counts are off by more than '+money(EAP().lim)+'. Approve this Z report and close the day?'))return;d.ap={by:me.n,at:Date.now()}}d.closed=!d.closed;d.closedAt=Date.now();save();render();if(d.closed){try{const st=dayStats0(dayK),low=S.products.filter(p=>!p.nt&&rpOf(p)!=null&&((p.L[CUR]||{}).stock||0)<=rpOf(p)).length;alNote('day',locName()+' closed: '+money(st.sub-st.disc-(st.refNet||0)),st.orders+' sales'+(low?' · '+low+' items low':''));if(low)alNote('low',low+' items low at '+locName(),'Open Inventory to reorder.')}catch(e){}eod(dayK)}}
 function rangeStats(a,b){const t={},days=[],end=new Date(b+'T12:00'),d=new Date(a+'T12:00');for(let i=0;d<=end&&i<366;i++){const k=dkey(d),s=dayStats(k);days.push([k,s]);for(const f in s)t[f]=(t[f]||0)+s[f];d.setDate(d.getDate()+1)}t.days=days;return t}
 function setRange(a,b,w){if(!a||!b)return;if(a>b){if(w===0)b=a;else a=b}rFrom=a;rTo=b;render()}
 function preset(v){if(preset0(v))render()}
@@ -5451,7 +5573,7 @@ function dayDash(){
   <div class="kpis">${kpi(k===today?"Today's sales":'Sales',money(net),delta(net,typ)+`<span class="mute" style="font-size:12px">vs typical ${DN} · ${orders} order${orders===1?'':'s'}</span>`,n14,'var(--s1)')}
    ${kpi(k===today?"Today's average sale":'Average sale',money(avg),delta(avg,pAvg)+'<span class="mute" style="font-size:12px">per order vs usual</span>',n14.map((v,i)=>o14[i]?v/o14[i]:0),'var(--s1)')}
    ${kpi('Average per open hour',money(hrs?net/hrs:0),`<span class="mute" style="font-size:12px">${hrs} hour${hrs===1?'':'s'} with sales</span>`,null)}
-   ${kpi('Top store',top?esc(top.l.name):'–',top?`<span class="mute" style="font-size:12px">${money(top.net)}${net?' · '+Math.round(top.net/net*100)+'% of sales':''}</span>`:'<span class="mute">No sales yet</span>',null)}</div>
+   ${kpi('Top store',top?esc(top.l.name):'–',top?`<span class="mute" style="font-size:12px">${money(top.net)}${net?' · '+Math.round(top.net/net*100)+'% of sales':''}</span>`:'<div class="mute">No sales yet</div>',null)}</div>
   <div class="vgrid" style="margin-bottom:14px">
    <div class="panel span2"><div class="row"><h3 style="margin:0">Sales through the day</h3><span class="mute" style="font-size:13px">Running total, all stores</span></div>
     ${vLine({labels:HR.map(hl),tips:HR.map(h=>hl(h)+' – '+hl((h+1)%24)),series:[{name:k===today?'Today':'This day',vals:cum(hT),c:'var(--s1)',area:1},{name:'Typical '+DN,vals:cumP,c:'var(--mute)',dash:1}],h:200,aria:'Running total of sales by hour'})}</div>
@@ -5862,7 +5984,8 @@ function editAdj(p,loc,from,to){if(from===to||p.nt)return;ADJ()[nid()]={at:Date.
 ['rpClear','rpClear2','amOpen','amSave','rtsModal','rtsDone','lossModal','lsaModal','lsaSave','lsaTest','exAddNow','exRemove'].forEach(f=>{const o=window[f];window[f]=function(...a){if(!isAdmin()){toast('Admin access needed');return}return o.apply(this,a)}});
 // Employees ticked "Add and edit items" may open and save the item page (stock and other stores stay locked inside it).
 // Moving stock between stores is open to employees too: it waits for an admin to approve it.
-const EMP_FN={dclose:()=>canEod(),zOpen:()=>canEod(),prodModal:()=>canEd(),saveProd:()=>canEd(),xferModal:()=>!!me,xfer:()=>!!me,xferHint:()=>!!me};
+const EMP_FN={retFind:()=>srvOn(),retFind2:()=>srvOn(),retModal:()=>srvOn(),retDo:()=>!!(RT&&RTG[RT.no]),retSave:()=>!!(RT&&RTG[RT.no]), // returns: an employee asks a manager first (see apAsk)
+  dclose:()=>canEod(),zOpen:()=>canEod(),prodModal:()=>canEd(),saveProd:()=>canEd(),xferModal:()=>!!me,xfer:()=>!!me,xferHint:()=>!!me};
 ['prodModal','saveProd','delProd','locIdle','bulkModal','bulkApply','taxModal','saveTax','locTax','locModal','locAdd','locCopyBtn','custImport','custApply','custExport','locRename','locDel','xferModal','xfer',
  'staffModal','saveStaff','eapSet','eapLim','zApprove','uAdd','uRole','uDel','uPin','uPin2','dclose','dset','tset','refund','newPO','mkPO','poQty','poAdd','poFind','delPO','sendPO','sendModal','recvModal','recv',
  'srvExport','devHw','devHwSave','aiRun','aiSave','aiRunJson','aiMoves','aiSchedAdd','aiDescSave','arsModal','poRm','poTxAdd','poTx','poTxRm','supModal','addSup','delSup','supSet','setEmail','makePOs','csv','rpTabCsv','demo','addExp','pfSave','pfSave2','pfDel','onlineModal','wooSyncNow','xferHint','imgPick','imgClear','rsSet','rcvReview','rcvReject','tsEdit','tsSave','tsDel','tsOut','tsCsv','ssPO','zOpen','pReorder','cnReview','cnApply','cnReview2','cntHistory','cntCsv','cnReject','cntReport','secOut','catModal','catAdd','catMove','catRen','catDel','catDel2','paxModal','paxSave','refundTerm','doRefund','promoModal','promoEdit','promoForm','promoSave','retFind','retFind2','retModal','retDo','retSave','schEdit','schSave','schCopy','acctCsv','vAdd','vAdd2','prnModal','mktSettings','mktSave','mktSendOffers','mktCompose','mktSendNow','sug4All','dealCreate','dealStart','dealStartAll','dealStop','qkModal','qkMove','qkStyle','qkStyleSave','invImport','invExport','invApply','invTemplate','eslSetup','eslSave','eslTest','eslSend','eslCsv','rcModal','rdSave','tagModal','tagRen','tagDel','devModal','devCode','devEdit','billModal','billGo','billStores','intModal','intSave'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;

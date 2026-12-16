@@ -15,7 +15,7 @@ const rawPool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: loca
 const { AsyncLocalStorage } = require('async_hooks');
 const bctx = new AsyncLocalStorage(); // which business this request / job belongs to (see "Businesses" below)
 const rwSql = sql => { const st = bctx.getStore(), b = st && st.b; if (!b || b === 'main') return sql; const s = 't_' + b; let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0;
-  return sql.replace(/\bpos_(docs|img|media|inv|sig|sessions|esl|audit|seq|push|scan)\b/g, s + '.pos_$1').replace('pg_advisory_xact_lock(7171)', 'pg_advisory_xact_lock(7171, ' + h + ')'); };
+  return sql.replace(/\bpos_(docs|img|media|inv|sig|sessions|esl|audit|seq|push|pushsub|appr|scan)\b/g, s + '.pos_$1').replace('pg_advisory_xact_lock(7171)', 'pg_advisory_xact_lock(7171, ' + h + ')'); };
 const pool = { query: (sql, args) => rawPool.query(rwSql(sql), args), connect: async () => { const c = await rawPool.connect(); return { query: (s, a) => c.query(rwSql(s), a), release: () => c.release() }; } };
 const LEGACY = 'main';
 const biz = () => (bctx.getStore() || {}).b || LEGACY;
@@ -228,7 +228,7 @@ function empCnt(who, cur, q) {
 // Time clock (pos_T_<day>.sh): employees only touch their own shifts, and the server clock sets every time:
 // clock in, break start/end, clock out. After clocking out they sign; a signed shift can no longer be changed by them.
 const KEY = /^[a-z0-9]{4,24}$/;
-function empShift(who, id, cur, sh) {
+function empShift(who, id, cur, sh, g) {
   if (!isObj(sh)) return {};
   const old = cur && isObj(cur.sh) ? cur.sh : {}, out = {}, now = Date.now(), day = Date.parse(id.slice(6) + 'T12:00:00Z');
   for (const k of Object.keys(sh).slice(0, 10)) {
@@ -237,7 +237,9 @@ function empShift(who, id, cur, sh) {
     if (!o) { // clock in
       if (!KEY.test(k) || !(Math.abs(day - now) < 2.5 * 864e5)) continue;
       if (Object.values(old).some(x => x && x.by === who.n && (!x.out || !x.sig))) continue; // already in, or last shift not signed
-      out[k] = { by: who.n, loc: String(v.loc || '').slice(0, 60), in: now };
+      const loc = String(v.loc || '').slice(0, 60), geo = geoCheck(g, loc, v.g);
+      if (geo === false) continue; // this store asks phones to be at the store to clock in
+      out[k] = { by: who.n, loc, in: now, ...(geo ? { g: geo } : {}) };
       continue;
     }
     if (o.by !== who.n || o.sig) continue;
@@ -254,6 +256,21 @@ function empShift(who, id, cur, sh) {
     if (Object.keys(u).length) out[k] = u;
   }
   return out;
+}
+
+// Clock in by location: a store's geo = {lat, lng, r: metres, m: 'flag' | 'block'}. The phone sends where it is; the server works out
+// the distance itself. Tills at the store (with the card machine or receipt printer set up) don't need it. Returns the location to keep on the shift, null, or false (not allowed).
+function geoDist(a, b) { const R = 6371e3, t = x => x * Math.PI / 180, dl = t(b.lat - a.lat), dn = t(b.lng - a.lng), h = Math.sin(dl / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+function geoCheck(g, loc, v) {
+  const l = (g && Array.isArray(g.locs) ? g.locs : []).find(x => isObj(x) && x.id === loc), G = l && isObj(l.geo) ? l.geo : null;
+  if (!G || (G.m !== 'flag' && G.m !== 'block') || !Number.isFinite(Number(G.lat)) || !Number.isFinite(Number(G.lng))) return null;
+  const st = bctx.getStore() || {}, hw = st.dev ? hwRead(st.dev.hw) : null; // a till at this store: it has the card machine or receipt printer set up
+  if (st.dev && st.dev.loc === loc && hw && ((isObj(hw.pax) && (hw.pax.on || hw.pax.ip)) || (isObj(hw.prn) && hw.prn.on))) return null;
+  const p = isObj(v) ? { lat: Number(v.lat), lng: Number(v.lng), acc: Math.max(0, Math.min(5000, Number(v.acc) || 0)) } : null;
+  if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lng) || Math.abs(p.lat) > 90 || Math.abs(p.lng) > 180) return G.m === 'block' ? false : { ok: 0, err: 1 };
+  const d = Math.round(geoDist(p, { lat: Number(G.lat), lng: Number(G.lng) })), ok = d <= (Number(G.r) || 150) + Math.min(p.acc, 100) ? 1 : 0;
+  if (!ok && G.m === 'block') return false;
+  return { d, acc: Math.round(p.acc), ok };
 }
 
 // Every text value written to the database loses '<', '>' and control characters, so stored text can never
@@ -385,12 +402,23 @@ function allowed(who, id, cur, op, g) { // g: pos_g, for employees' settings
   if (id === 'pos_cpn') return { merge: { c: empCpn(cur && cur.c, merge.c) }, inc: {} };
   if (id === 'pos_gc') return { merge: { cards: empGc(cur && cur.cards, merge.cards) }, inc: {} };
   if (id.startsWith('pos_L_')) return { merge: pick(merge, rsHas(g, 'ed', who.n) ? ['dl', 'price'] : ['dl']), inc: pick(inc, ['stock']) };
-  if (id.startsWith('pos_T_')) return { merge: { sh: empShift(who, id, cur, merge.sh) }, inc: {} };
+  if (id.startsWith('pos_T_')) return { merge: { sh: empShift(who, id, cur, merge.sh, g) }, inc: {} };
   if (id === 'pos_lot') return { merge: empLot(who, cur, merge), inc: {} };
   if (id.startsWith('pos_Q_')) return { merge: { c: empLotCount(who, cur, merge.c) }, inc: {} };
   if (id.startsWith('pos_S_')) {
     const s = isObj(merge.sales) ? merge.sales : {}, ex = (cur && cur.sales) || {}, ok = {};
-    for (const k in s) if (!(k in ex) && isObj(s[k])) ok[k] = s[k]; // new sales only: no editing or refunding
+    for (const k in s) {
+      if (!(k in ex) && isObj(s[k])) ok[k] = s[k]; // new sales only: no editing or refunding
+      else if (isObj(s[k]) && isObj(ex[k]) && who.g && who.g.has(Number(ex[k].no)) && Array.isArray(s[k].returns)) { // ...except one return a manager approved
+        const old = Array.isArray(ex[k].returns) ? ex[k].returns : [], r = s[k].returns[old.length], gr = who.g.get(Number(ex[k].no));
+        if (s[k].returns.length !== old.length + 1 || !isObj(r) || !Array.isArray(r.lines)) continue;
+        const left = new Map(); (Array.isArray(ex[k].lines) ? ex[k].lines : []).forEach(l => { if (isObj(l) && !l.gc) left.set(l.id, (left.get(l.id) || 0) + (Number(l.qty) || 0)); });
+        old.forEach(x => (isObj(x) && Array.isArray(x.lines) ? x.lines : []).forEach(l => left.set(l.id, (left.get(l.id) || 0) - (Number(l.qty) || 0))));
+        if (!r.lines.every(l => isObj(l) && Number.isInteger(Number(l.qty)) && l.qty > 0 && l.qty <= (left.get(l.id) || 0))) continue;
+        ok[k] = { returns: [...old, { ...r, by: who.n, ap: gr.ap, at: Date.now() }] }; who.gUsed.add(gr.id);
+        if (r.restock) { const loc = id.slice(6, -11), b = who.back[loc] = who.back[loc] || {}; r.lines.forEach(l => { b[l.id] = (b[l.id] || 0) + Number(l.qty); }); }
+      }
+    }
     return { merge: { sales: ok }, inc: {} };
   }
   return null;
@@ -1131,6 +1159,35 @@ async function meFind(id) {
   const d = (await getDoc((s, a) => pool.query(s, a), 'pos_cust')) || {}; for (const [k, c] of Object.entries(d.cust || {})) if (isObj(c) && String(c.em || '').toLowerCase() === em) return { key: k, ch: 'email', to: em };
   return {};
 }
+// Member card on the phone: /card?t=<token> shows the member's card barcode and points, with no sign-in, so it can be added to the
+// Home Screen (or Google Wallet) and opened at the counter. The token holds only the member card code, signed.
+const cardLink = mc => base() + '/card?t=' + mtok('card', mc) + bq('&');
+function gwalletLink(cfg, c, link) { // "Add to Google Wallet": a signed save link, when GOOGLE_WALLET_ISSUER_ID, _SA_EMAIL and _SA_KEY are set
+  const iss = process.env.GOOGLE_WALLET_ISSUER_ID, em = process.env.GOOGLE_WALLET_SA_EMAIL, key = String(process.env.GOOGLE_WALLET_SA_KEY || '').replace(/\\n/g, '\n');
+  if (!iss || !em || !/PRIVATE KEY/.test(key)) return '';
+  const id = x => String(x).replace(/[^A-Za-z0-9._-]/g, '_'), cls = iss + '.billbex_' + id(biz()), b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const payload = { iss: em, aud: 'google', typ: 'savetowallet', iat: Math.floor(Date.now() / 1000), origins: [base()], payload: {
+    loyaltyClasses: [{ id: cls, issuerName: String(cfg.name).slice(0, 60), programName: String(cfg.name).slice(0, 40) + ' rewards', programLogo: { sourceUri: { uri: base() + '/icons/icon-512.png' } }, reviewStatus: 'UNDER_REVIEW', hexBackgroundColor: '#ff5a1f' }],
+    loyaltyObjects: [{ id: iss + '.' + id(biz() + '_' + c.mc), classId: cls, state: 'ACTIVE', accountId: 'BBM' + c.mc, accountName: String(c.nm || 'Member').slice(0, 40), barcode: { type: 'CODE_128', value: 'BBM' + c.mc, alternateText: 'BBM' + c.mc }, linksModuleData: { uris: [{ uri: link, description: 'Points and rewards' }] } }] } };
+  try { const h = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64(payload); return 'https://pay.google.com/gp/v/save/' + h + '.' + crypto.sign('RSA-SHA256', Buffer.from(h), key).toString('base64url'); } catch (e) { console.error('google wallet', e.message); return ''; }
+}
+async function cardPage(req, res, url) {
+  const q = (s, a) => pool.query(s, a), cfg = await mktCfg(q), t = url.searchParams.get('t') || '', mc = muntok(t, 'card'), H = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' };
+  if (!mc || !/^[A-Z0-9]{6,12}$/.test(mc)) return send(res, 404, page('Member card', '<h1>Card not found</h1><p>Ask at the counter for a new card link.</p>'), H);
+  const all = ((await getDoc(q, 'pos_cust')) || {}).cust || {}, key = Object.keys(all).find(k => isObj(all[k]) && all[k].mc === mc), c = key ? all[key] : null;
+  if (!c) return send(res, 404, page('Member card', '<h1>Card not found</h1><p>Ask at the counter for a new card link.</p>'), H);
+  const link = cardLink(mc), X = await loyCtx(q), lo = loyOf(X, c);
+  if (url.pathname === '/card/manifest') return send(res, 200, JSON.stringify({ name: cfg.name + ' card', short_name: String(cfg.name).slice(0, 12) + ' card', start_url: link, scope: '/card', display: 'standalone', background_color: '#f6f3ef', theme_color: '#FF5A1F', icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }), { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-store' });
+  const gw = gwalletLink(cfg, c, link);
+  const html = page(cfg.name + ' card', `<h1>${esch(cfg.name)}</h1><p>${c.nm ? esch(String(c.nm).split(' ')[0]) + "'s member card" : 'Member card'}</p>
+    <div class="c" style="align-items:center;text-align:center"><small>Show this at the counter to be scanned</small>${c128svg('BBM' + mc)}<div style="letter-spacing:.15em;font-weight:700">BBM${esch(mc)}</div></div>
+    <div class="c" style="margin-top:12px;flex-direction:row;justify-content:space-around;text-align:center"><div><div style="font-size:30px;font-weight:800">${lo.pts}</div><small>points</small></div>${lo.tier ? '<div><div style="font-size:22px;font-weight:800">★ ' + esch(lo.tier.n) + '</div><small>member level</small></div>' : ''}</div>
+    ${gw ? `<a href="${esch(gw)}" style="display:block;margin-top:12px;text-align:center;background:#000;color:#fff;border-radius:12px;padding:12px;font-weight:700;text-decoration:none">Add to Google Wallet</a>` : ''}
+    <div class="c" style="margin-top:12px"><b>Keep it on your phone</b><small><b>iPhone:</b> tap Share ⬆︎ in Safari, then Add to Home Screen.<br><b>Android:</b> tap the ⋮ menu in Chrome, then Add to Home screen.</small><small>It opens straight to this card, with your points up to date.</small></div>
+    <p style="margin-top:14px"><a href="/me${bq()}" style="color:#FF5A1F">See rewards, visits and your details</a></p>`)
+    .replace('<title>', '<link rel="manifest" href="/card/manifest?t=' + encodeURIComponent(t) + bq('&') + '"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="' + esch(String(cfg.name).slice(0, 12)) + ' card"><link rel="apple-touch-icon" href="/icons/icon-192.png"><title>');
+  return send(res, 200, html, H);
+}
 async function mePage(req, res, url) {
   const q = (s, a) => pool.query(s, a), cfg = await mktCfg(q), H = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }, me = '/me' + bq(), ck = 'bbm_' + biz();
   const cookies = Object.fromEntries(String(req.headers.cookie || '').split(';').map(x => x.trim().split('=')).filter(x => x[0]).map(([a, ...b]) => [a, b.join('=')]));
@@ -1190,7 +1247,7 @@ async function mePage(req, res, url) {
     + (lo.saved > .004 ? card('Your savings', `<div style="font-size:30px;font-weight:800">${loyMoney(lo.saved)}</div><div>saved as a member in ${lo.yr}</div>`) : '')
     + (lo.pc.length ? card('Punch cards', lo.pc.map(p => `<div>${esch(p.n)}: <b>${Math.min(p.have, p.need)} of ${p.need}</b>${p.have >= p.need ? ' · your next one is free!' : ''}</div><div style="display:flex;gap:4px;flex-wrap:wrap">${Array.from({ length: p.need }, (_, i) => `<span style="width:22px;height:22px;border-radius:50%;border:2px solid #FF5A1F;background:${i < p.have ? '#FF5A1F' : '#fff'}"></span>`).join('')}</div>`).join('')) : '')
     + (cps.length ? card('Your rewards', cps.map(([code, x]) => `<div>${x.bd ? '🎂 ' : '🎟 '}<b>${esch(offerTxt(x.t, x.v))}</b>${x.min ? ' when you spend ' + loyMoney(x.min) : ''}${x.exp ? ' · until ' + fd(x.exp + 'T12:00:00') : ''}<br><small>Code ${esch(code)}. Applied automatically when you give your number.</small></div>`).join('')) : '')
-    + card('Member card', `<small>Show this at the counter to be scanned.</small>${c128svg('BBM' + c.mc)}<div style="text-align:center;letter-spacing:.15em">BBM${esch(c.mc)}</div>`)
+    + card('Member card', `<small>Show this at the counter to be scanned.</small>${c128svg('BBM' + c.mc)}<div style="text-align:center;letter-spacing:.15em">BBM${esch(c.mc)}</div><a href="${esch(cardLink(c.mc))}" style="display:block;text-align:center;background:#FF5A1F;color:#fff;border-radius:12px;padding:12px;font-weight:700;text-decoration:none">📱 Save the card on your phone</a>`)
     + (X.ref.on ? card('Invite friends', `<div>When a friend joins, they give your mobile number. After their first purchase of ${loyMoney(Number(X.ref.min) || 0)} or more, you get <b>${Number(X.ref.give) || 0} points</b> and they get <b>${Number(X.ref.get) || 0}</b>.</div>${c.refN ? '<small>You\'ve referred ' + c.refN + ' friend' + (c.refN > 1 ? 's' : '') + '. Thank you!</small>' : ''}`) : '')
     + card('Recent visits', hist.length ? '<table style="width:100%;font-size:14px;border-collapse:collapse">' + hist.slice(0, 10).map(s => `<tr><td style="padding:4px 0">${fd(s.at)}${locN(s.loc) && (X.g.locs || []).length > 1 ? '<br><small>' + esch(locN(s.loc)) + '</small>' : ''}</td><td style="text-align:right">${loyMoney(Number(s.total) || 0)}${s.refunded ? ' <small>refunded</small>' : ''}</td><td style="text-align:right">${s.ptsE ? '+' + s.ptsE + ' pts' : ''}</td></tr>`).join('') + '</table>' : '<small>No visits in the last 3 months.</small>')
     + `<form class="c" method="post" action="${me}" style="margin-top:12px"><b>Your details</b><input type="hidden" name="a" value="save">
@@ -2263,6 +2320,7 @@ const routes = {
     const sold = {}, isL = o => o && String(o.id).startsWith('pos_L_');
     const ordered = [...ops.filter(o => !isL(o)), ...ops.filter(isL)];
     let dup = false;
+    if (who.role !== 'admin' && ops.some(o => o && String(o.id).startsWith('pos_S_'))) { who.g = await NOTE.grants(who).catch(() => new Map()); who.gUsed = new Set(); who.back = {}; } // approved returns
     const seq = await tx(async q => {
       if (bid) { const r = await q('INSERT INTO pos_push (bid,at) VALUES ($1,$2) ON CONFLICT (bid) DO NOTHING RETURNING bid', [bid, Date.now()]); if (!r.rows.length) { dup = true; return maxSeq(q); } }
       for (const op of ordered) {
@@ -2279,8 +2337,8 @@ const routes = {
             if (k) k.forEach(c => { if (isObj(c) && Number.isInteger(c.id) && Number.isInteger(c.q) && c.q > 0 && c.q < 1000) m[c.id] = (m[c.id] || 0) + n * c.q; }); else m[l.id] = (m[l.id] || 0) + n; } });
         }
         if (who.role !== 'admin' && op.id.startsWith('pos_L_') && isObj(p.inc.stock)) {
-          const m = sold[op.id.slice(6)] || {}, st = {};
-          for (const k in p.inc.stock) { const d = Math.max(-(m[k] || 0), Math.min(0, Number(p.inc.stock[k]) || 0)); if (d) st[k] = d; }
+          const m = sold[op.id.slice(6)] || {}, bk = (who.back || {})[op.id.slice(6)] || {}, st = {}; // approved returns may put their items back
+          for (const k in p.inc.stock) { const d = Math.max(-(m[k] || 0), Math.min(bk[k] || 0, Number(p.inc.stock[k]) || 0)); if (d) st[k] = d; }
           p.inc = { stock: st };
         }
         if (op.id.startsWith('pos_S_') && isObj(p.merge.sales)) { // new sales keep each item's unit cost at the time of sale, for profit reports
@@ -2311,6 +2369,7 @@ const routes = {
       return maxSeq(q);
     });
     if (dup) return { ok: true, seq, dup: true }; // already saved earlier: nothing applied again
+    if (who.gUsed && who.gUsed.size) await NOTE.used([...who.gUsed]).catch(() => {});
     wooSoon(); // keep WooCommerce prices and stock up to date after changes
     if (priceDocs.length) eslAfterPush(priceDocs); // and the shelf labels
     return { ok: true, seq };
@@ -2502,6 +2561,17 @@ const routes = {
   // Accounting connection (admin): start, status, accounts list, post now, disconnect
   // Tobacco scan data: SFTP logins (kept on the server only), test, download and send the weekly file (see scan.js)
   'POST /api/scan': (req, b, who) => SCAN.route(req, b, who),
+  // Phone alerts and asking a manager (see notify.js)
+  'POST /api/alerts': (req, b, who) => NOTE.alerts(req, b, who),
+  // A member's phone card link, to text or show them (see cardPage)
+  'POST /api/cardlink': async (req, b, who) => {
+    if (!who) return [401, { error: 'Sign in' }];
+    const mc = String(b.mc || '').toUpperCase(); if (!/^[A-Z0-9]{6,12}$/.test(mc)) return [400, { error: 'No member card' }];
+    const all = ((await getDoc((s, a) => pool.query(s, a), 'pos_cust')) || {}).cust || {};
+    if (!Object.values(all).some(c => isObj(c) && c.mc === mc)) return [200, { error: 'Save the customer first, then try again' }];
+    return [200, { url: cardLink(mc) }];
+  },
+  'POST /api/appr': (req, b, who) => NOTE.appr(req, b, who),
   'POST /api/acct': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin only' }];
     const q = (s, a) => pool.query(s, a), d = (await getDoc(q, 'pos_acct')) || {}, a = String(b.a || '');
@@ -2874,6 +2944,7 @@ async function handleReq(req, res) {
         return send(res, 401, { error: 'This till is not linked to a business', link: 1 }); }
     if (url.pathname === '/cloudprnt' || url.pathname === '/epson-sdp') return cloudPrint(req, res, url);
     if (url.pathname === '/acct/cb' && req.method === 'GET') return acctCallback(req, res, url);
+    if (url.pathname === '/card' || url.pathname === '/card/manifest') { if (tooMany(req)) return send(res, 429, 'Too many requests'); return cardPage(req, res, url); }
     if (['/join', '/c', '/u', '/r', '/sms-terms', '/me'].includes(url.pathname) || url.pathname === '/api/twilio/in') {
       if (tooMany(req)) return send(res, 429, 'Too many requests');
       if (url.pathname === '/api/twilio/in' && req.method === 'POST') return mktTwilio(req, res);
@@ -2901,6 +2972,7 @@ async function handleReq(req, res) {
 
 server.requestTimeout = 60000; server.headersTimeout = 20000; // slow or stuck connections are closed
 for (const f of [INDEX, SITE]) try { sendPage({ req: { headers: {} }, writeHead() {}, end() {} }, f); } catch (e) {} // warm the page cache
+const NOTE = require('./notify')({ pool, rawPool, biz, users, audit, ipOf });
 const SCAN = require('./scan')({ pool, getDoc, sendMail, mailOn: () => !!MAIL.key, seal, unseal, privateIp, forEachBiz, audit, ipOf, biz });
 initGlobal().then(() => initDb()).then(() => server.listen(PORT, () => { console.log('Till POS on port ' + PORT); backup.start(rawPool, { sendMail }); }))
   .catch(e => { console.error('Database setup failed', e); process.exit(1); });

@@ -34,6 +34,7 @@ jobs:
           node --check server.js
           node --check backup.js
           node --check scan.js
+          node --check notify.js
           node --check tools/open-backup.js
           node -e "const h=require('fs').readFileSync('index.html','utf8');let bad=0;[...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((x,i)=>{try{new Function(x[1])}catch(e){bad++;console.log('index.html script',i,e.message)}});process.exit(bad?1:0)"
       - name: Barcode reader
@@ -61,9 +62,13 @@ jobs:
         run: |
           docker run -d --name sftp -p 2222:22 atmoz/sftp foo:pass:1001::upload
           for i in $(seq 1 30); do nc -z 127.0.0.1 2222 && break; sleep 1; done
-          node -e "const c=new (require('pg').Client)('postgres://till:till@localhost:5432/till');c.connect().then(()=>c.query('CREATE DATABASE till_scan')).then(()=>c.end())"
+          node -e "const c=new (require('pg').Client)('postgres://till:till@localhost:5432/till');c.connect().then(()=>c.query('CREATE DATABASE till_scan')).then(()=>c.query('CREATE DATABASE till_phone')).then(()=>c.end())"
       - name: Tobacco scan data (server file, SFTP sending, weekly job)
         env:
           DATABASE_URL: postgres://till:till@localhost:5432/till_scan
           SCAN_SFTP: 127.0.0.1:2222
         run: python tests/scan_test.py
+      - name: Phone features (alerts, asking a manager, approved returns, clock in by location, member card)
+        env:
+          DATABASE_URL: postgres://till:till@localhost:5432/till_phone
+        run: python tests/phone_test.py
