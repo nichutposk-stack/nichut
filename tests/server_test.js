@@ -33,6 +33,25 @@ const get = async (u, o) => { const r = await fetch(base + u, { redirect: 'manua
     const plat = await get('/platform');
     ok('Owner page needs a password', plat.s === 401, 'status ' + plat.s);
     ok('Nightly backup stays off without its settings', /backup: off/.test(log), 'log did not say backup: off');
+    // per-till billing: a new business on trial gets 3 tills in all, whatever the stores
+    const su = await get('/signup', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ biz: 'Till Test Shop', store: 'First', nm: 'Ann Owner', em: 'ann@example.com', ok: '1' }).toString() });
+    const dev = (su.t.match(/bb-dev','([a-f0-9]{64})'/) || [])[1];
+    ok('Sign-up makes a business with its first till', su.s === 200 && !!dev, 'status ' + su.s);
+    if (dev) {
+      const j = async (u, body, tok) => { const r = await fetch(base + u, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'X-BB-Dev': dev, ...(tok ? { Authorization: 'Bearer ' + tok } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json().catch(() => ({})) }; };
+      const set = await j('/api/setup', { name: 'Ann Owner', pin: '135792' }), tok = set.j.token;
+      const b0 = await j('/api/billing', null, tok);
+      ok('Trial: 3 tills, 1 linked, billed per till', b0.s === 200 && b0.j.tills === 3 && b0.j.linked === 1, JSON.stringify(b0.j).slice(0, 200));
+      let linked = 0;
+      for (let i = 0; i < 2; i++) { const c = await j('/api/dev/code', { loc: 'main' }, tok); const l = await fetch(base + '/api/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: c.j.code || '' }) }); if (l.status === 200) linked++; }
+      const c3 = await j('/api/dev/code', { loc: 'main' }, tok), b1 = await j('/api/billing', null, tok);
+      ok('Two more tills can be linked, then the fourth is refused until another till is paid for', linked === 2 && c3.s === 402 && /3 tills/.test(c3.j.error || '') && b1.j.linked === 3, JSON.stringify({ linked, c3: c3.j, b1: b1.j }).slice(0, 300));
+      // two businesses now exist: a settings save runs the background jobs for each one, and must not stop the server
+      const pu = await j('/api/push', { bid: 'servertest0001', ops: [{ id: 'pos_g', merge: { biz: 'Till Test Shop 2' } }] }, tok);
+      await new Promise(r => setTimeout(r, 7000));
+      const alive = await get('/healthz').catch(() => ({ s: 0 }));
+      ok('With two businesses, saving settings does not stop the server', pu.s === 200 && alive.s === 200 && exited === null, 'push ' + pu.s + ' ' + JSON.stringify(pu.j).slice(0, 120) + ' health ' + alive.s);
+    }
     ok('No errors in the server log', !/(^|\n)(Error|TypeError|ReferenceError|SyntaxError)\b|UnhandledPromiseRejection/.test(log), log.split('\n').filter(l => /Error/.test(l)).slice(0, 3).join(' | '));
   }
   srv.kill();
