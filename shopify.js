@@ -1,7 +1,7 @@
 // Shopify: keep the items ticked "Sell online" + "Shopify" in a Shopify shop, with name, price, barcode, picture and stock.
 // One way, like WooCommerce: Bill Bex is the source of truth. Items unticked later become Draft in Shopify.
 //
-// Setup (Settings › Online selling › Shopify): the shop address (yourshop.myshopify.com) and an Admin API access token from a
+// Setup (Settings › Sales Channels & Labels › Online selling › Shopify): the shop address (yourshop.myshopify.com) and an Admin API access token from a
 // Shopify custom app with the write_products, write_inventory and read_locations scopes. The token is kept on the server only
 // (pos_shop, encrypted with seal) and never sent back to a browser. Which Bill Bex store's prices and stock go to which Shopify location.
 // Sends only items that changed since the last sync (a fingerprint per item), every 30 minutes and soon after changes.

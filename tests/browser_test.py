@@ -278,6 +278,14 @@ def main():
             setView('reports');const rt=[...document.querySelectorAll('.rptabs button')].map(b=>b.textContent);setView('sell');return{t,reb:/Manage rebates/.test(reb),scan:/Scan data settings/.test(scan),rt}}""")
         check('Promotions page has promotions, rebates and scan data; Reports no longer has them', r['t'][:3] == ['Promotions', 'Rebates', 'Scan data'] and r['reb'] and r['scan'] and 'Rebates' not in r['rt'] and 'Scan data' not in r['rt'], r)
 
+        # 18. settings sections, named and grouped the way other POS systems do
+        r = pg.evaluate("""()=>{setView('settings');const out={};for(const [k,t] of SET_SECS.filter(([k])=>k!=='account'||srvOn())){setTab(k);out[t]=[...document.querySelectorAll('.setbody .setcard b, .setbody h3')].map(e=>e.textContent.trim())}setTab('staff');setView('sell');return out}""")
+        want = {'Checkout & Payments': ['Payment buttons', 'Tips', 'Customer accounts (pay later)', 'Safe drops'], 'Hardware & Receipts': ['Card terminal (PAX)', 'Receipt printer', 'Receipt design', 'Customer display'],
+                'Items & Inventory': ['Sold by weight', 'Stock value report', 'Categories'], 'Tasks & Alerts': ['Smart tasks'], 'Data & Imports': ['Moving from another POS', 'Import past sales'], 'Sales Channels & Labels': ['Online selling', 'Shopify']}
+        miss = {k: [x for x in v if x not in r.get(k, [])] for k, v in want.items()}
+        check('Settings: sections named like other POS systems, each card in its section', list(r)[:5] == ['Team & Permissions', 'Locations & Devices', 'Items & Inventory', 'Checkout & Payments', 'Hardware & Receipts'] and not any(miss.values()) and 'Smart tasks' not in r['Checkout & Payments'], [list(r), miss])
+        pg.evaluate("()=>{setView('settings');setTab('sales')}"); pg.screenshot(path='/tmp/settings.png'); pg.evaluate("()=>{setTab('staff');setView('sell')}")
+
         check('No JavaScript errors during the checks', not errors, errors[:5])
         b.close()
     httpd.shutdown()
