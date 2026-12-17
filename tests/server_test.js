@@ -46,6 +46,11 @@ const get = async (u, o) => { const r = await fetch(base + u, { redirect: 'manua
       for (let i = 0; i < 2; i++) { const c = await j('/api/dev/code', { loc: 'main' }, tok); const l = await fetch(base + '/api/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: c.j.code || '' }) }); if (l.status === 200) linked++; }
       const c3 = await j('/api/dev/code', { loc: 'main' }, tok), b1 = await j('/api/billing', null, tok);
       ok('Two more tills can be linked, then the fourth is refused until another till is paid for', linked === 2 && c3.s === 402 && /3 tills/.test(c3.j.error || '') && b1.j.linked === 3, JSON.stringify({ linked, c3: c3.j, b1: b1.j }).slice(0, 300));
+      // two businesses now exist: a settings save runs the background jobs for each one, and must not stop the server
+      const pu = await j('/api/push', { bid: 'servertest0001', ops: [{ id: 'pos_g', merge: { biz: 'Till Test Shop 2' } }] }, tok);
+      await new Promise(r => setTimeout(r, 7000));
+      const alive = await get('/healthz').catch(() => ({ s: 0 }));
+      ok('With two businesses, saving settings does not stop the server', pu.s === 200 && alive.s === 200 && exited === null, 'push ' + pu.s + ' ' + JSON.stringify(pu.j).slice(0, 120) + ' health ' + alive.s);
     }
     ok('No errors in the server log', !/(^|\n)(Error|TypeError|ReferenceError|SyntaxError)\b|UnhandledPromiseRejection/.test(log), log.split('\n').filter(l => /Error/.test(l)).slice(0, 3).join(' | '));
   }

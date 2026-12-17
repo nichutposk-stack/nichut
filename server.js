@@ -1386,8 +1386,9 @@ async function tenantRun(req, res, next) {
   return bctx.run({ b, dev, bad, lost }, () => next(req, res));
 }
 async function forEachBiz(fn) { // background jobs: run once for every business
-  await bctx.run({ b: LEGACY }, fn).catch(e => console.error('job', e.message));
-  for (const r of (await rawPool.query(`SELECT id FROM bb_biz WHERE status NOT IN ('canceled','suspended')`)).rows) await bctx.run({ b: r.id }, fn).catch(e => console.error('job', r.id, e.message));
+  const one = b => new Promise(ok => bctx.run({ b }, () => ok(fn()))).catch(e => console.error('job', b, e && e.message)); // fn may return a promise, a value or nothing
+  await one(LEGACY);
+  try { for (const r of (await rawPool.query(`SELECT id FROM bb_biz WHERE status NOT IN ('canceled','suspended')`)).rows) await one(r.id); } catch (e) { console.error('job list', e.message); }
 }
 // Card terminal (PAX) and receipt printer settings of one till, kept so an admin can see and change them
 // for every store from the back office, and a till gets them back if its browser data is cleared.
