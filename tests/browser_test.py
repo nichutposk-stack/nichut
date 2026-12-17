@@ -293,6 +293,15 @@ def main():
         pg.set_viewport_size({'width': 390, 'height': 844}); pg.evaluate("()=>{setTab('sales')}"); time.sleep(.3); pg.screenshot(path='/tmp/set_phone.png', full_page=True); pg.set_viewport_size({'width': 1280, 'height': 900})
         pg.evaluate("()=>{setTab('staff');setView('sell')}")
 
+        # 19. Dashboard in sections
+        r = pg.evaluate("""()=>{const o={};for(const t of ['over','week','cash','stock']){DTAB=t;setView('dashboard');o[t]=$('#app').innerText}DTAB='over';setView('sell');return o}""")
+        check('Dashboard: Overview, Week, Cash and Stock tabs each show their part', 'Sales through the day' in r['over'] and 'Week overview' in r['week'] and 'Shift over / short' in r['cash'] and 'POS cash balance' in r['cash'] and 'POS cash balance' not in r['over'] and 'Week overview' not in r['over'], {k: v[:120] for k, v in r.items()})
+
+        # 20. colour themes: one for the back office, one for the Register; orange stays the default
+        r = pg.evaluate("""()=>{S.thm={};setView('dashboard');const d0=document.body.dataset.acc||'orange';thmSet('bo','purple');thmSet('reg','green');setView('dashboard');const bo=document.body.dataset.acc,acc=getComputedStyle(document.body).getPropertyValue('--acc').trim();
+            setView('sell');const reg=document.body.dataset.acc,g3=getComputedStyle(document.body).getPropertyValue('--g3').trim();S.thm={bo:'nope'};setView('settings');const bad=document.body.dataset.acc||'orange';S.thm={};setView('sell');return{d0,bo,acc,reg,g3,bad,n:THEMES.length}}""")
+        check('Colour themes: 5 choices, back office and Register each keep their own, orange by default', r['d0'] == 'orange' and r['bo'] == 'purple' and r['acc'] == '#6d3fd6' and r['reg'] == 'green' and r['g3'] == '#1a9c57' and r['bad'] == 'orange' and r['n'] == 5, r)
+
         check('No JavaScript errors during the checks', not errors, errors[:5])
         b.close()
     httpd.shutdown()
