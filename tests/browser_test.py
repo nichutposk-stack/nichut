@@ -279,12 +279,19 @@ def main():
         check('Promotions page has promotions, rebates and scan data; Reports no longer has them', r['t'][:3] == ['Promotions', 'Rebates', 'Scan data'] and r['reb'] and r['scan'] and 'Rebates' not in r['rt'] and 'Scan data' not in r['rt'], r)
 
         # 18. settings sections, named and grouped the way other POS systems do
-        r = pg.evaluate("""()=>{setView('settings');const out={};for(const [k,t] of SET_SECS.filter(([k])=>k!=='account'||srvOn())){setTab(k);out[t]=[...document.querySelectorAll('.setbody .setcard b, .setbody h3')].map(e=>e.textContent.trim())}setTab('staff');setView('sell');return out}""")
-        want = {'Checkout & Payments': ['Payment buttons', 'Tips', 'Customer accounts (pay later)', 'Safe drops'], 'Hardware & Receipts': ['Card terminal (PAX)', 'Receipt printer', 'Receipt design', 'Customer display'],
+        r = pg.evaluate("""()=>{setView('settings');const out={};for(const [k,t] of SET_SECS.filter(([k])=>k!=='account'||srvOn())){setTab(k);out[t]=[...document.querySelectorAll('.setbody .setcard b, .setbody h3, .setbody .srh b')].map(e=>e.textContent.trim())}setTab('staff');setView('sell');return out}""")
+        want = {'Checkout & Payments': ['Payment buttons', 'Tips', 'Customer accounts (pay later)', 'Safe drops'], 'Hardware & Receipts': ['Card terminal (PAX)', 'Receipt printer and cash drawer', 'Receipt design', 'Customer display and slides'],
                 'Items & Inventory': ['Sold by weight', 'Stock value report', 'Categories'], 'Tasks & Alerts': ['Smart tasks'], 'Data & Imports': ['Moving from another POS', 'Import past sales'], 'Sales Channels & Labels': ['Online selling', 'Shopify']}
         miss = {k: [x for x in v if x not in r.get(k, [])] for k, v in want.items()}
         check('Settings: sections named like other POS systems, each card in its section', list(r)[:5] == ['Team & Permissions', 'Locations & Devices', 'Items & Inventory', 'Checkout & Payments', 'Hardware & Receipts'] and not any(miss.values()) and 'Smart tasks' not in r['Checkout & Payments'], [list(r), miss])
-        pg.evaluate("()=>{setView('settings');setTab('sales')}"); pg.screenshot(path='/tmp/settings.png'); pg.evaluate("()=>{setTab('staff');setView('sell')}")
+        for t in ['items', 'sales', 'hw', 'account']:
+            pg.evaluate("t=>{setView('settings');setTab(t)}", t); time.sleep(.4); pg.screenshot(path=f'/tmp/set_{t}.png', full_page=True)
+        r = pg.evaluate("""()=>{setView('settings');setTab('staff');const s0=SEC;SEC={events:[{at:Date.now(),kind:'login',name:'Boss',ip:'1.2.3.4'},{at:Date.now(),kind:'fail',name:'Sam',ip:'1.2.3.5'}],sessions:[],acct:{on:1,email:'owner@example.com',backupLeft:2,mail:1}};
+            document.querySelector('.setbody').innerHTML='<h3 class="settitle">Account & Security</h3>'+setSecV();const t=document.querySelector('.setbody').innerText;SEC=s0;return{raw:t.slice(0,300),t:/Sign-in/.test(t)&&/owner@example.com/.test(t)&&/Wrong PIN or password/.test(t)&&/2 backup codes left/.test(t)&&/Failed or blocked, 7 days/.test(t)}}""")
+        pg.screenshot(path='/tmp/set_account.png', full_page=True)
+        check('Account & Security page: plan, sign-in, sign out others, activity', r['t'], r)
+        pg.set_viewport_size({'width': 390, 'height': 844}); pg.evaluate("()=>{setTab('sales')}"); time.sleep(.3); pg.screenshot(path='/tmp/set_phone.png', full_page=True); pg.set_viewport_size({'width': 1280, 'height': 900})
+        pg.evaluate("()=>{setTab('staff');setView('sell')}")
 
         check('No JavaScript errors during the checks', not errors, errors[:5])
         b.close()
