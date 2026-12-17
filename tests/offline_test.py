@@ -121,6 +121,8 @@ def main():
             check('A save sent twice is applied once', r['stock'] == 45 and r['b'].get('dup') is True, r)
             check('No JavaScript errors', not errs, errs[:3])
             b.close()
+    except Exception:
+        srv.kill(); print('\n--- server log ---\n' + (srv.stdout.read().decode(errors='replace') if srv.stdout else '')[-4000:]); raise
     finally:
         srv.kill()
         out = srv.stdout.read().decode(errors='replace') if srv.stdout else ''
