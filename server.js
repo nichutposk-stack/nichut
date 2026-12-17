@@ -38,7 +38,7 @@ const PUBLIC_FILES = {
   '/icons/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
   '/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
 };
-const DOC_ID = /^pos_(g|cust|gc|cpn|mkt|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2}|K_\d{4}-\d{2}-\d{2}|lot|tasks|valh|Q_\d{4}-\d{2}-\d{2})$/;
+const DOC_ID = /^pos_(g|cust|gc|cpn|mkt|L_[A-Za-z0-9_-]{1,40}|S_[A-Za-z0-9_-]{1,40}_\d{4}-\d{2}-\d{2}|T_\d{4}-\d{2}-\d{2}|K_\d{4}-\d{2}-\d{2}|lot|tasks|valh|auto|Q_\d{4}-\d{2}-\d{2})$/;
 let rcptHits = [];
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -126,6 +126,7 @@ function docFor(who, id, data, g) {
   data = publicDoc(id, data);
   if (data && id.startsWith('pos_K_') && who.role !== 'admin') return { c: {} }; // stock count reports are for admins
   if (data && id === 'pos_mkt' && who.role !== 'admin') return {}; // campaign records are for admins
+  if (data && id === 'pos_auto' && who.role !== 'admin') return {}; // smart task notes and weekly summaries are for admins
   if (data && id === 'pos_prn' && who.role !== 'admin') return {}; // cloud printer keys
   if (data && (id === 'pos_acct' || id === 'pos_rptlog')) return {}; // accounting tokens stay on the server
   if (data && id.startsWith('pos_T_') && who.role !== 'admin') return { ...data, sh: Object.fromEntries(Object.entries(data.sh || {}).filter(([k, v]) => v && v.by === who.n)) };
@@ -378,17 +379,25 @@ function empLotCount(who, cur, c) {
 }
 
 // Staff tasks (pos_tasks.t): employees can only mark a task theirs to do as done (with a photo id and a note), for its current period
+// what an employee may send back with a task Bill Bex made: counted numbers, cooler temperatures, ticked checklist items
+function taskData(t, x) {
+  const o = {};
+  if ((t.g === 'cnt' || t.g === 'rc') && Array.isArray(t.it) && isObj(x.cnt)) { const c = {}; for (const id of t.it) { const n = x.cnt[id]; if (Number.isInteger(n) && n >= 0 && n <= 99999) c[id] = n; } if (Object.keys(c).length) o.cnt = c; }
+  if (t.g === 'tmp' && Array.isArray(t.cool) && Array.isArray(x.tmp)) o.tmp = t.cool.map((_, i) => { const v = Number(x.tmp[i]); return Number.isFinite(v) && v > -40 && v < 120 ? Math.round(v * 10) / 10 : null; });
+  if (Array.isArray(t.cl) && Number.isInteger(x.cl)) o.cl = Math.max(0, Math.min(t.cl.length, x.cl));
+  return o;
+}
 function empTasks(who, cur, m) {
   const old = isObj(cur && cur.t) ? cur.t : {}, out = {};
   if (!isObj(m) || !isObj(m.t)) return {};
   for (const k of Object.keys(m.t).slice(0, 20)) {
     const t = old[k], v = m.t[k];
-    if (!isObj(t) || !isObj(v) || !isObj(v.log) || t.off || (t.who && t.who !== who.n)) continue;
+    if (!isObj(t) || !isObj(v) || !isObj(v.log) || t.off || (t.who && t.who !== who.n) || (t.not && t.not === who.n)) continue; // a recount is done by someone else
     for (const per of Object.keys(v.log).slice(0, 3)) {
       const x = v.log[per], o = isObj(t.log) && isObj(t.log[per]) ? t.log[per] : null;
       if (!/^(\d{4}-\d{2}-\d{2}|once)$/.test(per) || !isObj(x) || x.st !== 'done' || (o && o.st !== 'redo')) continue;
       if (t.ph && !(typeof x.img === 'string' && /^[a-f0-9]{20}$/.test(x.img))) continue; // the photo must have been uploaded
-      (out[k] = out[k] || { log: {} }).log[per] = { by: who.n, at: Date.now(), st: 'done', ...(typeof x.img === 'string' && /^[a-f0-9]{20}$/.test(x.img) ? { img: x.img } : {}), ...(typeof x.note === 'string' && x.note ? { note: x.note.slice(0, 160) } : {}) };
+      (out[k] = out[k] || { log: {} }).log[per] = { by: who.n, at: Date.now(), st: 'done', ...(typeof x.img === 'string' && /^[a-f0-9]{20}$/.test(x.img) ? { img: x.img } : {}), ...(typeof x.note === 'string' && x.note ? { note: x.note.slice(0, 160) } : {}), ...taskData(t, x) };
     }
   }
   return Object.keys(out).length ? { t: out } : {};
@@ -2438,7 +2447,7 @@ const routes = {
     if (dup) return { ok: true, seq, dup: true }; // already saved earlier: nothing applied again
     if (who.gUsed && who.gUsed.size) await NOTE.used([...who.gUsed]).catch(() => {});
     wooSoon(); // keep WooCommerce prices and stock up to date after changes
-    if (ops.some(o => o && (o.id === 'pos_g' || String(o.id).startsWith('pos_L_')))) SHOP.later(); if (ops.some(o => o && o.id === 'pos_g')) { const bz = biz(); clearTimeout(valSoon[bz]); valSoon[bz] = setTimeout(() => forEachBiz(() => biz() === bz ? valSnap().catch(() => {}) : null), 5000); } // first value as soon as the report is turned on // and Shopify, if it's connected
+    if (ops.some(o => o && (o.id === 'pos_g' || String(o.id).startsWith('pos_L_')))) SHOP.later(); if (ops.some(o => o && (o.id === 'pos_tasks' || o.id === 'pos_g'))) AUTO.later(); if (ops.some(o => o && o.id === 'pos_g')) { const bz = biz(); clearTimeout(valSoon[bz]); valSoon[bz] = setTimeout(() => forEachBiz(() => biz() === bz ? valSnap().catch(() => {}) : null), 5000); } // first value as soon as the report is turned on // and Shopify, if it's connected
     if (priceDocs.length) eslAfterPush(priceDocs); // and the shelf labels
     return { ok: true, seq };
   },
@@ -3124,6 +3133,7 @@ setInterval(() => forEachBiz(() => valSnap().catch(e => console.error('stock val
 setTimeout(() => forEachBiz(() => valSnap().catch(e => console.error('stock value', e.message))), 60000).unref();
 const SHOP = require('./shopify')({ pool, getDoc, seal, unseal, biz, audit, ipOf, publicUrl: PUBLIC_URL, forEachBiz });
 const NOTE = require('./notify')({ pool, rawPool, biz, users, audit, ipOf });
+const AUTO = require('./auto')({ pool, tx, getDoc, putDoc, dmerge, isObj, forEachBiz, biz, send: (k, m, o) => NOTE.send(k, m, o).catch(() => 0) });
 const SCAN = require('./scan')({ pool, getDoc, sendMail, mailOn: () => !!MAIL.key, seal, unseal, privateIp, forEachBiz, audit, ipOf, biz });
 initGlobal().then(() => initDb()).then(() => server.listen(PORT, () => { console.log('Till POS on port ' + PORT); backup.start(rawPool, { sendMail }); }))
   .catch(e => { console.error('Database setup failed', e); process.exit(1); });

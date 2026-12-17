@@ -255,6 +255,29 @@ def main():
             const html=rpValue(),t=document.createElement('div');t.innerHTML=html;const bs=[...t.querySelectorAll('.stat b')].map(x=>x.textContent);return{b:bs,m:[money(30),money(18),money(12)],sa:a.L[CUR].stock}}""")
         check('Stock value: total at cost, moving and not moving', r['b'][0] == r['m'][0] and r['b'][2] == r['m'][1] and r['b'][3] == r['m'][2], r)
 
+        # 17. smart tasks on the till, the weekly summary, and the Promotions page
+        r = pg.evaluate("""()=>{T.reset();const a=T.item(4.11),b=T.item(4.12),k=dkey(Date.now());S.tasks={};
+            TK().c1={g:'cnt',n:'Count 2 items',loc:CUR,due:k,it:[a.id,b.id],who:'',log:{}};TK().c2={g:'rc',n:'Recount',loc:CUR,due:k,it:[a.id],not:me.n,log:{}};TK().c3={g:'fill',n:'Fill',loc:CUR,due:k,from:'23:59',log:{}};
+            const mine={c1:tkMine(TK().c1),c2:tkMine(TK().c2),c3:!tkMine(TK().c3)||nowHM()>='23:59'};
+            tkDo('c1');const inputs=document.querySelectorAll('[id^=tkc_]').length;$('#tkc_'+a.id).value='5';const blocked=tkData(TK().c1)===null;$('#tkc_'+b.id).value='0';const d=tkData(TK().c1);closeM();
+            TK().o1={g:'open',n:'Opening checklist',loc:CUR,due:k,cl:['Lights','Coffee'],log:{}};S.at={on:1};atAfterIn();const opened=!!document.querySelector('#tkcl_1');const cl0=tkData(TK().o1);
+            document.querySelectorAll('[id^=tkcl_]').forEach(e=>e.checked=true);const cl=tkData(TK().o1);closeM();
+            TK().t1={g:'tmp',n:'Coolers',loc:CUR,due:k,cool:['Walk-in','Front'],log:{}};tkDo('t1');$('#tkt_0').value='38';$('#tkt_1').value='45';const tm=tkData(TK().t1);closeM();
+            return{mine,inputs,blocked,d,opened,cl0:cl0===null,cl,tm,ids:[a.id,b.id]}}""")
+        check('Smart tasks: a recount is hidden from the first counter; afternoon tasks wait until their time', r['mine']['c1'] and not r['mine']['c2'] and r['mine']['c3'], r['mine'])
+        check('Stock count task: one box per item, every item must be counted', r['inputs'] == 2 and r['blocked'] and r['d'] == {'cnt': {str(r['ids'][0]): 5, str(r['ids'][1]): 0}}, r)
+        check('Opening checklist opens after clocking in, and every line must be ticked', r['opened'] and r['cl0'] and r['cl'] == {'cl': 2}, r)
+        check('Cooler task takes a temperature for each cooler', r['tm'] == {'tmp': [38, 45]}, r['tm'])
+        r = pg.evaluate("""()=>{atModal();$('#at0').checked=true;$('#at1').checked=true;$('#at1n').value='12';$('#at3').checked=true;$('#at3o').value='One\\nTwo';$('#at7').checked=true;$('#at7c').value='Walk-in, Front';atSave();
+            const a=JSON.parse(JSON.stringify(S.at));S.auto={wk:{'2026-11-30':{from:'2026-11-30',to:'2026-12-06',tasks:{done:9,all:10},cnt:{items:40,off:3},emp:{Sam:{sales:50,td:5,tl:1,co:2,ref:9,refA:90,disc:1,discA:2,ns:4}},flags:[{n:'Sam',f:'ref',label:'refunds and returns',v:9,per100:18,avg100:2}]}}};
+            wkModal();const w=document.querySelector('#layer').innerText;closeM();view='today';render();const today=$('#app').innerText;S.at={};S.auto={};
+            return{a,w:/90%/.test(w)&&/Sam/.test(w)&&/18 per 100 sales/.test(w),today:/Smart tasks/.test(today)&&/to look at/.test(today)}}""")
+        check('Smart task settings save', r['a']['on'] == 1 and r['a']['cnt'] == {'on': 1, 'n': 12, 'per': 1} and r['a']['chk']['open'] == ['One', 'Two'] and r['a']['tmp']['cool'] == ['Walk-in', 'Front'], r['a'])
+        check('Weekly summary shows tasks done and what to look at; Today shows the smart tasks card', r['w'] and r['today'], r)
+        r = pg.evaluate("""()=>{setView('promotions');const t=[...document.querySelectorAll('.rptabs button')].map(b=>b.textContent);PTAB='reb';render();const reb=$('#app').innerText;PTAB='scan';render();const scan=$('#app').innerText;PTAB='pr';
+            setView('reports');const rt=[...document.querySelectorAll('.rptabs button')].map(b=>b.textContent);setView('sell');return{t,reb:/Manage rebates/.test(reb),scan:/Scan data settings/.test(scan),rt}}""")
+        check('Promotions page has promotions, rebates and scan data; Reports no longer has them', r['t'][:3] == ['Promotions', 'Rebates', 'Scan data'] and r['reb'] and r['scan'] and 'Rebates' not in r['rt'] and 'Scan data' not in r['rt'], r)
+
         check('No JavaScript errors during the checks', not errors, errors[:5])
         b.close()
     httpd.shutdown()

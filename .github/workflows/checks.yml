@@ -35,10 +35,14 @@ jobs:
           node --check backup.js
           node --check scan.js
           node --check notify.js
+          node --check shopify.js
+          node --check auto.js
           node --check tools/open-backup.js
           node -e "const h=require('fs').readFileSync('index.html','utf8');let bad=0;[...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((x,i)=>{try{new Function(x[1])}catch(e){bad++;console.log('index.html script',i,e.message)}});process.exit(bad?1:0)"
       - name: No two functions share a name, every button's function exists
         run: node tests/names_test.js
+      - name: Smart tasks
+        run: node tests/auto_test.js
       - name: Barcode reader
         run: node tests/barcode_test.js
       - name: Install
