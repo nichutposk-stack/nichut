@@ -1330,6 +1330,7 @@ async function ptsReply(key, from, cfg) {
 async function initGlobal() {
   await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_biz (id text PRIMARY KEY, name text NOT NULL, owner text, email text, created bigint NOT NULL, status text NOT NULL,
     trial_end bigint, stores integer NOT NULL DEFAULT 1, dps integer NOT NULL DEFAULT 3, cus text, sub text, paid_until bigint, sec text, note text)`);
+  await rawPool.query(`ALTER TABLE bb_biz ADD COLUMN IF NOT EXISTS tills integer`); // tills paid for (billing is per till)
   await rawPool.query(`CREATE TABLE IF NOT EXISTS bb_dev (id text PRIMARY KEY, biz text NOT NULL, loc text NOT NULL, name text, created bigint NOT NULL, seen bigint, ip text)`);
   await rawPool.query(`ALTER TABLE bb_dev ADD COLUMN IF NOT EXISTS hw text`); // this till's card terminal and receipt printer settings (JSON)
   await rawPool.query(`ALTER TABLE bb_dev ADD COLUMN IF NOT EXISTS ua text`); // which browser and computer or phone it is
@@ -1343,18 +1344,22 @@ async function initGlobal() {
   await rawPool.query(`DELETE FROM bb_code WHERE exp < $1`, [Date.now()]);
 }
 const bizCache = new Map();
+const tillCount = async b => Number((await rawPool.query('SELECT count(*) AS n FROM bb_dev WHERE biz=$1', [b])).rows[0].n);
+const tillFull = n => 'Your plan has ' + n + ' till' + (n === 1 ? '' : 's') + ', and all of them are linked. Add a till in Settings › Account & Security › Billing, or remove an old one first.';
 async function bizRow(id, fresh) {
-  if (id === LEGACY) return { id: LEGACY, name: 'Bill Bex', status: 'active', stores: 999, dps: 999, legacy: 1 };
+  if (id === LEGACY) return { id: LEGACY, name: 'Bill Bex', status: 'active', stores: 999, dps: 999, tills: 999, legacy: 1 };
   const c = bizCache.get(id); if (!fresh && c && Date.now() - c.at < 15000) return c.row;
   const r = (await rawPool.query('SELECT * FROM bb_biz WHERE id=$1', [id])).rows[0] || null;
   if (r) bizCache.set(id, { at: Date.now(), row: r }); else bizCache.delete(id); return r;
 }
-const TRIAL_STORES = 3, GRACE = 7 * 864e5;
+const TRIAL_STORES = 3, GRACE = 7 * 864e5, TRIAL_TILLS = Math.max(1, parseInt(process.env.TRIAL_TILLS) || 3), MAX_STORES = 100;
+// Billing is per till: the Stripe subscription quantity is the number of tills paid for. Stores are free; every till counts.
 // What a business may do right now: lock = can't record sales or change data (they can still sign in, export and pay).
 function bizState(r) {
   if (!r) return { lock: 'unknown' };
-  if (r.legacy) return { status: 'active', stores: 999, dps: 999 };
-  const now = Date.now(), st = { status: r.status, stores: r.sub ? r.stores : Math.max(r.stores, TRIAL_STORES), dps: r.dps, trialEnd: r.trial_end ? Number(r.trial_end) : null, paidUntil: r.paid_until ? Number(r.paid_until) : null };
+  if (r.legacy) return { status: 'active', stores: 999, dps: 999, tills: 999 };
+  const tills = r.sub ? Math.max(1, Number(r.tills) || Number(r.stores) || 1) : Math.max(Number(r.tills) || 0, TRIAL_TILLS);
+  const now = Date.now(), st = { status: r.status, stores: MAX_STORES, dps: tills, tills, trialEnd: r.trial_end ? Number(r.trial_end) : null, paidUntil: r.paid_until ? Number(r.paid_until) : null };
   if (r.status === 'suspended') st.lock = 'suspended';
   else if (r.status === 'trial' && now > Number(r.trial_end || 0)) st.lock = 'trial-ended';
   else if (['canceled', 'unpaid', 'incomplete_expired'].includes(r.status)) st.lock = 'canceled';
@@ -1417,8 +1422,8 @@ async function twCreds() {
   const r = await bizRow(biz()), s = r && r.sec ? unseal(r.sec) || {} : {};
   return { sid: s.tw_sid, tk: s.tw_tok, from: s.tw_from };
 }
-// ---------- Stripe (subscriptions: one price per store per month) ----------
-// Render > Environment: STRIPE_SECRET (sk_test_... or sk_live_...), STRIPE_PRICE (price_... monthly, per store),
+// ---------- Stripe (subscriptions: one price per till per month; quantity = tills) ----------
+// Render > Environment: STRIPE_SECRET (sk_test_... or sk_live_...), STRIPE_PRICE (price_... monthly, per till),
 // STRIPE_WEBHOOK_SECRET (whsec_...). Webhook URL: https://<your site>/api/stripe/hook
 const stripeOn = () => !!(process.env.STRIPE_SECRET && process.env.STRIPE_PRICE);
 async function stripe(method, path, form) {
@@ -1429,7 +1434,7 @@ async function stripeSync(sub) { // copy a Stripe subscription onto the business
   const id = (sub.metadata && sub.metadata.biz) || null; if (!id) return;
   const qty = (sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].quantity) || 1;
   const st = { active: 'active', trialing: 'active', past_due: 'past_due', unpaid: 'unpaid', canceled: 'canceled', incomplete: 'trial', incomplete_expired: 'canceled', paused: 'suspended' }[sub.status] || sub.status;
-  await rawPool.query('UPDATE bb_biz SET status=$2, stores=$3, sub=$4, cus=COALESCE($5,cus), paid_until=$6 WHERE id=$1', [id, st, qty, sub.status === 'canceled' ? null : sub.id, sub.customer || null, (sub.current_period_end || (sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].current_period_end) || 0) * 1000]);
+  await rawPool.query('UPDATE bb_biz SET status=$2, tills=$3, sub=$4, cus=COALESCE($5,cus), paid_until=$6 WHERE id=$1', [id, st, qty, sub.status === 'canceled' ? null : sub.id, sub.customer || null, (sub.current_period_end || (sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].current_period_end) || 0) * 1000]);
   bizCache.delete(id);
 }
 async function stripeHook(req, res) {
@@ -1484,7 +1489,7 @@ function legalMail() { const e = legalContact(); return e ? `<a href="mailto:${e
 const legalCss = `<style>.doc h1{margin-bottom:6px}.doc h2{font-size:22px;margin:28px 0 8px;font-weight:800}.doc p,.doc li{color:#2a3140;line-height:1.6}.doc ul{padding-left:22px;margin:0 0 14px}.doc li{margin-bottom:6px}.doc .upd{color:#4B5567;font-size:15px;margin-bottom:22px}.doc nav{display:flex;gap:16px;flex-wrap:wrap;margin-top:28px;padding-top:18px;border-top:1px solid #D9DFE8;font-weight:600}</style>`;
 
 function termsPage() {
-  const price = process.env.PRICE_TEXT || 'the monthly price per store shown when you subscribe';
+  const price = process.env.PRICE_TEXT || 'the monthly price per till shown when you subscribe';
   return signShell('Terms of service', `${legalCss}<div class="doc"><h1>Terms of service</h1><p class="upd">Last updated ${LEGAL_DATE}</p>
 <p>These terms are an agreement between you, the business using Bill Bex, and Bill Bex LLC, a Washington limited liability company ("Bill Bex", "we", "us"). They cover the Bill Bex point of sale software, its website, member pages and related services (the "Service"). By creating an account or using the Service, you agree to these terms. If you're agreeing for a company, you confirm you're allowed to bind that company.</p>
 
@@ -1494,7 +1499,7 @@ function termsPage() {
 <li>Tell us straight away if you think someone has got into your account without permission.</li></ul>
 
 <h2>2. Free trial</h2>
-<p>New businesses get a free trial of 14 days, for up to ${TRIAL_STORES} stores, with no card needed. At the end of the trial, the Service stops taking sales until you subscribe. Your data is kept so you can carry on where you left off.</p>
+<p>New businesses get a free trial of 14 days, for up to ${TRIAL_TILLS} tills, with no card needed. At the end of the trial, the Service stops taking sales until you subscribe. Your data is kept so you can carry on where you left off.</p>
 
 <h2>3. Subscription and payment</h2>
 <ul><li>After the trial, the Service costs ${esch(price)}. Payments are taken by our payment processor, Stripe, and renew each month until you cancel.</li>
@@ -1627,8 +1632,8 @@ function privacyPage() {
 
 async function signupPage(req, res, url) {
   const H = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' };
-  if (req.method === 'GET') return send(res, 200, signShell('Start your free trial', `<h1>Start your free trial</h1><p>14 days free, no card needed. Then ${esch(process.env.PRICE_TEXT || 'a monthly price per store')}.</p>
-<ul class="perks"><li>Every feature</li><li>Up to ${TRIAL_STORES} stores</li><li>Cancel any time</li></ul>
+  if (req.method === 'GET') return send(res, 200, signShell('Start your free trial', `<h1>Start your free trial</h1><p>14 days free, no card needed. Then ${esch(process.env.PRICE_TEXT || 'a monthly price per till')}.</p>
+<ul class="perks"><li>Every feature</li><li>Up to ${TRIAL_TILLS} tills, any number of stores</li><li>Cancel any time</li></ul>
 <form method="post" action="/signup" id="f"><label>Business name<input name="biz" maxlength="60" required autocomplete="organization"></label>
 <label>First store name<input name="store" maxlength="40" placeholder="e.g. Main Street" required></label>
 <label>Your name<input name="nm" maxlength="40" required autocomplete="name"></label>
@@ -1673,7 +1678,7 @@ async function platform(req, res, url) {
     if (f.act === 'trial') await rawPool.query(`UPDATE bb_biz SET trial_end=GREATEST(trial_end,$2)+$3, status=CASE WHEN status='trial' OR sub IS NULL THEN 'trial' ELSE status END WHERE id=$1`, [id, Date.now(), 14 * 864e5]);
     if (f.act === 'suspend') await rawPool.query(`UPDATE bb_biz SET status='suspended' WHERE id=$1`, [id]);
     if (f.act === 'resume') await rawPool.query(`UPDATE bb_biz SET status=CASE WHEN sub IS NOT NULL THEN 'active' ELSE 'trial' END WHERE id=$1`, [id]);
-    if (f.act === 'dps') await rawPool.query(`UPDATE bb_biz SET dps=$2 WHERE id=$1`, [id, Math.min(50, Math.max(1, parseInt(f.v) || 3))]);
+    if (f.act === 'dps') await rawPool.query(`UPDATE bb_biz SET tills=$2 WHERE id=$1`, [id, Math.min(500, Math.max(1, parseInt(f.v) || TRIAL_TILLS))]); // tills allowed (paid ones come from Stripe)
     if (f.act === 'stores' && !(await bizRow(id, 1) || {}).sub) await rawPool.query(`UPDATE bb_biz SET stores=$2 WHERE id=$1`, [id, Math.min(100, Math.max(1, parseInt(f.v) || 1))]);
     if (f.act === 'unlink') await rawPool.query(`DELETE FROM bb_dev WHERE id=$1`, [String(f.dev || '')]);
     if (f.act === 'backup') { backup.runNow(rawPool, { sendMail }).catch(() => {}); res.writeHead(303, { Location: '/platform' }); return res.end(); }
@@ -1681,22 +1686,22 @@ async function platform(req, res, url) {
   }
   const rows = (await rawPool.query('SELECT * FROM bb_biz ORDER BY created DESC')).rows, devs = (await rawPool.query('SELECT id,biz,loc,name,seen,ip,created FROM bb_dev')).rows, now = Date.now();
   const net = ip => String(ip || '').split('.').slice(0, 3).join('.') || String(ip || '').split(':').slice(0, 3).join(':');
-  const H = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }, price = parseFloat(process.env.PRICE_PER_STORE || '0') || 0;
+  const H = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }, price = parseFloat(process.env.PRICE_PER_TILL || process.env.PRICE_PER_STORE || '0') || 0;
   const one = url.searchParams.get('id'), btn = (id, act, label, extra) => `<form method="post" style="display:inline"><input type="hidden" name="id" value="${esch(id)}"><input type="hidden" name="act" value="${act}">${extra || ''}<input type="hidden" name="back" value="${one ? 1 : ''}"><button style="padding:4px 8px;font-size:12px">${label}</button></form>`;
   const card = r => {
     const st = bizState(r), d = devs.filter(x => x.biz === r.id), recent = d.filter(x => now - Number(x.seen || 0) < 7 * 864e5), byLoc = {};
     recent.forEach(x => { (byLoc[x.loc] = byLoc[x.loc] || new Set()).add(net(x.ip)); });
     const shared = Object.entries(byLoc).filter(([l, s]) => s.size > 1);
     return `<tr><td><a href="/platform?id=${esch(r.id)}"><b>${esch(r.name)}</b></a><br><small>${esch(r.owner || '')} · ${esch(r.email || '')}</small></td><td>${esch(r.status)}${st.lock ? ' <b style="color:#c00">(' + st.lock + ')</b>' : ''}${r.status === 'trial' ? '<br><small>trial ends ' + new Date(Number(r.trial_end)).toLocaleDateString() + '</small>' : ''}</td>
-      <td>${r.stores}${r.sub ? '' : ' <small>(trial ' + TRIAL_STORES + ')</small>'}</td><td>${d.length} <small>(max ${r.dps}/store)</small>${shared.length ? '<br><b style="color:#c60">⚠ ' + shared.length + ' store(s) used from more than one network this week</b>' : ''}</td><td>${new Date(Number(r.created)).toLocaleDateString()}</td>
-      <td>${btn(r.id, 'trial', '+14 days trial')} ${r.status === 'suspended' ? btn(r.id, 'resume', 'Resume') : btn(r.id, 'suspend', 'Suspend')} ${btn(r.id, 'dps', 'Set tills/store', '<input name="v" size="2" value="' + r.dps + '">')}</td></tr>`;
+      <td>${new Set(d.map(x => x.loc)).size}</td><td>${d.length} of ${bizState(r).tills} <small>${r.sub ? 'paid' : 'trial'}</small>${shared.length ? '<br><b style="color:#c60">⚠ ' + shared.length + ' store(s) used from more than one network this week</b>' : ''}</td><td>${new Date(Number(r.created)).toLocaleDateString()}</td>
+      <td>${btn(r.id, 'trial', '+14 days trial')} ${r.status === 'suspended' ? btn(r.id, 'resume', 'Resume') : btn(r.id, 'suspend', 'Suspend')} ${btn(r.id, 'dps', 'Set tills', '<input name="v" size="2" value="' + bizState(r).tills + '">')}</td></tr>`;
   };
   if (one) {
     const r = rows.find(x => x.id === one); if (!r) return send(res, 404, 'Not found');
     const d = devs.filter(x => x.biz === one).sort((a, b) => Number(b.seen || 0) - Number(a.seen || 0));
     return send(res, 200, bizPage(r.name, `<p><a href="/platform">← All businesses</a></p><h1>${esch(r.name)}</h1><table style="width:100%;font-size:14px">${card(r)}</table><h2>Tills</h2><table style="width:100%;font-size:14px"><tr><th align=left>Till</th><th align=left>Store</th><th align=left>Last seen</th><th align=left>Network</th><th></th></tr>${d.map(x => `<tr><td>${esch(x.name || '')}</td><td>${esch(x.loc)}</td><td>${x.seen ? new Date(Number(x.seen)).toLocaleString() : '–'}</td><td>${esch(x.ip || '')}</td><td>${btn(one, 'unlink', 'Unlink', '<input type="hidden" name="dev" value="' + esch(x.id) + '">')}</td></tr>`).join('')}</table>`).replace('max-width:520px', 'max-width:1000px'), H);
   }
-  const act = rows.filter(r => r.status === 'active'), mrr = act.reduce((a, r) => a + r.stores * price, 0);
+  const act = rows.filter(r => r.status === 'active'), mrr = act.reduce((a, r) => a + (Number(r.tills) || Number(r.stores) || 1) * price, 0);
   const bk = await backup.status(rawPool), when = t => t ? new Date(Number(t)).toLocaleString('en-US', { timeZone: process.env.BACKUP_TZ || 'America/Los_Angeles' }) : '';
   const bkHtml = `<div style="padding:12px 14px;border:1px solid #ddd;border-radius:10px;margin:0 0 16px;font-size:14px"><b>Backups</b> · ${!bk.on ? `<span style="color:#c00">off: set ${esch(bk.missing)} in Render › Environment</span>`
     : bk.busy ? 'backing up now… (refresh in a minute)' : bk.lastOk ? `last saved ${esch(when(bk.lastOk.at))}, ${(Number(bk.lastOk.bytes) / 1048576).toFixed(1)} MB · kept ${bk.keep} days` : 'on, no backup yet'}
@@ -2385,7 +2390,7 @@ const routes = {
     if (bst.lock) return [402, { error: 'Your Bill Bex subscription needs attention: ' + bst.lock, lock: bst.lock }];
     const ops = Array.isArray(b.ops) ? b.ops.slice(0, 500) : [], priceDocs = [], dv = devOf();
     for (const op of ops) {
-      if (op && op.id === 'pos_g' && isObj(op.merge) && Array.isArray(op.merge.locs) && op.merge.locs.length > bst.stores) delete op.merge.locs; // more stores than the plan: ignored
+      if (op && op.id === 'pos_g' && isObj(op.merge) && Array.isArray(op.merge.locs) && op.merge.locs.length > bst.stores) delete op.merge.locs; // more stores than allowed: ignored
       if (op && dv && who.role !== 'admin' && ((String(op.id).startsWith('pos_S_') && !String(op.id).startsWith('pos_S_' + dv.loc + '_')) || (String(op.id).startsWith('pos_L_') && op.id !== 'pos_L_' + dv.loc))) op.id = ''; // employees: their till's store only
     }
     let costs = null, gs;
@@ -2780,8 +2785,8 @@ const routes = {
     const r = (await rawPool.query('SELECT * FROM bb_code WHERE code=$1', [tokHash(code)])).rows[0];
     if (!r || Number(r.exp) < Date.now()) { await gateFail('link:' + ip, ip, 'link-fail', null); return [400, { error: 'That code is not right or has expired. Make a new one in Settings > Devices.' }]; }
     const row = await bizRow(r.biz, 1); if (!row) return [400, { error: 'This business no longer exists' }];
-    const st = bizState(row), n = Number((await rawPool.query('SELECT count(*) AS n FROM bb_dev WHERE biz=$1 AND loc=$2', [r.biz, r.loc])).rows[0].n);
-    if (n >= st.dps) return [402, { error: 'This store already has ' + n + ' tills, the most the plan allows. Remove an old till in Settings > Devices first.' }];
+    const st = bizState(row), n = await tillCount(r.biz);
+    if (n >= st.tills) return [402, { error: tillFull(n) }];
     await rawPool.query('DELETE FROM bb_code WHERE code=$1', [r.code]);
     const dev = await newDevice(r.biz, r.loc, String(b.name || 'Till ' + (n + 1)), req);
     await bctx.run({ b: r.biz }, () => audit('device-link', r.by, ip, r.loc));
@@ -2895,8 +2900,8 @@ const routes = {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
     const loc = String(b.loc || ''); if (!(await locsOf()).some(l => l.id === loc)) return [400, { error: 'Choose a store' }];
     const st = bizState(await bizRow(biz())); if (st.lock) return [402, { error: 'Your subscription needs attention first (Settings > Billing)' }];
-    const n = Number((await rawPool.query('SELECT count(*) AS n FROM bb_dev WHERE biz=$1 AND loc=$2', [biz(), loc])).rows[0].n);
-    if (n >= st.dps) return [402, { error: 'This store already has ' + n + ' tills, the most your plan allows. Remove an old till first.' }];
+    const n = await tillCount(biz());
+    if (n >= st.tills) return [402, { error: tillFull(n) }];
     const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = Array.from(crypto.randomBytes(8), x => ABC[x % 32]).join('');
     await rawPool.query('INSERT INTO bb_code (code,biz,loc,exp,by) VALUES ($1,$2,$3,$4,$5)', [tokHash(code), biz(), loc, Date.now() + 36e5, who.n]);
     await audit('device-code', who.n, ipOf(req), loc);
@@ -2907,8 +2912,8 @@ const routes = {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
     if (devOf()) return [200, { error: 'This device is already linked' }];
     const loc = String(b.loc || ''); if (!(await locsOf()).some(l => l.id === loc)) return [400, { error: 'Choose a store' }];
-    const st = bizState(await bizRow(biz())), n = Number((await rawPool.query('SELECT count(*) AS n FROM bb_dev WHERE biz=$1 AND loc=$2', [biz(), loc])).rows[0].n);
-    if (n >= st.dps) return [402, { error: 'This store already has ' + n + ' tills, the most your plan allows. Remove an old till first.' }];
+    const st = bizState(await bizRow(biz())), n = await tillCount(biz());
+    if (n >= st.tills) return [402, { error: tillFull(n) }];
     const dev = await newDevice(biz(), loc, String(b.name || '').trim().slice(0, 40) || 'Till' + (devKind(req.headers['user-agent']) ? ' (' + devKind(req.headers['user-agent']) + ')' : ''), req);
     await pool.query('UPDATE pos_sessions SET dev=$2 WHERE token=$1', [who.token, tokHash(dev)]);
     await audit('device-link', who.n, ipOf(req), loc + ' (this device)');
@@ -2934,8 +2939,6 @@ const routes = {
     if (b.hw) { const h = hwClean(b.hw); if (!h) return [400, { error: 'Nothing to save' }]; await rawPool.query('UPDATE bb_dev SET hw=$2 WHERE id=$1', [r.id, JSON.stringify(h)]); await audit('device-hw', who.n, ipOf(req), r.loc); }
     if (b.loc && b.loc !== r.loc) {
       if (!(await locsOf()).some(l => l.id === b.loc)) return [400, { error: 'Unknown store' }];
-      const st = bizState(await bizRow(biz())), n = Number((await rawPool.query('SELECT count(*) AS n FROM bb_dev WHERE biz=$1 AND loc=$2', [biz(), b.loc])).rows[0].n);
-      if (n >= st.dps) return [402, { error: 'That store already has the most tills your plan allows' }];
       await rawPool.query('UPDATE bb_dev SET loc=$2 WHERE id=$1', [r.id, b.loc]); await audit('device-move', who.n, ipOf(req), r.loc + ' → ' + b.loc);
     }
     return { ok: true };
@@ -2944,28 +2947,29 @@ const routes = {
   'GET /api/billing': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
     const r = await bizRow(biz(), 1);
-    return { ...bizState(r), legacy: biz() === LEGACY ? 1 : 0, stripe: stripeOn() ? 1 : 0, hasSub: r && r.sub ? 1 : 0, price: process.env.PRICE_TEXT || '', locs: (await locsOf()).length };
+    return { ...bizState(r), legacy: biz() === LEGACY ? 1 : 0, stripe: stripeOn() ? 1 : 0, hasSub: r && r.sub ? 1 : 0, price: process.env.PRICE_TEXT || '', per: Number(process.env.PRICE_PER_TILL || process.env.PRICE_PER_STORE) || 0, locs: (await locsOf()).length, linked: biz() === LEGACY ? 0 : await tillCount(biz()) };
   },
   'POST /api/billing/checkout': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
     if (!stripeOn()) return [400, { error: 'Billing is not switched on yet' }];
     const r = await bizRow(biz(), 1); if (!r || biz() === LEGACY) return [400, { error: 'Nothing to pay for this business' }];
-    const qty = Math.max(1, (await locsOf()).length), f = { mode: 'subscription', 'line_items[0][price]': process.env.STRIPE_PRICE, 'line_items[0][quantity]': String(qty), client_reference_id: biz(), 'subscription_data[metadata][biz]': biz(), allow_promotion_codes: 'true', success_url: base() + '/pos#billing=ok', cancel_url: base() + '/pos#billing=cancel' };
+    const qty = Math.min(500, Math.max(1, await tillCount(biz()), parseInt(b.n) || 0)), f = { mode: 'subscription', 'line_items[0][price]': process.env.STRIPE_PRICE, 'line_items[0][quantity]': String(qty), client_reference_id: biz(), 'subscription_data[metadata][biz]': biz(), allow_promotion_codes: 'true', success_url: base() + '/pos#billing=ok', cancel_url: base() + '/pos#billing=cancel' };
     if (r.cus) f.customer = r.cus; else if (r.email) f.customer_email = r.email;
     if (r.status === 'trial' && Number(r.trial_end) > Date.now() + 2 * 864e5) f['subscription_data[trial_end]'] = String(Math.floor(Number(r.trial_end) / 1000));
-    try { const ss = await stripe('POST', '/checkout/sessions', f); await audit('billing-checkout', who.n, ipOf(req), qty + ' stores'); return { url: ss.url }; } catch (e) { return [502, { error: e.message }]; }
+    try { const ss = await stripe('POST', '/checkout/sessions', f); await audit('billing-checkout', who.n, ipOf(req), qty + ' tills'); return { url: ss.url }; } catch (e) { return [502, { error: e.message }]; }
   },
   'POST /api/billing/portal': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
     const r = await bizRow(biz(), 1); if (!stripeOn() || !r || !r.cus) return [400, { error: 'No billing account yet' }];
     try { const ps = await stripe('POST', '/billing_portal/sessions', { customer: r.cus, return_url: base() + '/pos' }); return { url: ps.url }; } catch (e) { return [502, { error: e.message }]; }
   },
-  'POST /api/billing/stores': async (req, b, who) => { // change how many stores are paid for
+  'POST /api/billing/tills': async (req, b, who) => { // change how many tills are paid for
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
-    const n = Math.min(100, Math.max(1, parseInt(b.n) || 1)), r = await bizRow(biz(), 1); if (!r || !r.sub || !stripeOn()) return [400, { error: 'Subscribe first (Settings > Billing)' }];
-    const have = (await locsOf()).length; if (n < have) return [400, { error: 'Remove a store first: you have ' + have + ' stores set up' }];
-    try { const sub = await stripe('GET', '/subscriptions/' + r.sub), item = sub.items.data[0]; await stripe('POST', '/subscription_items/' + item.id, { quantity: String(n), proration_behavior: 'create_prorations' }); await stripeSync(await stripe('GET', '/subscriptions/' + r.sub)); await audit('billing-stores', who.n, ipOf(req), String(n)); return { ok: true, stores: n }; } catch (e) { return [502, { error: e.message }]; }
+    const n = Math.min(500, Math.max(1, parseInt(b.n) || 1)), r = await bizRow(biz(), 1); if (!r || !r.sub || !stripeOn()) return [400, { error: 'Subscribe first (Settings › Account & Security › Billing)' }];
+    const have = await tillCount(biz()); if (n < have) return [400, { error: 'Remove a till first: ' + have + ' tills are linked (Settings › Locations & Devices › Tills)' }];
+    try { const sub = await stripe('GET', '/subscriptions/' + r.sub), item = sub.items.data[0]; await stripe('POST', '/subscription_items/' + item.id, { quantity: String(n), proration_behavior: 'create_prorations' }); await stripeSync(await stripe('GET', '/subscriptions/' + r.sub)); await audit('billing-tills', who.n, ipOf(req), String(n)); return { ok: 1, tills: n }; } catch (e) { return [502, { error: e.message }]; }
   },
+  'POST /api/billing/stores': (req, b, who) => routes['POST /api/billing/tills'](req, b, who), // older tills used this name
   // Admin: this business's own Twilio account for texts
   'GET /api/integrations': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
