@@ -9,7 +9,7 @@
 // and answer from any device. An approved return lets that employee save one return on that receipt (see grants()).
 const crypto = require('crypto');
 
-const KINDS = { appr: 'Approvals and messages from staff', ret: 'Refunds and returns', drawer: 'Cash drawer opened without a sale', cash: 'Cash drawer short or over at count', day: 'End of day sales total', low: 'Items running low (with the end of day total)', dev: 'A till lost its link to the business', task: 'Staff tasks waiting for approval' };
+const KINDS = { week: 'Weekly summary (Monday morning)', appr: 'Approvals and messages from staff', ret: 'Refunds and returns', drawer: 'Cash drawer opened without a sale', cash: 'Cash drawer short or over at count', day: 'End of day sales total', low: 'Items running low (with the end of day total)', dev: 'A till lost its link to the business', task: 'Staff tasks waiting for approval' };
 const PUSH_HOSTS = [/(^|\.)push\.apple\.com$/, /^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/];
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const SQL = [`CREATE TABLE IF NOT EXISTS pos_pushsub (ep text PRIMARY KEY, who text NOT NULL, v text NOT NULL, at bigint NOT NULL)`,
@@ -45,7 +45,7 @@ module.exports = function notify(H) {
     const body = JSON.stringify({ title: String(msg.title || 'Bill Bex').slice(0, 80), body: String(msg.body || '').slice(0, 240), url: String(msg.url || '/pos').slice(0, 200), tag: String(msg.tag || kind).slice(0, 60) });
     for (const row of r.rows) {
       let v; try { v = JSON.parse(row.v); } catch (e) { continue; }
-      if (opt.to ? row.who !== opt.to : !(adm.has(row.who) && Array.isArray(v.kinds) && v.kinds.includes(kind))) continue;
+      if (opt.to ? row.who !== opt.to : !(adm.has(row.who) && Array.isArray(v.kinds) && (v.kinds.includes(kind) || (opt.also && v.kinds.includes(opt.also))))) continue;
       if (opt.skip && row.who === opt.skip) continue;
       try {
         await W.sendNotification(v.sub, body, { TTL: 3600, urgency: kind === 'appr' ? 'high' : 'normal', vapidDetails: { subject: process.env.VAPID_SUBJECT || 'mailto:support@billbex.com', publicKey: k.pub, privateKey: k.priv } });

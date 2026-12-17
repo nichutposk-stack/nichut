@@ -242,6 +242,23 @@ def main():
             r5 = E.evaluate("async()=>(await api('POST','/api/shopify',{a:'status'})).status")
             check('Shopify: employees are refused', r5 == 403, r5)
             check('Stock value: the server keeps a daily value per store', wait(lambda: A.evaluate("async()=>{const d=await api('GET','/api/docs?since=0');const v=(d.j.docs||[]).find(x=>x.id==='pos_valh');const t=v&&v.data.d&&Object.values(v.data.d).pop();return !!(t&&t[CUR]&&t[CUR].v>0)}"), 70))
+            # smart tasks through the real server: an employee's count is checked, and the recount goes to someone else
+            A.evaluate("""()=>{const p=S.products.find(p=>p.name==='Phone test item');(p.L[CUR]=p.L[CUR]||{}).stock=6;S.at={on:1,cnt:{on:1,n:3,per:1}};save()}""")
+            day = A.evaluate("dkey(Date.now())")
+            task = wait(lambda: A.evaluate("""async()=>{const d=await api('GET','/api/docs?since=0');const t=((d.j.docs||[]).find(x=>x.id==='pos_tasks')||{data:{t:{}}}).data.t;const k=Object.keys(t).find(k=>k.startsWith('a_cnt_'));return k?{k,t:t[k]}:null}"""), 60)
+            check('Smart tasks: the server makes a stock count task for the store', task and len(task['t']['it']) >= 1 and task['t']['g'] == 'cnt', task)
+            if task:
+                k = task['k']
+                ok = wait(lambda: E.evaluate("k=>!!TK()[k]", k), 30)
+                r = E.evaluate("""async k=>{const t=TK()[k];tkDo(k);t.it.forEach(id=>{const e=$('#tkc_'+id);if(e)e.value='0'});await tkSave();await new Promise(r=>setTimeout(r,300));return{mine:tkMine(t),log:t.log}}""", k)
+                res = wait(lambda: A.evaluate("""async k=>{const d=await api('GET','/api/docs?since=0');const t=((d.j.docs||[]).find(x=>x.id==='pos_tasks')||{data:{t:{}}}).data.t;const x=Object.values(t[k].log||{})[0];const rc=Object.entries(t).find(([j,v])=>v.g==='rc');return x&&x.res&&rc?{x,rc:rc[1],rk:rc[0]}:null}""", k), 40)
+                check('Smart tasks: the employee\'s count reaches the server and is checked; what was off goes to a recount by someone else', ok and res and res['x']['by'] == 'Ama' and res['rc']['not'] == 'Ama' and len(res['rc']['it']) >= 1, [r, res])
+                if res:
+                    wait(lambda: E.evaluate("k=>!!TK()[k]", res['rk']), 20)
+                    E.evaluate("""k=>{const t=TK()[k];t.log={[t.due]:{by:me.n,at:Date.now(),st:'done',cnt:Object.fromEntries(t.it.map(i=>[i,0]))}};save()}""", res['rk']); time.sleep(3)
+                    r2 = A.evaluate("""async k=>{const d=await api('GET','/api/docs?since=0');const t=((d.j.docs||[]).find(x=>x.id==='pos_tasks')||{data:{t:{}}}).data.t;return t[k]&&t[k].log||null}""", res['rk'])
+                    check('Smart tasks: the same employee can\'t do the recount of their own count', r2 == {}, r2)
+            A.evaluate("()=>{S.at={};save()}")
             check('No JavaScript errors', not errs, errs[:3])
             b.close()
     finally:
