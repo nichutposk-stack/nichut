@@ -293,6 +293,10 @@ def main():
         pg.set_viewport_size({'width': 390, 'height': 844}); pg.evaluate("()=>{setTab('sales')}"); time.sleep(.3); pg.screenshot(path='/tmp/set_phone.png', full_page=True); pg.set_viewport_size({'width': 1280, 'height': 900})
         pg.evaluate("()=>{setTab('staff');setView('sell')}")
 
+        # 19. Dashboard in sections
+        r = pg.evaluate("""()=>{const o={};for(const t of ['over','week','cash','stock']){DTAB=t;setView('dashboard');o[t]=$('#app').innerText}DTAB='over';setView('sell');return o}""")
+        check('Dashboard: Overview, Week, Cash and Stock tabs each show their part', 'Sales through the day' in r['over'] and 'Week overview' in r['week'] and 'Shift over / short' in r['cash'] and 'POS cash balance' in r['cash'] and 'POS cash balance' not in r['over'] and 'Week overview' not in r['over'], {k: v[:120] for k, v in r.items()})
+
         check('No JavaScript errors during the checks', not errors, errors[:5])
         b.close()
     httpd.shutdown()
