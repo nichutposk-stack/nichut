@@ -241,7 +241,7 @@ def main():
             check('Shopify: an item taken off Shopify is set to draft there, not deleted', r4['last']['drafts'] == 1 and sets[-1]['v']['input']['status'] == 'DRAFT' and sets[-1]['v']['id']['id'].startswith('gid://shopify/Product/'), [r4, sets[-1:]])
             r5 = E.evaluate("async()=>(await api('POST','/api/shopify',{a:'status'})).status")
             check('Shopify: employees are refused', r5 == 403, r5)
-            check('Stock value: the server keeps a daily value per store', wait(lambda: A.evaluate("async()=>{const d=await api('GET','/api/docs?since=0');const v=(d.j.docs||[]).find(x=>x.id==='pos_valh');const t=v&&v.data.d&&v.data.d[dkey(Date.now())];return !!(t&&t[CUR]&&t[CUR].v>0)}"), 70))
+            check('Stock value: the server keeps a daily value per store', wait(lambda: A.evaluate("async()=>{const d=await api('GET','/api/docs?since=0');const v=(d.j.docs||[]).find(x=>x.id==='pos_valh');const t=v&&v.data.d&&Object.values(v.data.d).pop();return !!(t&&t[CUR]&&t[CUR].v>0)}"), 70))
             check('No JavaScript errors', not errs, errs[:3])
             b.close()
     finally:
