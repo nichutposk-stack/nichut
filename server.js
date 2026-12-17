@@ -1408,7 +1408,7 @@ async function newDevice(b, loc, name, req) {
   await rawPool.query('INSERT INTO bb_dev (id,biz,loc,name,created,seen,ip,ua) VALUES ($1,$2,$3,$4,$5,$5,$6,$7)', [tokHash(token), b, loc, String(name || 'Till').slice(0, 40), Date.now(), req ? ipOf(req) : null, ua]);
   return token;
 }
-// Tills whose link is gone: noted once every 6 hours per till, so Settings › Devices can show it and admins get an alert
+// Tills whose link is gone: noted once every 6 hours per till, so Settings › Locations & Devices › Tills can show it and admins get an alert
 const lostSeen = new Map();
 async function locsOf() { const g = (await getDoc((s, a) => pool.query(s, a), 'pos_g')) || {}; return Array.isArray(g.locs) ? g.locs : []; }
 // Twilio account for this business: the original business uses Render's settings, others their own (saved sealed).
@@ -2327,7 +2327,7 @@ const routes = {
     const devs = new Map((await rawPool.query('SELECT id,name,loc FROM bb_dev WHERE biz=$1', [biz()])).rows.map(d => [d.id, d]));
     return { events: r.rows.map(x => ({ ...x, at: Number(x.at) })), sessions: s.rows.map(x => { const d = x.dev ? devs.get(x.dev) : null; return { id: x.token.slice(0, 16), n: x.name, exp: Number(x.exp), at: Number(x.at) || null, kind: x.kind || '', dev: d ? d.name || 'Till' : x.dev ? 'Removed till' : '', loc: d ? d.loc : '', ua: x.ua || '', me: x.token === who.token }; }) };
   },
-  // Admin: sign out one device (from Settings › Account and security › Signed-in devices)
+  // Admin: sign out one device (from Settings › Account & Security › Signed-in devices)
   'POST /api/logout-one': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
     const id = String(b.id || ''); if (!/^[a-f0-9]{16}$/.test(id)) return [400, { error: 'Unknown device' }];
@@ -2846,7 +2846,7 @@ const routes = {
   'POST /api/ai/item': async (req, b, who) => {
     if (!who) return [401, { error: 'Sign in' }];
     { const g = (await getDoc((s, a) => pool.query(s, a), 'pos_g')) || {};
-      if (!g.qpOn) return [403, { error: 'Quick photo add is off. An admin can turn it on in Settings › Items.' }];
+      if (!g.qpOn) return [403, { error: 'Quick photo add is off. An admin can turn it on in Settings › Items & Inventory.' }];
       if (who.role !== 'admin' && !(rsHas(g, 'ed', who.n) && rsHas(g, 'qp', who.n))) return [403, { error: 'Quick photo add needs permission from an admin' }]; }
     const img = String(b.img || ''); if (!/^[A-Za-z0-9+/=]{100,}$/.test(img) || img.length > 4e6) return [400, { error: 'Take the photo again' }];
     const content = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img } }, { type: 'text', text: 'This is a photo of one product in a convenience, vape or coffee shop. Read the package. Reply with JSON only: {"name": string (product name as a shopper would say it, without the brand if the brand is separate), "brand": string, "size": string (e.g. "12 oz", "30ml", "20 ct", "" if not shown), "flavor": string ("" if none), "category": string (a short store category such as "Energy drinks", "Snacks", "Vapes", "Coffee"), "barcode": string (only the digits of a UPC/EAN barcode if you can clearly read all of them, else ""), "age": boolean (true for tobacco, nicotine, vape, alcohol or lottery)}' }];
