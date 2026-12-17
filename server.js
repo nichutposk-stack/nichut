@@ -1721,7 +1721,8 @@ async function platform(req, res, url) {
 // Anthropic console as well. Other businesses on this server can use AI only when AI_ALL=1.
 const AI_MODEL = process.env.AI_MODEL || 'claude-sonnet-5-5';
 const AI_PRICE = { in: +process.env.AI_PRICE_IN || 3, out: +process.env.AI_PRICE_OUT || 15 }; // US$ per million tokens, for the estimate
-const aiKey = () => process.env.ANTHROPIC_API_KEY || '';
+const AIA = require('./ai_auth')(); // Render OIDC first, ANTHROPIC_API_KEY as the fallback (see ai_auth.js)
+const aiKey = () => AIA.ready();
 const aiAllowed = () => !!aiKey() && (biz() === LEGACY || process.env.AI_ALL === '1');
 async function aiSettings() {
   const r = (await rawPool.query('SELECT cap,mail,weekly,alerts FROM bb_ai_set WHERE biz=$1', [biz()])).rows[0] || {};
@@ -1733,19 +1734,24 @@ async function aiUsage() { const r = (await rawPool.query('SELECT n,tin,tout,usd
 const aiScrub = t => String(t).replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email removed]').replace(/\b(?:\d[ -]?){13,19}\b/g, '[number removed]').replace(/(?:\+?1[ .-]?)?\(?\b\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}\b/g, '[phone removed]');
 const AI_STYLE = 'Write for a busy shop owner who is not technical. Plain, short sentences. Use only the numbers in the data; never invent figures, products or people. If the data is too thin to say something, say so. Money in US dollars. Format: short lines, "- " for bullet points, **bold** for the key number or name, no tables, no headings with #. Keep it under 250 words unless asked for more. You can only suggest: the owner decides and acts in Bill Bex.';
 async function aiAsk(system, content, max = 1200, raw = false) {
-  if (!aiKey()) throw new Error('AI is not set up yet. Add ANTHROPIC_API_KEY in Render (Environment).');
+  if (!aiKey()) throw new Error('AI is not set up yet. Set up Render OIDC for Anthropic, or add ANTHROPIC_API_KEY in Render (Environment).');
   if (!aiAllowed()) throw new Error('AI is not available for this business yet.');
   const C = await aiSettings(), u = await aiUsage();
   if (u.usd >= C.cap) throw new Error('This month\'s AI limit ($' + C.cap + ') is used up. Raise it in Assistant > Settings.');
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 90000);
-  let r, j;
+  let r, j, how = 'key';
+  const body = JSON.stringify({ model: AI_MODEL, max_tokens: max, system: raw ? system : system + '\n\n' + AI_STYLE, messages: [{ role: 'user', content }] });
   try {
-    r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: ac.signal, headers: { 'content-type': 'application/json', 'x-api-key': aiKey(), 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: AI_MODEL, max_tokens: max, system: raw ? system : system + '\n\n' + AI_STYLE, messages: [{ role: 'user', content }] }) });
-    j = await r.json().catch(() => null);
-  } catch (e) { throw new Error(e.name === 'AbortError' ? 'The AI took too long to answer. Try again.' : 'Could not reach the AI service. Try again.'); }
+    for (let tries = 0; tries < 2; tries++) {
+      const a = await AIA.headers(); how = a.mode;
+      r = await fetch(AIA.base() + '/v1/messages', { method: 'POST', signal: ac.signal, headers: { 'content-type': 'application/json', 'anthropic-version': '2023-06-01', ...a.h }, body });
+      j = await r.json().catch(() => null);
+      if (r.status === 401 && how === 'oidc' && !tries) { AIA.drop(); continue; } // the access token ran out early: swap once more
+      break;
+    }
+  } catch (e) { throw new Error(e.name === 'AbortError' ? 'The AI took too long to answer. Try again.' : /Render|Anthropic refused|not set up/.test(e.message) ? e.message : 'Could not reach the AI service. Try again.'); }
   finally { clearTimeout(t); }
-  if (!r.ok || !j) { console.error('ai', r.status, j && j.error); throw new Error(r.status === 401 ? 'The AI key in Render is not valid.' : r.status === 429 ? 'The AI service is busy or your Anthropic limit is reached. Try again later.' : 'The AI service had a problem (' + r.status + '). Try again.'); }
+  if (!r.ok || !j) { console.error('ai', r.status, j && j.error); throw new Error(r.status === 401 ? (how === 'oidc' ? 'Anthropic did not accept the Render sign-in. Check the federation rule in the Claude Console.' : 'The AI key in Render is not valid.') : r.status === 429 ? 'The AI service is busy or your Anthropic limit is reached. Try again later.' : 'The AI service had a problem (' + r.status + '). Try again.'); }
   const ti = +((j.usage || {}).input_tokens) || 0, to = +((j.usage || {}).output_tokens) || 0, usd = (ti * AI_PRICE.in + to * AI_PRICE.out) / 1e6;
   await rawPool.query(`INSERT INTO bb_ai (biz,ym,n,tin,tout,usd) VALUES ($1,$2,1,$3,$4,$5) ON CONFLICT (biz,ym) DO UPDATE SET n=bb_ai.n+1, tin=bb_ai.tin+$3, tout=bb_ai.tout+$4, usd=bb_ai.usd+$5`, [biz(), aiYm(), ti, to, usd]);
   return (Array.isArray(j.content) ? j.content : []).filter(b => b && b.type === 'text').map(b => b.text).join('\n').trim();
@@ -2803,7 +2809,7 @@ const routes = {
   // ---- AI assistant (see aiAsk) ----
   'GET /api/ai': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
-    return { ok: true, on: aiAllowed() ? 1 : 0, key: aiKey() ? 1 : 0, model: AI_MODEL, mailOn: mailOn() ? 1 : 0, ...(await aiSettings()), use: await aiUsage() };
+    return { ok: true, on: aiAllowed() ? 1 : 0, key: aiKey() ? 1 : 0, auth: AIA.status(), model: AI_MODEL, mailOn: mailOn() ? 1 : 0, ...(await aiSettings()), use: await aiUsage() };
   },
   'POST /api/ai/set': async (req, b, who) => {
     if (!who || who.role !== 'admin') return [403, { error: 'Admin access needed' }];
