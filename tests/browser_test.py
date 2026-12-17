@@ -280,7 +280,7 @@ def main():
 
         # 18. settings sections, named and grouped the way other POS systems do
         r = pg.evaluate("""()=>{setView('settings');const out={};for(const [k,t] of SET_SECS.filter(([k])=>k!=='account'||srvOn())){setTab(k);out[t]=[...document.querySelectorAll('.setbody .setcard b, .setbody h3, .setbody .srh b')].map(e=>e.textContent.trim())}setTab('staff');setView('sell');return out}""")
-        want = {'Checkout & Payments': ['Payment buttons', 'Tips', 'Customer accounts (pay later)', 'Safe drops'], 'Hardware & Receipts': ['Card terminal (PAX)', 'Receipt printer and cash drawer', 'Receipt design', 'Customer display and slides'],
+        want = {'Checkout & Payments': ['Payment buttons', 'Tips', 'Customer accounts (pay later)', 'Safe drops'], 'Hardware & Receipts': ['Card machine', 'Receipt printer and cash drawer', 'Receipt design', 'Customer display and slides'],
                 'Items & Inventory': ['Sold by weight', 'Stock value report', 'Categories'], 'Tasks & Alerts': ['Smart tasks'], 'Data & Imports': ['Moving from another POS', 'Import past sales'], 'Sales Channels & Labels': ['Online selling', 'Shopify']}
         miss = {k: [x for x in v if x not in r.get(k, [])] for k, v in want.items()}
         check('Settings: sections named like other POS systems, each card in its section', list(r)[:5] == ['Team & Permissions', 'Locations & Devices', 'Items & Inventory', 'Checkout & Payments', 'Hardware & Receipts'] and not any(miss.values()) and 'Smart tasks' not in r['Checkout & Payments'], [list(r), miss])
@@ -301,6 +301,25 @@ def main():
         r = pg.evaluate("""()=>{S.thm={};setView('dashboard');const d0=document.body.dataset.acc||'orange';thmSet('bo','purple');thmSet('reg','green');setView('dashboard');const bo=document.body.dataset.acc,acc=getComputedStyle(document.body).getPropertyValue('--acc').trim();
             setView('sell');const reg=document.body.dataset.acc,g3=getComputedStyle(document.body).getPropertyValue('--g3').trim();S.thm={bo:'nope'};setView('settings');const bad=document.body.dataset.acc||'orange';S.thm={};setView('sell');return{d0,bo,acc,reg,g3,bad,n:THEMES.length}}""")
         check('Colour themes: 5 choices, back office and Register each keep their own, orange by default', r['d0'] == 'orange' and r['bo'] == 'purple' and r['acc'] == '#6d3fd6' and r['reg'] == 'green' and r['g3'] == '#1a9c57' and r['bad'] == 'orange' and r['n'] == 5, r)
+
+        # 21. cloud card machines (Dejavoo / Clover) from any device: a sale, a lost answer and Try again, settings
+        r = pg.evaluate("""async()=>{T.reset();const s0=srvState,a0=window.api,calls=[];srvState='on';const ans=[{ok:1,j:{approved:false,lost:true,ref:'X'}},{ok:1,j:{approved:true,again:1,approvedCents:1080,last4:'4242',cardType:'Visa',auth:'OK1',txn:'77',kind:'dejavoo'}}];
+            window.api=async(m,u,b)=>{if(u==='/api/term'&&b.a==='pay'){calls.push(b);const x=ans.shift();if(x.j.lost)x.j.ref=b.ref;return x}return a0(m,u,b)};
+            TERM={k:'dejavoo',tid:'t1'};const on=paxOn();const p=T.item(10);add(p.id,1);method='card';const n0=S.sales.length;payModal();finish();await new Promise(r=>setTimeout(r,150));
+            const lost=($('#layer').innerText||'').includes('did not answer');tRetry();await new Promise(r=>setTimeout(r,150));try{closeM()}catch(e){}
+            const s=S.sales.length>n0?S.sales[S.sales.length-1]:null;window.api=a0;srvState=s0;TERM={k:'',tid:''};
+            return{on,lost,n:calls.length,prev:calls[1]&&calls[1].prev===calls[0].ref,diffRef:calls[1]&&calls[1].ref!==calls[0].ref,saved:!!s,card:s&&(s.card||((s.pays||[]).find(x=>x.card)||{}).card),method:s&&s.method}}""")
+        check('Cloud card machine: a sale goes to Bill Bex, which talks to Dejavoo or Clover', r['on'] and r['n'] == 2 and r['saved'] and r['method'] == 'card', r)
+        check('Cloud card machine: a lost answer shows Try again, and Try again asks about the lost try first', r['lost'] and r['prev'] and r['diffRef'], r)
+        check('Cloud card machine: the card is recorded once with last 4 and approval', bool(r['card']) and r['card'].get('l4') == '4242' and r['card'].get('auth') == 'OK1' and r['card'].get('tk') == 'dejavoo', r['card'])
+        r = pg.evaluate("""()=>{const ua=Object.getOwnPropertyDescriptor(Navigator.prototype,'userAgent');Object.defineProperty(navigator,'userAgent',{value:'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)',configurable:true});
+            TML=[];TERM={k:'',tid:''};termModal();const t=$('#layer').innerText;TERM={k:'manual',brand:''};termModal();const m=$('#layer').innerText;const kd=termKind(),on=paxOn();closeM();TERM={k:'',tid:''};delete navigator.userAgent;
+            return{mac:/not a Windows computer/.test(t)&&/Dejavoo/.test(t)&&/Clover/.test(t)&&/Verifone, Ingenico/.test(t),manual:/key the amount into the card machine/.test(m),kd,on}}""")
+        check('Card machine settings: on a Mac, Dejavoo and Clover are offered and PAX is marked as Windows-only', r['mac'], r)
+        check('Verifone, Ingenico and others: used on their own, the cashier keys the amount in', r['manual'] and r['kd'] == 'manual' and not r['on'], r)
+        for w, h, n in [(820, 1180, 'ipad'), (390, 844, 'phone')]:
+            pg.set_viewport_size({'width': w, 'height': h}); pg.evaluate("()=>{T.reset();setView('sell');const p=T.item(4.5);add(p.id,1)}"); time.sleep(.4); pg.screenshot(path=f'/tmp/reg_{n}.png')
+        pg.set_viewport_size({'width': 1280, 'height': 900}); pg.evaluate("()=>{cart=[];render()}")
 
         check('No JavaScript errors during the checks', not errors, errors[:5])
         b.close()

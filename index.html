@@ -2292,7 +2292,7 @@ function setItemsV(){const low=S.products.filter(p=>!p.nt&&(()=>{const r=rpOf(p,
     +sOpt('Stock value report','valOn','Reports › Stock value. Bill Bex records the value once a day.','What your stock is worth, what is selling and what is not, and the change over 8 weeks.')
     +sRow('Lottery',LOT().on?Object.values(LOT().books).filter(b=>b.st==='act').length+' packs in the bins. Cashiers use Register › More › Lottery.':'Scratch ticket packs and bins, the end of day count, payouts and what you owe the lottery.',sBtn('Manage ›',"LTAB='set';lotSet()"),sOnB(LOT().on)))}
 function setPayV(){const pb=PB().filter(b=>b.on),E=EAP();
-  return sStats([['Payment buttons',pb.length],['Card machine here',paxOn()?'Connected':'Not set up',paxOn()?'ok':'bad'],['Tips',TIP().on?'On':'Off'],['Customer accounts',S.haOn?'On':'Off']])
+  return sStats([['Payment buttons',pb.length],['Card machine here',paxOn()?esc(termLabel()):termKind()==='manual'?'On its own':'Not set up',paxOn()||termKind()==='manual'?'ok':'bad'],['Tips',TIP().on?'On':'Off'],['Customer accounts',S.haOn?'On':'Off']])
   +sGrp('💳','Payment methods','How customers can pay at the Register.',
      sRow('Payment buttons','Which buttons show on the payment screen ('+esc(pb.map(b=>b.n||PBK[b.k]||b.k).filter(Boolean).slice(0,6).join(', '))+'), their order, names, colours and sizes.',sBtn('Manage ›','pbModal()'))
     +sRow('Cards only through the card machine',S.cardOnlyTerm?'Cards can only be taken on registers connected to the card machine.':'Other registers can take cards if the cashier keys the amount into the card machine and ticks that it was approved. Shown in Reports › Payments.',sTg(S.cardOnlyTerm,"if(this.checked)S.cardOnlyTerm=1;else delete S.cardOnlyTerm;stage();render()",'Cards only through the card machine'),sBadge(S.cardOnlyTerm?'Required':'Not required',S.cardOnlyTerm?'on':'off'))
@@ -2306,9 +2306,9 @@ function setPayV(){const pb=PB().filter(b=>b.on),E=EAP();
     +sOpt('Safe drops','dropOn','Register › More › Safe drop. Set a reminder limit per store in Locations & Devices.','Record cash taken from the drawer to the safe during the day.'))
   +sGrp('🏷','Promotions','',sRow('Promotions, rebates and scan data','Deals, manufacturer rebates and tobacco scan data are on the Promotions page.',sBtn('Open ›',"setView('promotions')")))}
 function setHwV(){const sc=SCALE();
-  return sStats([['Card terminal',paxOn()?'Connected':'Not set up',paxOn()?'ok':'bad'],['Receipt printer',prnOn()?'Set up':'Not set up',prnOn()?'ok':'bad'],['Customer screen',CD_AUTO()?'Opens by itself':'Manual'],S.wtOn?['Scale',sc.port?esc(sc.port):'Not set up',sc.port?'ok':'bad']:null])
+  return sStats([['Card machine',paxOn()?esc((TERM_BR.find(x=>x[0]===termKind())||[])[1]||'Connected'):termKind()==='manual'?'On its own':'Not set up',paxOn()||termKind()==='manual'?'ok':'bad'],['Receipt printer',prnOn()?'Set up':'Not set up',prnOn()?'ok':'bad'],['Customer screen',CD_AUTO()?'Opens by itself':'Manual'],S.wtOn?['Scale',sc.port?esc(sc.port):'Not set up',sc.port?'ok':'bad']:null])
   +sGrp('🖥','This computer','Set on each till. What you choose here only changes this computer.',
-     sRow('Card terminal (PAX)','Sends card amounts to the PAX terminal through the Bill Bex Bridge.',sBtn('Set up ›','paxModal()'),sBadge(paxOn()?'Connected':'Not connected',paxOn()?'on':'off'))
+     sRow('Card machine','PAX (Windows, through the Bill Bex Bridge), Dejavoo or Clover (any device, through their cloud), or Verifone, Ingenico and others on their own.',sBtn('Set up ›','TML=null;termModal()'),sBadge(esc(termLabel()),paxOn()||termKind()==='manual'?'on':'off'))
     +sRow('Receipt printer and cash drawer','The printer on this computer, and the cash drawer plugged into it.',sBtn('Set up ›','prnModal()'),sBadge(prnOn()?'Set up':'Not set up',prnOn()?'on':'off'))
     +sRow('Open the customer screen when Bill Bex starts',CD_AUTO()?'Opens by itself on the second monitor. Saved on this computer straight away.':'Opens only from Register › More › Customer screen.',sTg(CD_AUTO(),"cdAutoSet(this.checked)",'Open the customer screen when Bill Bex starts'),sOnB(CD_AUTO()))
     +(S.wtOn?sRow('Scale','For items sold by weight (needs Bill Bex Bridge 1.7).',sBtn('Set up ›','scaleModal()'),sBadge(sc.port?esc(sc.port):'Not set up',sc.port?'on':'off')):''))
@@ -2395,7 +2395,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
 const BRIDGE='http://127.0.0.1:17890';
 let PAX={on:0,ip:'',port:10009,mode:'http'};
 const PAXMODES=[['tcp','TCP/IP'],['http','HTTP GET'],['httppost','HTTP POST'],['ssl','SSL'],['https','HTTPS GET'],['httpspost','HTTPS POST']];try{Object.assign(PAX,JSON.parse(localStorage.getItem('till-pax'))||{})}catch(e){}
-const paxOn=()=>!!(PAX.on&&PAX.ip);
+const paxOn=()=>{const k=typeof termKind==='function'?termKind():(PAX.on?'pax':'');return k==='pax'?!!(PAX.on&&PAX.ip):(k==='dejavoo'||k==='clover')?!!TERM.tid:false}; // a connected card machine of any brand
 let tCard=null,tRetry=null,tManual=null,tBack=null; // tCard: approved terminal payment waiting to be recorded with the sale
 let brStart=0; // last time Bill Bex tried to start a stopped Bridge
 const brFetch=(path,body)=>fetch(BRIDGE+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,targetAddressSpace:'loopback'});
@@ -2421,6 +2421,7 @@ function termMsg(msg,conn){modal(`<b>Card terminal</b><div class="low">${esc(msg
 // Ask the terminal for amount a (dollars). Resolves {a: approved dollars, card} or null (problem already shown, with Try again).
 const verGE=(v,w)=>{const a=String(v||'0').split('.').map(Number),b=String(w).split('.').map(Number);for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return true};
 async function termCharge(a,ref,type,retry,manual,back,tipReq,edc){
+  if(cloudK())return cloudCharge(a,ref,type,retry,manual,back,tipReq,edc);tOrig=null;
   tRetry=retry;tManual=manual;tBack=back;termWait(a,type);edc=edc==='debit'?'debit':'credit';
   try{await br('/config',{ip:PAX.ip,port:PAX.port,mode:PAX.mode});
     // Debit needs Bridge 1.6+: an older Bridge would run it as credit without asking for the PIN, so check before sending
@@ -2441,13 +2442,72 @@ function payTerm(a,tip){tip=tip||0;
 function spCard(v,k){
   termCharge(v,S.receiptNo+1,'sale',()=>spCard(v,k),()=>{splits.push({m:'card',a:v});payModal()},()=>payModal(),false,k).then(r=>{if(!r)return;
     splits.push({m:'card',a:r.a,card:r.card});payModal();if(r.a<v-.004)toast('The card was approved for '+money(r.a)+' only.')})}
-function spUndo(i){const p=splits[i];
+function spUndo(i){const p=splits[i];tOrig=p.card||null;
   termCharge(p.a,S.receiptNo+1,'return',()=>spUndo(i),()=>{splits.splice(i,1);payModal()},()=>payModal(),false,(p.card||{}).edc).then(r=>{if(!r)return;splits.splice(i,1);payModal();toast('Card payment refunded')})}
 // Refund a finished sale's card payments on the terminal, one after another
 function refundTerm(s,parts,i){
   if(i>=parts.length){doRefund(s);toast('Refunded on the card terminal');return}
-  const p=parts[i];
+  const p=parts[i];tOrig=p.card||null;
   termCharge(p.a,s.no,'return',()=>refundTerm(s,parts,i),()=>refundTerm(s,parts,i+1),()=>receipt(s),false,(p.card||{}).edc).then(r=>{if(!r)return;(s.cardRef=s.cardRef||[]).push({a:r.a,...r.card,at:Date.now()});refundTerm(s,parts,i+1)})}
+
+/* ---- Card machine on this computer (per device, in localStorage 'bb-term'):
+   pax       PAX through the Bill Bex Bridge on a Windows computer (see above)
+   dejavoo   Dejavoo through SPIn Cloud, and clover: Clover through Cloud Pay Display. The Bill Bex server talks to the
+             card company's cloud (terminals.js), so these work on any device: Windows, Mac, iPad, Android tablet, phone.
+   manual    Verifone, Ingenico or any other machine on its own: the cashier keys the amount in and ticks that it was approved. ---- */
+let TERM={k:'',tid:'',brand:''};try{Object.assign(TERM,JSON.parse(localStorage.getItem('bb-term'))||{})}catch(e){}
+const termKind=()=>TERM.k||(PAX.on?'pax':'');
+const cloudK=()=>termKind()==='dejavoo'||termKind()==='clover';
+const TERM_BR=[['pax','PAX','Through the Bill Bex Bridge. Needs a Windows computer.'],['dejavoo','Dejavoo','Through Dejavoo SPIn Cloud. Works on Windows, Mac, iPad, tablets and phones.'],['clover','Clover','Through Clover Cloud Pay Display. Works on Windows, Mac, iPad, tablets and phones.'],['manual','Verifone, Ingenico or another','On its own: the cashier keys the amount in and ticks that it was approved.']];
+const termLabel=()=>{const k=termKind();if(!k)return'Not set up';const b=(TERM_BR.find(x=>x[0]===k)||[])[1]||k;return k==='manual'?(TERM.brand||'Card machine')+' (on its own)':b+(paxOn()?'':' (not finished)')};
+const isWin=()=>/Windows/i.test(navigator.userAgent);
+let tPrev='',tOrig=null; // tPrev: a cloud try whose answer was lost (looked up before trying again); tOrig: the payment being refunded
+async function cloudCharge(a,ref,type,retry,manual,back,tipReq,edc){
+  tRetry=retry;tManual=manual;tBack=back;termWait(a,type);edc=edc==='debit'?'debit':'credit';const orig=tOrig;tOrig=null;
+  if(!srvOn()){termMsg('This card machine works through the internet, and this register is offline. Take the card on the card machine by itself, or try again when the internet is back.',1);return null}
+  const my=String(ref).replace(/[^A-Za-z0-9]/g,'').slice(0,20)+'-'+Math.random().toString(36).slice(2,8);
+  let r=null;try{r=await api('POST','/api/term',{a:'pay',tid:TERM.tid,cents:Math.round(a*100),ref:my,type:type||'sale',edc,...(orig&&orig.txn?{orig:{txn:orig.txn}}:{}),...(tPrev?{prev:tPrev}:{})})}catch(e){r=null}
+  if(!r){tPrev=my;termMsg('No answer from Bill Bex. Check the card machine screen. Press Try again: Bill Bex first checks whether the card already went through, so the customer is not charged twice.',1);return null}
+  if(!r.ok){termMsg((r.j&&r.j.error)||'The card machine could not be reached.',1);return null}
+  const j=r.j;
+  if(!j.approved){if(j.lost){tPrev=j.ref;termMsg('The card machine did not answer in time. Check its screen. Press Try again: Bill Bex first checks whether the card already went through, so the customer is not charged twice.',1)}
+    else{tPrev='';termMsg((type==='return'?'Refund':'Card')+' not approved: '+(j.hostMessage||'declined')+'.',j.manualOk)}return null}
+  tPrev='';let ac=j.approvedCents||Math.round(a*100);if(j.tipCents>0&&ac<=Math.round(a*100))ac+=j.tipCents;
+  if(j.again)toast('That card had already gone through. It is recorded once.');
+  return{a:r2(ac/100),card:{...cardInfo(j),edc,tk:j.kind}}}
+function termSaveLocal(){try{localStorage.setItem('bb-term',JSON.stringify(TERM))}catch(e){}}
+let TML=null;
+async function termModal(){
+  if(srvOn()&&!TML){modal('<b>Card machine</b><span class="mute">Loading…</span>');const r=await api('POST','/api/term',{a:'list'}).catch(()=>null);TML=r&&r.ok?(r.j.terms||[]):[];}
+  const k=termKind(),L=(TML||[]).filter(t=>t.kind===k);
+  modal(`<b>Card machine on this computer</b><span class="mute">Each register picks its own card machine. ${isWin()?'':'<b>This device is not a Windows computer</b>, so choose Dejavoo or Clover, or a machine on its own. PAX needs a Windows computer for the Bill Bex Bridge.'}</span>
+  <div style="display:flex;flex-direction:column;gap:6px">${TERM_BR.map(([v,n,d])=>`<label class="chk" style="align-items:flex-start;border:1px solid ${k===v?'var(--acc)':'var(--line)'};border-radius:12px;padding:10px 12px"><input type="radio" name="tmk" ${k===v?'checked':''} onchange="TERM={...TERM,k:'${v}'};if('${v}'!=='pax'){PAX.on=0;try{localStorage.setItem('till-pax',JSON.stringify(PAX))}catch(e){}}termSaveLocal();termModal()"> <span><b>${n}</b>${v==='pax'&&!isWin()?' <span class="low" style="font-size:12px">not on this device</span>':''}<br><span class="mute" style="font-size:13px">${d}</span></span></label>`).join('')}
+   <label class="chk" style="border:1px solid ${!k?'var(--acc)':'var(--line)'};border-radius:12px;padding:10px 12px"><input type="radio" name="tmk" ${!k?'checked':''} onchange="TERM={k:'',tid:''};PAX.on=0;try{localStorage.setItem('till-pax',JSON.stringify(PAX))}catch(e){}termSaveLocal();termModal()"> <span><b>No card machine on this register</b></span></label></div>
+  ${k==='pax'?`<button class="pri" onclick="paxModal()">Set up the PAX ›</button>`:''}
+  ${k==='manual'?`<label class="f" for="tmbr">Which machine (shown on reports)</label><input id="tmbr" maxlength="30" placeholder="e.g. Verifone V400m" value="${esc(TERM.brand||'')}" onchange="TERM.brand=this.value.trim();termSaveLocal()"><span class="mute" style="font-size:13px">Card sales ask the cashier to key the amount into the card machine and tick that it was approved. Reports › Payments lists them so you can check them against the machine's batch. Bill Bex can connect to your Verifone or Ingenico directly once your payment company is set up as a Bill Bex partner.</span>`:''}
+  ${k==='dejavoo'||k==='clover'?(!srvOn()?'<span class="low">Needs Bill Bex online.</span>':`<label class="f" for="tmid">Which ${k==='dejavoo'?'Dejavoo':'Clover'}</label>
+   ${L.length?`<select id="tmid" onchange="TERM.tid=this.value;termSaveLocal();termModal()"><option value="">Choose…</option>${L.map(t=>`<option value="${t.id}" ${TERM.tid===t.id?'selected':''}>${esc(t.name)}${t.loc?' · '+esc(locName(t.loc)):''} · ${esc(t.who)}${t.env==='test'?' · test':''}</option>`).join('')}</select>`:`<span class="mute">None set up yet.${isAdmin()?'':' Ask an admin to add it.'}</span>`}
+   <div style="display:flex;gap:8px;flex-wrap:wrap">${TERM.tid&&L.some(t=>t.id===TERM.tid)?`<button onclick="termTest('${TERM.tid}')">Test the connection</button>`:''}${isAdmin()?`<button onclick="termEdit('${k}','')">+ Add a ${k==='dejavoo'?'Dejavoo':'Clover'}</button>${TERM.tid&&L.some(t=>t.id===TERM.tid)?`<button onclick="termEdit('${k}','${TERM.tid}')">Edit</button>`:''}`:''}</div><div id="tmst" class="mute"></div>`):''}
+  <button onclick="closeM();render()">Done</button>`)}
+async function termTest(id){const e=$('#tmst');if(e)e.textContent='Asking the card machine…';const r=await api('POST','/api/term',{a:'test',id}).catch(()=>null);if(e)e.innerHTML=r&&r.ok?(r.j.ok?'<span style="color:#1a7f37">✓ '+esc(r.j.status)+'</span>':'<span class="low">'+esc(r.j.status||r.j.error||'No answer')+'</span>'):'<span class="low">'+esc((r&&r.j&&r.j.error)||'Cannot reach Bill Bex')+'</span>'}
+function termEdit(kind,id){if(!isAdmin())return;const t=id?(TML||[]).find(x=>x.id===id)||{}:{};const dj=kind==='dejavoo';
+  modal(`<b>${id?'Edit':'Add'} a ${dj?'Dejavoo':'Clover'}</b>
+  <label class="f" for="tme1">Name</label><input id="tme1" maxlength="40" placeholder="e.g. Front counter" value="${esc(t.name||'')}">
+  ${S.locs.length>1?`<label class="f" for="tme2">Store</label><select id="tme2"><option value="">Any store</option>${S.locs.map(l=>`<option value="${l.id}" ${t.loc===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select>`:''}
+  ${dj?`<label class="f" for="tme3">TPN (terminal profile number)</label><input id="tme3" maxlength="12" autocomplete="off" placeholder="${id?'Saved. Type a new one to change it':'10 to 12 characters'}">
+   <label class="f" for="tme4">Auth key</label><input id="tme4" maxlength="10" type="password" autocomplete="off" placeholder="${id?'Saved. Type a new one to change it':'10 characters'}">
+   <span class="mute" style="font-size:13px">In iPOSpays: S.T.E.A.M › Edit Parameters › choose the TPN › Integrations › Type of integration <b>SPIn</b>, Spin mode <b>Cloud</b>. The Auth key is shown there. Your ISO or Dejavoo support can help.</span>`
+  :`<label class="f" for="tme3">Device serial number</label><input id="tme3" maxlength="20" autocomplete="off" placeholder="${id?'Saved. Type a new one to change it':'On the Clover: Settings › About'}">
+   <label class="f" for="tme4">Access token</label><input id="tme4" type="password" autocomplete="off" placeholder="${id?'Saved. Paste a new one to change it':'From Clover for Bill Bex'}">
+   <span class="mute" style="font-size:13px">On the Clover Flex or Mini, install <b>Cloud Pay Display</b> from the Clover App Market and open it. The access token comes from Clover when the store connects Bill Bex. For live payments Bill Bex must be an approved Clover app.</span>`}
+  <label class="f" for="tme5">Mode</label><select id="tme5"><option value="live">Live payments</option><option value="test" ${t.env==='test'?'selected':''}>Test (${dj?'Dejavoo test host':'Clover sandbox'})</option></select>
+  <span class="mute" style="font-size:12px">Keys are kept on the Bill Bex server, locked. They are never shown again or sent to a register.</span>
+  <button class="pri big" onclick="termEditSave('${kind}','${id}')">Save</button>${id?`<button onclick="termDel('${id}')">Remove this machine</button>`:''}<button onclick="termModal()">Back</button>`)}
+async function termEditSave(kind,id){const v=x=>($('#'+x)||{}).value||'',b={a:'save',kind,id,name:v('tme1').trim(),loc:v('tme2'),env:v('tme5')};
+  if(kind==='dejavoo'){if(v('tme3').trim())b.tpn=v('tme3').trim();if(v('tme4').trim())b.ak=v('tme4').trim()}else{if(v('tme3').trim())b.serial=v('tme3').trim();if(v('tme4').trim())b.tok=v('tme4').trim()}
+  const r=await api('POST','/api/term',b).catch(()=>null);if(!r||!r.ok){toast((r&&r.j&&r.j.error)||'Could not save');return}
+  TML=r.j.terms;if(!TERM.tid||!id){TERM={...TERM,k:kind,tid:r.j.id};termSaveLocal()}toast('Saved');termModal()}
+async function termDel(id){if(!confirm('Remove this card machine from Bill Bex? Registers using it will need another one.'))return;const r=await api('POST','/api/term',{a:'del',id}).catch(()=>null);if(r&&r.ok){TML=r.j.terms;if(TERM.tid===id){TERM.tid='';termSaveLocal()}}termModal()}
 function paxModal(){modal(`<b>Card terminal (PAX)</b>
   <span class="mute">Sends card amounts from Bill Bex straight to your PAX terminal (S300, A35 and similar) by its IP address. This setting is for this computer only, and each computer that runs Bill Bex needs the Bill Bex Bridge.</span>
   <label class="row" style="justify-content:flex-start;gap:10px"><input id="pxon" type="checkbox" style="width:auto" ${PAX.on?'checked':''}>Use the card terminal with Bill Bex on this computer</label>
@@ -2593,7 +2653,7 @@ function retUpd(){const s=S.sales.find(x=>x.no==RT.no);if(!s)return;const a=retA
   $('#rtmh').textContent={cash:'Give the money from the cash drawer.',card:paxOn()?'The refund goes to the card terminal; the customer taps or inserts their card.':'Refund it on your card reader.',credit:'Bill Bex makes a store credit number the customer can spend later.',ex:'The value becomes store credit and is used straight away on the new items you ring up next.'}[RT.m]||'';
   const g=$('#rtgo');g.disabled=!(a>0);g.textContent=a>0?(RT.m==='ex'?'Return '+money(a)+' and start the exchange':'Return '+money(a)):'Choose items to return'}
 function retDo(){const s=S.sales.find(x=>x.no==RT.no);if(!s)return;const a=retAmt(s);if(!(a>0))return;
-  if(RT.m==='card'&&paxOn()){termCharge(a,s.no,'return',()=>retDo(),()=>retSave(s,a,null),()=>retModal(s.no)).then(r=>{if(r)retSave(s,r.a,r.card)});return}
+  if(RT.m==='card'&&paxOn()){tOrig=s.card||((s.pays||[]).find(x=>x&&x.card)||{}).card||null;termCharge(a,s.no,'return',()=>retDo(),()=>retSave(s,a,null),()=>retModal(s.no)).then(r=>{if(r)retSave(s,r.a,r.card)});return}
   retSave(s,a,null)}
 function retSave(s,a,card){const lines=Object.entries(RT.q).filter(([i,q])=>q>0).map(([i,q])=>{const l=s.lines[i];return{id:l.id,name:l.name,price:l.price,qty:q}});
   const m=RT.m==='ex'?'credit':RT.m,r={at:Date.now(),by:cashier,lines,amt:a,tax:R2(s.total?a*s.tax/s.total:0),m,restock:RT.rs?1:0,...(card?{card}:{})};
