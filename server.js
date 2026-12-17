@@ -15,7 +15,7 @@ const rawPool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: loca
 const { AsyncLocalStorage } = require('async_hooks');
 const bctx = new AsyncLocalStorage(); // which business this request / job belongs to (see "Businesses" below)
 const rwSql = sql => { const st = bctx.getStore(), b = st && st.b; if (!b || b === 'main') return sql; const s = 't_' + b; let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0;
-  return sql.replace(/\bpos_(docs|img|media|inv|sig|sessions|esl|audit|seq|push|pushsub|appr|scan|timg|shop|val)\b/g, s + '.pos_$1').replace('pg_advisory_xact_lock(7171)', 'pg_advisory_xact_lock(7171, ' + h + ')'); };
+  return sql.replace(/\bpos_(docs|img|media|inv|sig|sessions|esl|audit|seq|push|pushsub|appr|scan|timg|shop|val|termtx|term)\b/g, s + '.pos_$1').replace('pg_advisory_xact_lock(7171)', 'pg_advisory_xact_lock(7171, ' + h + ')'); };
 const pool = { query: (sql, args) => rawPool.query(rwSql(sql), args), connect: async () => { const c = await rawPool.connect(); return { query: (s, a) => c.query(rwSql(s), a), release: () => c.release() }; } };
 const LEGACY = 'main';
 const biz = () => (bctx.getStore() || {}).b || LEGACY;
@@ -2652,6 +2652,7 @@ const routes = {
   'POST /api/scan': (req, b, who) => SCAN.route(req, b, who),
   // Shopify: items and stock to a Shopify shop (see shopify.js)
   'POST /api/shopify': (req, b, who) => SHOP.route(req, b, who),
+  'POST /api/term': (req, b, who) => TERM.route(req, b, who),
   // Phone alerts and asking a manager (see notify.js)
   'POST /api/alerts': (req, b, who) => NOTE.alerts(req, b, who),
   // A member's phone card link, to text or show them (see cardPage)
@@ -3143,6 +3144,7 @@ async function valSnap() {
 setInterval(() => forEachBiz(() => valSnap().catch(e => console.error('stock value', e.message))), 3 * 36e5).unref();
 setTimeout(() => forEachBiz(() => valSnap().catch(e => console.error('stock value', e.message))), 60000).unref();
 const SHOP = require('./shopify')({ pool, getDoc, seal, unseal, biz, audit, ipOf, publicUrl: PUBLIC_URL, forEachBiz });
+const TERM = require('./terminals')({ pool, seal, unseal, biz, audit, ipOf, isObj }); // Dejavoo and Clover card machines through their clouds
 const NOTE = require('./notify')({ pool, rawPool, biz, users, audit, ipOf });
 const AUTO = require('./auto')({ pool, tx, getDoc, putDoc, dmerge, isObj, forEachBiz, biz, send: (k, m, o) => NOTE.send(k, m, o).catch(() => 0) });
 const SCAN = require('./scan')({ pool, getDoc, sendMail, mailOn: () => !!MAIL.key, seal, unseal, privateIp, forEachBiz, audit, ipOf, biz });
