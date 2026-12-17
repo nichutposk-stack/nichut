@@ -461,8 +461,8 @@ button.dng:hover:not(:disabled){background:color-mix(in srgb,var(--warn) 8%,var(
 .reg .pc .st,.reg .pc .tgs,.reg .pc .st.out{color:rgba(255,255,255,.82)}
 .reg .pc .st.lo{color:#ffe08a}
 .reg .pc .pr{font-size:19px}
-.reg .pc .inq{background:#fff;color:#c94400;text-shadow:none;box-shadow:0 2px 6px rgba(0,0,0,.3)}
-.reg .pc.has{border-color:#fff;box-shadow:0 0 0 2px #ff8a3d,0 0 22px -2px #ff8a3d,inset 0 1px 0 rgba(255,255,255,.5)}
+.reg .pc .inq{background:#fff;color:var(--g5);text-shadow:none;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.reg .pc.has{border-color:#fff;box-shadow:0 0 0 2px var(--glow),0 0 22px -2px var(--glow),inset 0 1px 0 rgba(255,255,255,.5)}
 .reg .pc:disabled{filter:grayscale(.9) brightness(.7)}
 .reg .pc .th{border-color:rgba(255,255,255,.6);box-shadow:0 2px 6px rgba(0,0,0,.25)}
 /* sale panel: receipt-style, glossy buttons */
@@ -471,25 +471,25 @@ button.dng:hover:not(:disabled){background:color-mix(in srgb,var(--warn) 8%,var(
   box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 2px 4px -2px rgba(0,0,0,.25)}
 .reg .stools button{border-radius:14px;transition:transform .08s ease}
 .reg .stools button:active:not(:disabled),.reg .padk button:active{transform:scale(.95)}
-.reg .stools button.on{color:#fff;border-color:#e2520a;background:linear-gradient(180deg,#ffb27a 0%,#ff7a2a 48%,#e95a0c 52%,#c94400 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 14px -6px #e2520a;text-shadow:0 1px 1px rgba(0,0,0,.3)}
+.reg .stools button.on{color:#fff;border-color:var(--g4);background:linear-gradient(180deg,var(--g1) 0%,var(--g2) 48%,var(--g3) 52%,var(--g5) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 14px -6px var(--g4);text-shadow:0 1px 1px rgba(0,0,0,.3)}
 .reg .qs button{background:none}
 .reg .sl.sel{background:linear-gradient(90deg,var(--soft),transparent);border-color:var(--acc)}
 .reg .sfoot{border-top:2px dashed var(--line)}
-.reg .grand span:last-child{background:linear-gradient(180deg,#ff8a3d,#c94400);-webkit-background-clip:text;background-clip:text;color:transparent}
+.reg .grand span:last-child{background:linear-gradient(180deg,var(--glow),var(--g5));-webkit-background-clip:text;background-clip:text;color:transparent}
 /* the Charge button: glossy with a light sweep */
 .reg .charge{position:relative;overflow:hidden;border-radius:18px;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.35);
-  background:linear-gradient(180deg,#ffb27a 0%,#ff7a2a 46%,#ee5d0e 52%,#c94400 100%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -3px 0 rgba(0,0,0,.18),0 14px 28px -12px #e2520a}
+  background:linear-gradient(180deg,var(--g1) 0%,var(--g2) 46%,var(--g3) 52%,var(--g5) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -3px 0 rgba(0,0,0,.18),0 14px 28px -12px var(--g4)}
 .reg .charge::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;transform:skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);pointer-events:none}
 .reg .charge:not(:disabled):hover::after{animation:bbShine .9s ease}
 .reg .charge:not(:disabled):active{transform:translateY(1px);box-shadow:inset 0 3px 8px rgba(0,0,0,.3)}
 .reg .charge:disabled{filter:grayscale(.6)}
 .reg .stools{gap:8px;padding:12px 14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
-.reg .stools button{color:#fff;border:1px solid #d24d00;padding:12px 4px;font-size:13.5px;font-weight:700;border-radius:16px;gap:5px;text-shadow:0 1px 1px rgba(0,0,0,.3);
-  background:linear-gradient(180deg,#ffb27a 0%,#ff8233 46%,#f26510 52%,#d24d00 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.15),0 6px 12px -6px #e2520a}
+.reg .stools button{color:#fff;border:1px solid var(--g4);padding:12px 4px;font-size:13.5px;font-weight:700;border-radius:16px;gap:5px;text-shadow:0 1px 1px rgba(0,0,0,.3);
+  background:linear-gradient(180deg,var(--g1) 0%,var(--g2) 46%,var(--g3) 52%,var(--g4) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.15),0 6px 12px -6px var(--g4)}
 .reg .stools button svg{width:24px;height:24px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
 .reg .stools button:hover:not(:disabled){filter:brightness(1.06)}
-.reg .stools button.on{border-color:#7a2a00;background:linear-gradient(180deg,#e2641a 0%,#c94400 50%,#a83800 100%);box-shadow:inset 0 2px 6px rgba(0,0,0,.35),0 0 0 2px #ffb27a}
+.reg .stools button.on{border-color:var(--g6);background:linear-gradient(180deg,var(--g4) 0%,var(--g5) 50%,var(--g6) 100%);box-shadow:inset 0 2px 6px rgba(0,0,0,.35),0 0 0 2px var(--g1)}
 .reg .stools button:disabled{opacity:.5;filter:saturate(.6)}
 /* wider Current sale panel with slightly larger text */
 .reg{grid-template-columns:minmax(0,1fr) 480px}
@@ -527,12 +527,12 @@ button.dng:hover:not(:disabled){background:color-mix(in srgb,var(--warn) 8%,var(
 .mgrid button i{font-style:normal;font-size:30px;line-height:1}
 @media(max-width:560px){.mgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Back office: action buttons use the same glossy orange as the Register (not tabs, filters, links or close ✕) */
-body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs,.setnav) button){color:#fff;border:1px solid #d24d00;font-weight:700;text-shadow:0 1px 1px rgba(0,0,0,.3);
-  background:linear-gradient(180deg,#ffb27a 0%,#ff8233 46%,#f26510 52%,#d24d00 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.15),0 5px 10px -6px #e2520a;border-radius:12px}
-body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs,.setnav) button):hover:not(:disabled){filter:brightness(1.07);border-color:#d24d00}
+body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs,.setnav) button){color:#fff;border:1px solid var(--g4);font-weight:700;text-shadow:0 1px 1px rgba(0,0,0,.3);
+  background:linear-gradient(180deg,var(--g1) 0%,var(--g2) 46%,var(--g3) 52%,var(--g4) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.15),0 5px 10px -6px var(--g4);border-radius:12px}
+body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs,.setnav) button):hover:not(:disabled){filter:brightness(1.07);border-color:var(--g4)}
 body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs,.setnav) button):active:not(:disabled){transform:scale(.97);box-shadow:inset 0 2px 5px rgba(0,0,0,.3)}
 body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs,.setnav) button):disabled{opacity:.5;filter:saturate(.6)}
-body.bo :is(#app,#layer) button.pri:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs,.setnav) button){background:linear-gradient(180deg,#ff9a55 0%,#f26510 48%,#d9560a 52%,#b84300 100%);border-color:#a83800}
+body.bo :is(#app,#layer) button.pri:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc):not(:where(.seg,.chips,.pf,.itools,.qs,.padk,.mgrid,th,.tabs,.setnav) button){background:linear-gradient(180deg,var(--g1) 0%,var(--g3) 48%,var(--g4) 52%,var(--g5) 100%);border-color:var(--g6)}
 body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc) svg{stroke:currentColor}
 .setwrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}
 .setnav{position:sticky;top:76px;display:flex;flex-direction:column;gap:2px;background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:8px}
@@ -542,6 +542,11 @@ body.bo :is(#app,#layer) button:not(.x,.sx,.lnk,.dng,.rmv,.pname,.pc) svg{stroke
 .setnav button.sn:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .setbody{display:flex;flex-direction:column;gap:14px;min-width:0}.setbody>.panel{margin-top:0!important}
 .settitle{margin:0;font-size:20px}
+.thms{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+body.bo #app button.thm{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:10px;border:2px solid var(--line);border-radius:14px;background:var(--surf);text-shadow:none;color:var(--ink)}
+body.bo #app button.thm i{display:block;height:46px;border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -2px 0 rgba(0,0,0,.15)}
+body.bo #app button.thm span{font-weight:650;font-size:14px}body.bo #app button.thm small{font-size:12px;color:var(--mute)}
+body.bo #app button.thm.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}body.bo #app button.thm:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .dashp{--s1:var(--acc);--s2:#3d3530;--s3:#f2a600;--s4:#0f9d84;--s5:#c2410c;--s6:#8a7a70;--s7:#e8935c;--s8:#5b6b7a;display:flex;flex-direction:column}
 .dashp .dhead{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin:0 0 16px}.dashp .dhead h2{margin:2px 0}
 .dashp .dtools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -615,7 +620,7 @@ body.bo :is(#app,#layer) button.porow,.porow{display:flex;align-items:center;gap
 #stgbar{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:2000;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 18px;background:#1f1a17;color:#fff;border-radius:16px;box-shadow:0 12px 30px -8px rgba(0,0,0,.45);font-weight:600;max-width:calc(100vw - 24px);flex-wrap:wrap}
 #stgbar button{border-radius:12px;padding:9px 16px;font-weight:700}
 #stgbar button:not(.pri){background:#3a332e;color:#fff;border:1px solid #5a514b;box-shadow:none;text-shadow:none}
-#stgbar button.pri{color:#fff;border:1px solid #d24d00;background:linear-gradient(180deg,#ffb27a 0%,#ff8233 46%,#f26510 52%,#d24d00 100%);text-shadow:0 1px 1px rgba(0,0,0,.3)}
+#stgbar button.pri{color:#fff;border:1px solid var(--g4);background:linear-gradient(180deg,var(--g1) 0%,var(--g2) 46%,var(--g3) 52%,var(--g4) 100%);text-shadow:0 1px 1px rgba(0,0,0,.3)}
 /* Item page: less scrolling. Wide screens get three columns (details | price and stock | online and kit); online details
    show only when "Sell this item online" is ticked; Save stays at the bottom of the screen. */
 .chk2{display:grid;grid-template-columns:1fr;gap:2px}
@@ -627,6 +632,16 @@ body.bo :is(#app,#layer) button.porow,.porow{display:flex;align-items:center;gap
 @media(min-width:1250px){.ipage .in{max-width:1480px}.igrid{grid-template-columns:repeat(3,minmax(0,1fr))}.icol3{grid-column:auto;display:flex;flex-direction:column;align-items:stretch}.chk2{grid-template-columns:1fr;gap:2px}
  .icol3 .ionl{display:flex!important;flex-direction:column;gap:9px}}
 .ifoot{position:sticky;bottom:0;z-index:3}
+/* colour themes (Settings › Appearance): orange is the default; the others swap the accent and the button gradient */
+:root{--g1:#ffb27a;--g2:#ff8233;--g3:#f26510;--g4:#d24d00;--g5:#c94400;--g6:#a83800;--glow:#ff8a3d}
+body[data-acc="blue"]{--g1:#8ec5ff;--g2:#4a9cff;--g3:#1f7ae0;--g4:#155fb8;--g5:#11519e;--g6:#0c3f7d;--glow:#4a9cff;--brand:#2b7de9;--acc:#1a5fc0;--soft:#eaf2ff}body.bo[data-acc="blue"]{--acc:#1d63c9;--soft:#eaf2ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body[data-acc="blue"],:root:not([data-theme="light"]) body.bo[data-acc="blue"]{--acc:#6aaeff;--soft:#13233a}}:root[data-theme="dark"] body[data-acc="blue"],:root[data-theme="dark"] body.bo[data-acc="blue"]{--acc:#6aaeff;--soft:#13233a}
+body[data-acc="green"]{--g1:#8fe0b0;--g2:#3fbf78;--g3:#1a9c57;--g4:#137a43;--g5:#106b3a;--g6:#0b532c;--glow:#3fbf78;--brand:#1fa463;--acc:#137a43;--soft:#e8f7ee}body.bo[data-acc="green"]{--acc:#15803d;--soft:#e8f7ee}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body[data-acc="green"],:root:not([data-theme="light"]) body.bo[data-acc="green"]{--acc:#4ade80;--soft:#12301f}}:root[data-theme="dark"] body[data-acc="green"],:root[data-theme="dark"] body.bo[data-acc="green"]{--acc:#4ade80;--soft:#12301f}
+body[data-acc="purple"]{--g1:#c9b2ff;--g2:#9a74f5;--g3:#7a4fe0;--g4:#5f37c2;--g5:#5330ad;--g6:#3f2387;--glow:#9a74f5;--brand:#7c4ddf;--acc:#6234d0;--soft:#f1ebff}body.bo[data-acc="purple"]{--acc:#6d3fd6;--soft:#f1ebff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body[data-acc="purple"],:root:not([data-theme="light"]) body.bo[data-acc="purple"]{--acc:#a78bfa;--soft:#241a3d}}:root[data-theme="dark"] body[data-acc="purple"],:root[data-theme="dark"] body.bo[data-acc="purple"]{--acc:#a78bfa;--soft:#241a3d}
+body[data-acc="graphite"]{--g1:#9aa0ab;--g2:#5f6571;--g3:#454a55;--g4:#30343c;--g5:#262930;--g6:#191b20;--glow:#7b818d;--brand:#454a55;--acc:#30343c;--soft:#eef0f3}body.bo[data-acc="graphite"]{--acc:#374151;--soft:#eef0f3}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body[data-acc="graphite"],:root:not([data-theme="light"]) body.bo[data-acc="graphite"]{--acc:#cbd5e1;--soft:#262a33}}:root[data-theme="dark"] body[data-acc="graphite"],:root[data-theme="dark"] body.bo[data-acc="graphite"]{--acc:#cbd5e1;--soft:#262a33}
 </style>
 </head>
 <body>
@@ -666,7 +681,7 @@ const nn=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!=null));
 const save=()=>{if(typeof STG!=='undefined'&&STG){STG=0;stgBar()}window.PODIRTY={};S.updated=Date.now();if(typeof obxCapture==='function')obxCapture();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave();if(typeof arqSoon==='function')arqSoon()};
 function parts(X){
   X=X||S;const P={},L0=X.locs[0].id;
-  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.bu&&p.bu.q>1?{bu:{n:p.bu.n||'Carton',q:p.bu.q}}:{}),...(Array.isArray(p.vs)&&p.vs.length?{vs:p.vs}:{}),...(+p.mp>0?{mp:+p.mp}:{}),...(p.mps&&Object.keys(p.mps).length?{mps:p.mps}:{}),...(p.dc?{dc:1}:{}),...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.mf?{mf:p.mf}:{}),...(p.um?{um:p.um}:{}),...(p.wt?{wt:p.wt}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],reb:X.reb||[],rebc:X.rebc||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},buyCheap:X.buyCheap?1:0,negOff:X.negOff?1:0,cardOnlyTerm:X.cardOnlyTerm?1:0,payB:Array.isArray(X.payB)?X.payB:[],disp:X.disp||{},payUI:X.payUI||{},tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{},scan:X.scan||{},pinOnly:X.pinOnly?1:0,haOn:X.haOn?1:0,at:X.at||{},wtOn:X.wtOn?1:0,shopOn:X.shopOn?1:0,pastOn:X.pastOn?1:0,valOn:X.valOn?1:0,dropOn:X.dropOn?1:0,qpOn:X.qpOn?1:0};
+  P.pos_g={products:X.products.map(p=>({id:p.id,name:p.name,cat:p.cat,base:p.base,cost:p.cost,sup:p.sup||'',tags:p.tags||[],bc:p.bc||[],pk:p.pk||[],...(p.bu&&p.bu.q>1?{bu:{n:p.bu.n||'Carton',q:p.bu.q}}:{}),...(Array.isArray(p.vs)&&p.vs.length?{vs:p.vs}:{}),...(+p.mp>0?{mp:+p.mp}:{}),...(p.mps&&Object.keys(p.mps).length?{mps:p.mps}:{}),...(p.dc?{dc:1}:{}),...(p.nt?{nt:1}:{}),...(p.nd?{nd:1}:{}),...(p.na?{na:1}:{}),...(p.mf?{mf:p.mf}:{}),...(p.um?{um:p.um}:{}),...(p.wt?{wt:p.wt}:{}),...(p.tx?{tx:1}:{}),...(p.ebt?{ebt:1}:{}),web:p.web?1:0,ch:p.ch||[],wp:p.wp??null,desc:p.desc||'',meta:p.meta||'',img:p.img||null,...(p.vg?{vg:p.vg,vn:p.vn||''}:{}),...(p.min>0?{min:p.min}:{}),...(p.sn?{sn:1}:{}),...(kitOf(p)?{kit:p.kit.map(c=>({id:c.id,q:c.q}))}:{})})),locs:X.locs,staff:X.staff,users:X.users||[],sup:X.sup,taxRate:X.taxRate,held:X.held,exp:X.exp,xf:X.xf||[],pf:X.pf||[],rcv:X.rcv||[],rset:X.rset||{},rcvq:X.rcvq||{},cntq:X.cntq||{},xfq:X.xfq||{},orq:X.orq||{},cats:X.cats||[],promos:X.promos||[],reb:X.reb||[],rebc:X.rebc||[],sched:X.sched||{},comm:X.comm||{},loy:X.loy||{},rev:X.rev||{},mkt:X.mktc||{},qk:X.qk||[],qks:X.qks||{},rcpt:X.rcpt||{},lsa:X.lsa||{},ars:X.ars||{},buyCheap:X.buyCheap?1:0,negOff:X.negOff?1:0,cardOnlyTerm:X.cardOnlyTerm?1:0,payB:Array.isArray(X.payB)?X.payB:[],disp:X.disp||{},payUI:X.payUI||{},tip:X.tip||{},rptm:X.rptm||{},acct:X.acct||{},scan:X.scan||{},pinOnly:X.pinOnly?1:0,haOn:X.haOn?1:0,at:X.at||{},thm:X.thm||{},wtOn:X.wtOn?1:0,shopOn:X.shopOn?1:0,pastOn:X.pastOn?1:0,valOn:X.valOn?1:0,dropOn:X.dropOn?1:0,qpOn:X.qpOn?1:0};
   P.pos_gc={cards:X.gc||{}};
   P.pos_cpn={c:X.cpn||{}};
   P.pos_cust={cust:Object.fromEntries(Object.entries(X.cust).map(([k,v])=>[enc(k),v]))};
@@ -679,7 +694,7 @@ function parts(X){
   return cp(P)}
 function fromDocs(docs){
   const D={};docs.forEach(d=>D[d.id]=d.data());const g=D.pos_g;if(!g)return null;
-  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),xfq:nn(g.xfq),orq:nn(g.orq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],reb:Array.isArray(g.reb)?g.reb:[],rebc:Array.isArray(g.rebc)?g.rebc:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),rev:nn(g.rev),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),ars:nn(g.ars),buyCheap:g.buyCheap?1:0,negOff:g.negOff?1:0,cardOnlyTerm:g.cardOnlyTerm?1:0,payB:Array.isArray(g.payB)?g.payB:[],disp:nn(g.disp),payUI:nn(g.payUI),tip:nn(g.tip),rptm:nn(g.rptm),acct:nn(g.acct),scan:nn(g.scan),pinOnly:g.pinOnly?1:0,haOn:g.haOn?1:0,at:nn(g.at),wtOn:g.wtOn?1:0,shopOn:g.shopOn?1:0,pastOn:g.pastOn?1:0,valOn:g.valOn?1:0,dropOn:g.dropOn?1:0,qpOn:g.qpOn?1:0,adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
+  const X={locs:g.locs||[],staff:g.staff||[],users:g.users,sup:nn(g.sup),taxRate:g.taxRate??8,held:g.held||[],exp:g.exp||[],xf:g.xf||[],pf:g.pf||[],rcv:g.rcv||[],rset:g.rset||{},rcvq:nn(g.rcvq),cntq:nn(g.cntq),xfq:nn(g.xfq),orq:nn(g.orq),cats:Array.isArray(g.cats)?g.cats:[],promos:Array.isArray(g.promos)?g.promos:[],reb:Array.isArray(g.reb)?g.reb:[],rebc:Array.isArray(g.rebc)?g.rebc:[],sched:nn(g.sched),comm:nn(g.comm),gc:nn((D.pos_gc||{}).cards),loy:nn(g.loy),rev:nn(g.rev),mktc:nn(g.mkt),qk:Array.isArray(g.qk)?g.qk:[],qks:nn(g.qks),rcpt:nn(g.rcpt),cpn:nn((D.pos_cpn||{}).c),mkt:D.pos_mkt||{},lsa:nn(g.lsa),ars:nn(g.ars),buyCheap:g.buyCheap?1:0,negOff:g.negOff?1:0,cardOnlyTerm:g.cardOnlyTerm?1:0,payB:Array.isArray(g.payB)?g.payB:[],disp:nn(g.disp),payUI:nn(g.payUI),tip:nn(g.tip),rptm:nn(g.rptm),acct:nn(g.acct),scan:nn(g.scan),pinOnly:g.pinOnly?1:0,haOn:g.haOn?1:0,at:nn(g.at),thm:nn(g.thm),wtOn:g.wtOn?1:0,shopOn:g.shopOn?1:0,pastOn:g.pastOn?1:0,valOn:g.valOn?1:0,dropOn:g.dropOn?1:0,qpOn:g.qpOn?1:0,adj:{},exb:{},tc:{},cnth:{},cust:{},sales:[],pos:[],dl:{},products:(g.products||[]).map(p=>({...p,L:{}}))};
   Object.entries(nn((D.pos_cust||{}).cust)).forEach(([k,v])=>X.cust[dec(k)]=v);
   X.locs.forEach(l=>{const d=D['pos_L_'+l.id]||{},st=nn(d.stock),pr=nn(d.price),wh=nn(d.wh),ro=nn(d.ro);
     X.products.forEach(p=>{p.L[l.id]={stock:(st[p.id]||0)+(wh[p.id]||0)};if(pr[p.id]!=null)p.L[l.id].price=pr[p.id];const r=ro[p.id];if(r&&r.rp>=0){p.L[l.id].rp=r.rp;if(r.up>r.rp)p.L[l.id].up=r.up}});
@@ -1273,7 +1288,7 @@ function render(){
   checkMe();drawLock();if(me&&isAdmin()&&/appr=/.test(location.hash))setTimeout(apHash,0);if(me&&isAdmin()&&location.hash==='#week'){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}setTimeout(()=>wkModal(),0)}if(me&&!isAdmin()&&SRV&&SRV.dev&&S.locs.some(l=>l.id===SRV.dev.loc))CUR=SRV.dev.loc;if(!cart.length)splits=[];
   if(!me||srvState==='checking'){$('#nav').innerHTML='';$('#app').innerHTML='';return}
   if(!canSee(view))view='sell';
-  document.body.classList.toggle('bo',view!=='sell');
+  document.body.classList.toggle('bo',view!=='sell');thmApply();
   const NV=Object.keys(IC).filter(canSee),NP=[...['sell','today','inventory','customers','insights','dashboard','time'].filter(v=>NV.includes(v)),...NV].filter((v,i,a)=>a.indexOf(v)===i).slice(0,4); // on phones: these four, then More
   $('#nav').innerHTML=NV.map(v=>`<button class="${view===v?'on':''}${NP.includes(v)?'':' nmore'}" onclick="setView('${v}')"><svg viewBox="0 0 24 24">${IC[v]}</svg>${v[0].toUpperCase()+v.slice(1)}${v==='orders'&&isAdmin()&&Object.keys(OQ()).length?' ('+Object.keys(OQ()).length+')':''}${v==='inventory'&&isAdmin()&&Object.keys(RQ()).length+Object.keys(CQ()).length+Object.keys(XQ()).length?' ('+(Object.keys(RQ()).length+Object.keys(CQ()).length+Object.keys(XQ()).length)+')':''}</button>`).join('')
     +(empRcv()?`<button onclick="rcvOpen()" title="Receive a delivery of stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 8v7M9 12l3 3 3-3"/></svg>Receive</button>`:'')
@@ -2237,13 +2252,22 @@ async function eslCsv(loc){const r=await fetch('/api/esl/csv?loc='+encodeURIComp
 /* ---- end shelf labels ---- */
 /* Settings: one section at a time (menu on the left), and one Save button for the whole page.
    Changes are held (stage()) until Save is pressed; the save bar at the bottom of Settings replaces the pop-up bar here. */
-const SET_SECS=[['staff','Team & Permissions'],['stores','Locations & Devices'],['items','Items & Inventory'],['sales','Checkout & Payments'],['hw','Hardware & Receipts'],['labels','Sales Channels & Labels'],['ops','Tasks & Alerts'],['account','Account & Security'],['data','Data & Imports']];
+const SET_SECS=[['staff','Team & Permissions'],['stores','Locations & Devices'],['items','Items & Inventory'],['sales','Checkout & Payments'],['hw','Hardware & Receipts'],['look','Appearance'],['labels','Sales Channels & Labels'],['ops','Tasks & Alerts'],['account','Account & Security'],['data','Data & Imports']];
 let SETTAB='staff';try{SETTAB=localStorage.getItem('bb-settab')||'staff'}catch(e){}
 function setTab(t){SETTAB=t;try{localStorage.setItem('bb-settab',t)}catch(e){}render();window.scrollTo(0,0)}
 function setSaveH(){return`<div id="setsave" class="setsave${STG?' dirty':''}" role="status"><span>${STG?'⚠ You have unsaved changes':'✓ All changes saved'}</span><span style="display:flex;gap:8px"><button onclick="stgDiscard()" ${STG?'':'disabled'}>Discard</button><button class="pri" onclick="stgSave()" ${STG?'':'disabled'}>Save</button></span></div>`}
 function taxDef(v){const x=parseFloat(v);S.taxRate=isNaN(x)||x<0?0:x;stage();render()}
 const optCard=(t,k,on,off,b)=>setCard(t,S[k]?'<b>On.</b> '+on:off,`<label class="chk"><input type="checkbox" style="width:auto" aria-label="${t} on" ${S[k]?'checked':''} onchange="S.${k}=this.checked?1:0;save();render()"> On</label>${S[k]&&b?' '+b:''}`); // features an admin turns on
 const setCard=(t,d,b)=>`<div class="setcard"><div><b>${t}</b><div class="mute" style="font-size:13px">${d}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${b}</div></div>`;
+/* ---- Colour themes: one for the back office and one for the Register, for the whole business (S.thm) ---- */
+const THEMES=[['orange','Bill Bex orange','#ffb27a','#f26510','#c94400'],['blue','Ocean blue','#8ec5ff','#1f7ae0','#11519e'],['green','Fresh green','#8fe0b0','#1a9c57','#106b3a'],['purple','Royal purple','#c9b2ff','#7a4fe0','#5330ad'],['graphite','Graphite','#9aa0ab','#454a55','#262930']];
+const THM=()=>{const t=S.thm||{},ok=k=>THEMES.some(x=>x[0]===k)?k:'orange';return{bo:ok(t.bo),reg:ok(t.reg)}};
+function thmApply(){const t=THM(),a=view==='sell'?t.reg:t.bo;if(a!=='orange')document.body.dataset.acc=a;else delete document.body.dataset.acc}
+function thmSet(w,k){S.thm={...THM(),[w]:k};save();render();toast((w==='bo'?'Back office':'Register')+': '+THEMES.find(x=>x[0]===k)[1])}
+function setLookV(){const t=THM(),tiles=w=>`<div class="thms" role="radiogroup" aria-label="${w==='bo'?'Back office':'Register'} colour">${THEMES.map(([k,n,a,b,c])=>`<button class="thm lnk${t[w]===k?' on':''}" role="radio" aria-checked="${t[w]===k}" onclick="thmSet('${w}','${k}')"><i style="background:linear-gradient(180deg,${a} 0%,${b} 50%,${c} 100%)"></i><span>${n}</span>${k==='orange'?'<small>Default</small>':''}</button>`).join('')}</div>`;
+  return sGrp('🎨','Back office colour','Buttons, tabs, charts and highlights on every back office page.',`<div style="padding:14px 16px">${tiles('bo')}</div>`)
+   +sGrp('🧾','Register colour','The Pay button, the category tabs and the buttons on the Register.',`<div style="padding:14px 16px">${tiles('reg')}</div>`)
+   +`<span class="mute" style="font-size:13px">Saved for the whole business: every till and phone changes within a few seconds. The Bill Bex logo stays orange.</span>`}
 /* ---- Settings pages laid out like other POS systems: a status strip, then titled groups of rows.
    Each row: title, On/Off badge, a short description, and on the right a switch or a "Manage" button. ---- */
 const sTg=(on,js,lab)=>`<label class="tgl"><input type="checkbox" aria-label="${esc(lab)}" ${on?'checked':''} onchange="${js}"><span></span></label>`;
@@ -2353,6 +2377,7 @@ function settingsV(){const emp=users().filter(u=>u.role!=='admin'),adm=users().f
   else if(SETTAB==='items')body=setItemsV();
   else if(SETTAB==='sales')body=setPayV();
   else if(SETTAB==='hw')body=setHwV();
+  else if(SETTAB==='look')body=setLookV();
   else if(SETTAB==='ops')body=(isAdmin()?setCard('Smart tasks',AT().on?'<b>On.</b> Bill Bex makes the stock counts, cleaning, checklists and other everyday tasks by itself.':'Off. Bill Bex can make the everyday store tasks by itself and check what comes back.','<button onclick="atModal()">🤖 Smart tasks</button>'):'')
    +(srvOn()?setCard('Notifications on this device','Get alerts on this phone or computer for staff requests, refunds, the drawer opened without a sale, drawer counts that are off, late tasks, the weekly summary and the end of day total. Set on each device.','<button onclick="alModal()">📱 Notifications</button>'):'');
   else if(SETTAB==='labels')body=(srvOn()?eslPanel():'')+setCard('Online selling','WooCommerce, Uber Eats, DoorDash'+(S.shopOn?' and Shopify':'')+'.','<button onclick="onlineModal()">Online selling</button>')+(isAdmin()?optCard('Shopify','shopOn','Connect your Shopify shop in Online selling. Nothing is sent until you connect it.','Off. Turn on to sell your items on Shopify with their stock kept in step.',S.shopOn?'<button onclick="onlineModal()">Online selling</button>':''):'');
