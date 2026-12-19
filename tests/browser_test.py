@@ -342,6 +342,15 @@ def main():
             cart=[];cust=null;p.pk=[{c:'CTN124',n:10,mpr:85}];scan('CTN124');const c=calc();cust=T.customer();const d=calc();cart=[];cust=null;p.pk=[];return{a:a.sub-a.d,b:b.sub-b.d,c:c.sub-c.d,d:d.sub-d.d}}""")
         check('Carton barcode: everyone pays the carton price, members pay the member carton price', abs(r['a'] - 90) < .01 and abs(r['b'] - 80) < .01, r)
         check('Carton barcode with only a member price: others pay 10 × the single price', abs(r['c'] - 100) < .01 and abs(r['d'] - 85) < .01, r)
+        # 25. timesheets: any period, employee groups, PDF on one sheet or a page per employee
+        r = pg.evaluate("""()=>{const t0=S.tc;S.tc={};const y=new Date().getFullYear(),L=S.locs[0].id,sh=(n,m,d)=>{const a=new Date(y,m,d,9).getTime();S.tc[n+m+d]={by:n,loc:L,in:a,out:a+8*36e5,sig:1}};
+            sh('Ana',0,5);sh('Ana',1,6);sh('Ben',1,7);sh('Cy',0,8);S.tsg=[{n:'Morning',m:['Ana','Ben']}];
+            TSR={per:'year',from:'',to:'',who:'all'};const all=weekShifts().length;TSR.who='g:Morning';const grp=weekShifts().length;TSR.who='u:Ben';const one=weekShifts().length;
+            TSR={per:'custom',from:y+'-01-01',to:y+'-01-31',who:'all'};const jan=weekShifts().length;
+            TSR={per:'year',from:'',to:'',who:'all'};setView('time');const scr=document.body.textContent;const each=(tsPdfHtml('each',1,1).match(/<section>/g)||[]).length,one2=(tsPdfHtml('one',1,0).match(/<section>/g)||[]).length,h=tsPdfHtml('each',1,1);
+            S.tc=t0;S.tsg=[];TSR={per:'week',from:'',to:'',who:'all'};setView('dashboard');return{all,grp,one,jan,each,one2,ana:/Ana/.test(h)&&/16\\.00/.test(h),scr:/Days worked/.test(scr)&&/Export PDF/.test(scr)}}""")
+        check('Timesheets: this year, a saved group, one employee and picked dates each show the right shifts', r['all'] == 4 and r['grp'] == 3 and r['one'] == 1 and r['jan'] == 2, r)
+        check('Timesheets PDF: everyone on one sheet, or a page for each employee with their hours', r['each'] == 3 and r['one2'] == 1 and r['ana'] and r['scr'], r)
         for w, h, n in [(820, 1180, 'ipad'), (390, 844, 'phone')]:
             pg.set_viewport_size({'width': w, 'height': h}); pg.evaluate("()=>{T.reset();setView('sell');const p=T.item(4.5);add(p.id,1)}"); time.sleep(.4); pg.screenshot(path=f'/tmp/reg_{n}.png')
         pg.set_viewport_size({'width': 1280, 'height': 900}); pg.evaluate("()=>{cart=[];render()}")
