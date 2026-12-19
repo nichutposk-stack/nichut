@@ -322,8 +322,8 @@ def main():
             const inSec=['psup','pbun','pbuq','pcst','pbuc'].every(i=>sec&&sec.querySelector('#'+i));$('#pbun').value='Carton';$('#pbuq').value='10';buSync(0);const ctn=$('#pbuc').value,show=$('#pbuw').style.display;closeM();return{inSec,ctn,show}}""")
         check('Item page: supplier, carton or single, cost of one and carton cost are together in one section', r['inSec'] and r['ctn'] == '40.00' and r['show'] == 'block', r)
         r = pg.evaluate("""()=>{T.reset();setView('inventory');const p=T.item(5);prodModal(p.id);const sec=[...document.querySelectorAll('#layer .istep')].find(x=>/Supplier and cost/.test(x.querySelector('h3').textContent));
-            const r={vs:!!(sec&&sec.querySelector('#vsrows')),dc:!!(sec&&sec.querySelector('#pdcn')),old:!document.querySelector('#layer details[data-k="buy"]')};closeM();return r}""")
-        check('Item page: other suppliers and Discontinued are in the Supplier and cost section too', r['vs'] and r['dc'] and r['old'], r)
+            const r={vs:!!(sec&&sec.querySelector('#vsrows')),dc:!!(sec&&sec.querySelector('#pdcn')),pk:!!(sec&&sec.querySelector('#pkrows')),old:!document.querySelector('#layer details[data-k="buy"]')};closeM();return r}""")
+        check('Item page: other suppliers, Discontinued and pack/carton barcodes are in the Supplier and cost section too', r['vs'] and r['dc'] and r['pk'] and r['old'], r)
 
         # 23. reorder levels from sales: Bill Bex sets and updates its own levels, never the ones typed by hand
         r = pg.evaluate("""()=>{T.reset();const a=T.item(3.25),b=T.item(3.75),L=CUR,s0=S.sales;S.ars={on:0,auto:1,rd:7,ud:14};
