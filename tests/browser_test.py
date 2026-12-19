@@ -321,6 +321,24 @@ def main():
         r = pg.evaluate("""()=>{T.reset();setView('inventory');const p=T.item(5);p.cost=4;p.sup='';prodModal(p.id);const sec=[...document.querySelectorAll('#layer .istep')].find(x=>/Supplier and cost/.test(x.querySelector('h3').textContent));
             const inSec=['psup','pbun','pbuq','pcst','pbuc'].every(i=>sec&&sec.querySelector('#'+i));$('#pbun').value='Carton';$('#pbuq').value='10';buSync(0);const ctn=$('#pbuc').value,show=$('#pbuw').style.display;closeM();return{inSec,ctn,show}}""")
         check('Item page: supplier, carton or single, cost of one and carton cost are together in one section', r['inSec'] and r['ctn'] == '40.00' and r['show'] == 'block', r)
+        r = pg.evaluate("""()=>{T.reset();setView('inventory');const p=T.item(5);prodModal(p.id);const sec=[...document.querySelectorAll('#layer .istep')].find(x=>/Supplier and cost/.test(x.querySelector('h3').textContent));
+            const r={vs:!!(sec&&sec.querySelector('#vsrows')),dc:!!(sec&&sec.querySelector('#pdcn')),old:!document.querySelector('#layer details[data-k="buy"]')};closeM();return r}""")
+        check('Item page: other suppliers and Discontinued are in the Supplier and cost section too', r['vs'] and r['dc'] and r['old'], r)
+
+        # 23. reorder levels from sales: Bill Bex sets and updates its own levels, never the ones typed by hand
+        r = pg.evaluate("""()=>{T.reset();const a=T.item(3.25),b=T.item(3.75),L=CUR,s0=S.sales;S.ars={on:0,auto:1,rd:7,ud:14};
+            a.L[L].rp=99;delete a.L[L].ra;delete b.L[L].rp;delete b.L[L].ra;const t=Date.now()-864e5;
+            S.sales=[...s0,...[...Array(28)].map((_,i)=>({at:t-i*36e5,loc:L,lines:[{id:a.id,qty:2},{id:b.id,qty:2}]}))];
+            arsCalc();const b1={rp:b.L[L].rp,up:b.L[L].up,ra:b.L[L].ra},a1=a.L[L].rp;
+            S.sales=[...s0,...[...Array(56)].map((_,i)=>({at:t-i*36e5,loc:L,lines:[{id:b.id,qty:2}]}))];arsCalc();const b2=b.L[L].rp;S.sales=s0;delete b.L[L].rp;delete b.L[L].up;delete b.L[L].ra;delete a.L[L].rp;S.ars={};return{b1,a1,b2}}""")
+        check('Reorder levels from sales: 2 a day sets reorder at 14 and order up to 28, a level typed by hand stays', r['b1'] == {'rp': 14, 'up': 28, 'ra': 1} and r['a1'] == 99, r)
+        check('Reorder levels from sales: when sales go up, Bill Bex updates the levels it set', r['b2'] == 28, r)
+
+        # 24. carton barcode with a member price
+        r = pg.evaluate("""()=>{T.reset();const p=T.item(10,{na:1});p.pk=[{c:'CTN123',n:10,pr:90,mpr:80}];cust=null;scan('CTN123');const a=calc();cust=T.customer();const b=calc();
+            cart=[];cust=null;p.pk=[{c:'CTN124',n:10,mpr:85}];scan('CTN124');const c=calc();cust=T.customer();const d=calc();cart=[];cust=null;p.pk=[];return{a:a.sub-a.d,b:b.sub-b.d,c:c.sub-c.d,d:d.sub-d.d}}""")
+        check('Carton barcode: everyone pays the carton price, members pay the member carton price', abs(r['a'] - 90) < .01 and abs(r['b'] - 80) < .01, r)
+        check('Carton barcode with only a member price: others pay 10 × the single price', abs(r['c'] - 100) < .01 and abs(r['d'] - 85) < .01, r)
         for w, h, n in [(820, 1180, 'ipad'), (390, 844, 'phone')]:
             pg.set_viewport_size({'width': w, 'height': h}); pg.evaluate("()=>{T.reset();setView('sell');const p=T.item(4.5);add(p.id,1)}"); time.sleep(.4); pg.screenshot(path=f'/tmp/reg_{n}.png')
         pg.set_viewport_size({'width': 1280, 'height': 900}); pg.evaluate("()=>{cart=[];render()}")
