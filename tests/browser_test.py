@@ -103,6 +103,9 @@ def main():
         # 4. member prices
         r = pg.evaluate("""()=>{T.reset();const p=T.item(25,{mp:20});add(p.id,1);const a=calc();cust=T.customer();const b=calc();return{a,b}}""")
         check('Member price only for members', r['a']['sub'] - r['a']['d'] == 25 and r['b']['sub'] - r['b']['d'] == 20, r)
+        r = pg.evaluate("""()=>{T.reset();const p=T.item(30),m0=S.loy&&S.loy.mp;S.promos=[{t:'pct',pct:10,at:'item',v:p.id,on:1,mo:1}];S.loy={...(S.loy||{}),mp:{...(m0||{}),po:1}};cust=null;add(p.id,1);const a=calc().d;cust=T.customer();const b=calc().d;
+            S.loy.mp={...S.loy.mp,po:0};const c=calc().d;S.loy.mp=m0;S.promos=[];cart=[];cust=null;return{a,b,c}}""")
+        check('Members-only promotion: members get it, others don\'t, and it stops when the admin turns it off', r['a'] == 0 and abs(r['b'] - 3) < .01 and r['c'] == 0, r)
 
         # 5. a full cash sale: stock, points on the deal price before tax, change
         r = pg.evaluate("""()=>{T.reset();const p=T.item(25);const s0=stk(p,CUR);S.promos=[{t:'nfor',cnt:2,p:30,at:'item',v:p.id,on:1}];cust=T.customer();add(p.id,2);
