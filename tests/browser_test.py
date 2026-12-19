@@ -317,6 +317,10 @@ def main():
             return{mac:/not a Windows computer/.test(t)&&/Dejavoo/.test(t)&&/Clover/.test(t)&&/Verifone, Ingenico/.test(t),manual:/key the amount into the card machine/.test(m),kd,on}}""")
         check('Card machine settings: on a Mac, Dejavoo and Clover are offered and PAX is marked as Windows-only', r['mac'], r)
         check('Verifone, Ingenico and others: used on their own, the cashier keys the amount in', r['manual'] and r['kd'] == 'manual' and not r['on'], r)
+        # 22. item page: supplier, how it comes (single or carton), cost of one and carton cost all in one section
+        r = pg.evaluate("""()=>{T.reset();setView('inventory');const p=T.item(5);p.cost=4;p.sup='';prodModal(p.id);const sec=[...document.querySelectorAll('#layer .istep')].find(x=>/Supplier and cost/.test(x.querySelector('h3').textContent));
+            const inSec=['psup','pbun','pbuq','pcst','pbuc'].every(i=>sec&&sec.querySelector('#'+i));$('#pbun').value='Carton';$('#pbuq').value='10';buSync(0);const ctn=$('#pbuc').value,show=$('#pbuw').style.display;closeM();return{inSec,ctn,show}}""")
+        check('Item page: supplier, carton or single, cost of one and carton cost are together in one section', r['inSec'] and r['ctn'] == '40.00' and r['show'] == 'block', r)
         for w, h, n in [(820, 1180, 'ipad'), (390, 844, 'phone')]:
             pg.set_viewport_size({'width': w, 'height': h}); pg.evaluate("()=>{T.reset();setView('sell');const p=T.item(4.5);add(p.id,1)}"); time.sleep(.4); pg.screenshot(path=f'/tmp/reg_{n}.png')
         pg.set_viewport_size({'width': 1280, 'height': 900}); pg.evaluate("()=>{cart=[];render()}")
