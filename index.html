@@ -3921,7 +3921,7 @@ function prodModal(id){const T=!id&&window.PCOPY?window.PCOPY:null;window.PCOPY=
   <div class="ilay ${id&&canStats()?'has-side':''}"><div class="imain">
   <div class="panel istep"><h3>${id?'':'<span class="stepn">1</span>'}What it is</h3>
     <label class="f" for="pbc">Barcode</label><span class="camwrap"><input id="pbc" placeholder="Scan the barcode, or type it" value="${esc((p.bc||[]).join(', '))}" onkeydown="if(event.key==='Enter'){event.preventDefault();$('#pn').focus()}">${camBtn('pbc',0,'Item barcode')}</span>
-    <span class="mute" style="font-size:12px">More than one barcode? Separate them with commas. Carton and pack barcodes are under More options.</span>
+    <span class="mute" style="font-size:12px">More than one barcode? Separate them with commas. Carton and pack barcodes are under Supplier and cost.</span>
     <label class="f" for="pn">Name</label><input id="pn" value="${esc(p.name)}" placeholder="e.g. Red Bull 12oz">
     <div><div><label class="f" for="pc">Category</label><input id="pc" list="pcl" value="${esc(p.cat)}" placeholder="e.g. Energy drinks"><datalist id="pcl">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div></div>
     <label class="chk"><input id="par" type="checkbox" ${p.na?'':'checked'}> Age restricted: check ID at checkout (tobacco, vape, alcohol)</label>
@@ -3956,6 +3956,10 @@ function prodModal(id){const T=!id&&window.PCOPY?window.PCOPY:null;window.PCOPY=
     <button type="button" class="add" onclick="$('#vsrows').insertAdjacentHTML('beforeend',vsRow({}))">+ Add a supplier</button>
     <span class="mute" style="font-size:12px">The main supplier's code and price can go here too. ${S.buyCheap?'Orders go to the cheapest supplier with a price.':'Orders go to the main supplier. You can choose cheapest supplier in Orders › Suppliers.'}</span>
     <label class="chk"><input id="pdcn" type="checkbox" style="width:auto" ${p.dc?'checked':''}> Discontinued by the supplier: don't reorder (it still sells until it runs out)</label>${seeCost()&&p.id!=null&&rbNow(p.id)?`<span class="mute" style="font-size:13px">Rebate running: ${money(rbNow(p.id))} per unit sold, so it really costs ${money(ecost(p))}. <a href="#" style="color:var(--acc)" onclick="rebModal();return false">Rebates</a></span>`:''}
+    <label class="f">Pack and carton barcodes</label>
+    <span class="mute" style="font-size:13px">Scanning one of these adds the quantity next to it. Add a price to sell, for example, a whole carton for less than the single price × 10. Add a member price and members with their phone number on the sale pay that for the carton instead.${MPS().ar?'':' Age-restricted items (tobacco, vape) only get member prices if that is allowed in Customers › Settings.'}</span>
+    <div id="pkrows" style="display:flex;flex-direction:column;gap:6px">${[...(p.pk||[]),{}].map(k=>pkRow(k.c,k.n,k.pr,k.mpr)).join('')}</div>
+    <button type="button" class="add" onclick="pkAdd()">+ Add pack barcode</button>
   </div>
   <div class="panel istep"><h3>${id?'More options':'<span class="stepn">4</span>More options <span class="mute" style="font-weight:400;font-size:14px">(optional)</span>'}</h3>
   ${sec('chk','At checkout',sumChk,`<div class="chk2">
@@ -3969,10 +3973,6 @@ function prodModal(id){const T=!id&&window.PCOPY?window.PCOPY:null;window.PCOPY=
     <div style="overflow-x:auto"><table><thead><tr><th>Store</th><th>Reorder point</th><th>Order up to</th></tr></thead><tbody>${S.locs.map(rrow).join('')}</tbody></table></div>
     ${S.locs.some(l=>((p.L||{})[l.id]||{}).ra)?`<span class="mute" style="font-size:13px">🤖 Set by Bill Bex from sales at ${S.locs.filter(l=>((p.L||{})[l.id]||{}).ra).map(l=>esc(l.name)).join(', ')}${ARS().auto?'. It keeps them up to date every week. Change a number to set it yourself, and Bill Bex leaves it alone.':'.'}</span>`:''}
     <span class="mute" style="font-size:13px"><b>Reorder point</b>: the item shows as low at that store when stock is at or below it${ARS().on?', and it goes on a draft purchase order automatically':''}. <b>Order up to</b>: how many to have after reordering (empty = twice the reorder point). Leave the reorder point empty for items you don't reorder (they show as low at 5).</span>`)}
-  ${sec('pk','Pack and carton barcodes',sumPk,`
-    <span class="mute" style="font-size:13px">Scanning one of these adds the quantity next to it. Add a price to sell, for example, a whole carton for less than the single price × 10. Add a member price and members with their phone number on the sale pay that for the carton instead.${MPS().ar?'':' Age-restricted items (tobacco, vape) only get member prices if that is allowed in Customers › Settings.'}</span>
-    <div id="pkrows" style="display:flex;flex-direction:column;gap:6px">${[...(p.pk||[]),{}].map(k=>pkRow(k.c,k.n,k.pr,k.mpr)).join('')}</div>
-    <button type="button" class="add" onclick="pkAdd()">+ Add pack barcode</button>`)}
   ${sec('tg','Tags and flavours',sumTg,`
     <label class="f" for="ptg">Tags, separated by commas</label><input id="ptg" placeholder="e.g. clearance, fruity" value="${esc((p.tags||[]).join(', '))}">
     <div class="two"><div><label class="f" for="pvg">Variant group (optional)</label><input id="pvg" placeholder="e.g. Elf Bar BC5000" value="${esc(p.vg||'')}"></div><div><label class="f" for="pvn">This variant</label><input id="pvn" placeholder="e.g. Blue Razz" value="${esc(p.vn||'')}"></div></div>
