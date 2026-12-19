@@ -351,6 +351,11 @@ def main():
             S.tc=t0;S.tsg=[];TSR={per:'week',from:'',to:'',who:'all'};setView('dashboard');return{all,grp,one,jan,each,one2,ana:/Ana/.test(h)&&/16\\.00/.test(h),scr:/Days worked/.test(scr)&&/Export PDF/.test(scr)}}""")
         check('Timesheets: this year, a saved group, one employee and picked dates each show the right shifts', r['all'] == 4 and r['grp'] == 3 and r['one'] == 1 and r['jan'] == 2, r)
         check('Timesheets PDF: everyone on one sheet, or a page for each employee with their hours', r['each'] == 3 and r['one2'] == 1 and r['ana'] and r['scr'], r)
+        r = pg.evaluate("""()=>{const t0=S.tc,l0=S.locs.slice();if(S.locs.length<2)S.locs.push({id:'tst2',name:'Second store'});const A=S.locs[0].id,B=S.locs[1].id,y=new Date().getFullYear();S.tc={};
+            const sh=(n,l,d)=>{const a=new Date(y,0,d,9).getTime();S.tc[n+l+d]={by:n,loc:l,in:a,out:a+4*36e5,sig:1}};sh('Ana',A,5);sh('Ana',B,6);sh('Ben',B,7);
+            TSR={per:'year',from:'',to:'',who:'all',bs:1};setView('time');const t=document.body.textContent;const st=(tsPdfHtml('store',1,0).match(/<section>/g)||[]).length,se=(tsPdfHtml('se',1,0).match(/<section>/g)||[]).length;
+            S.tc=t0;S.locs=l0;TSR={per:'week',from:'',to:'',who:'all',bs:0};setView('dashboard');return{st,se,scr:t.includes(locName(A))&&/Separate by store/.test(t)}}""")
+        check('Timesheets by store: on screen, a PDF page per store, or per store then per employee', r['st'] == 2 and r['se'] == 3 and r['scr'], r)
         for w, h, n in [(820, 1180, 'ipad'), (390, 844, 'phone')]:
             pg.set_viewport_size({'width': w, 'height': h}); pg.evaluate("()=>{T.reset();setView('sell');const p=T.item(4.5);add(p.id,1)}"); time.sleep(.4); pg.screenshot(path=f'/tmp/reg_{n}.png')
         pg.set_viewport_size({'width': 1280, 'height': 900}); pg.evaluate("()=>{cart=[];render()}")
