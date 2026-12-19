@@ -3908,7 +3908,7 @@ function prodModal(id){const T=!id&&window.PCOPY?window.PCOPY:null;window.PCOPY=
   const sec=(k,t,sum,body)=>`<details class="isec" data-k="${k}" ${(window.PSOPEN||{})[k]?'open':''} ontoggle="(window.PSOPEN=window.PSOPEN||{})['${k}']=this.open"><summary><b>${t}</b><span class="mute">${sum}</span></summary><div class="isb">${body}</div></details>`;
   const yes=(c,t)=>c?t:'';
   const sumChk=[p.nd?'Always full price':'Can be discounted',p.tx?'Tax exempt':'Taxed',p.ebt?'EBT':'',p.nt?'Stock not tracked':'',p.sn?'Serial numbers':'',id&&QK().includes(id)?'Quick key':''].filter(Boolean).join(' · ');
-  const sumBuy=[p.bu&&p.bu.q>1?p.bu.n+' of '+p.bu.q:'Bought as single items',VS(p).length?VS(p).length+' supplier price'+(VS(p).length>1?'s':''):'',p.dc?'Discontinued':''].filter(Boolean).join(' · ');
+  const sumBuy=[VS(p).length?'':'None added',VS(p).length?VS(p).length+' supplier price'+(VS(p).length>1?'s':''):'',p.dc?'Discontinued':''].filter(Boolean).join(' · ');
   const sumRe=S.locs.map(l=>rpOf(p,l.id)).some(v=>v!=null)?S.locs.map(l=>rpOf(p,l.id)!=null?(many?esc(l.name)+' ':'')+'at '+rpOf(p,l.id):'').filter(Boolean).join(' · '):'Not set';
   const sumPk=(p.pk||[]).length?(p.pk||[]).length+' pack barcode'+((p.pk||[]).length>1?'s':''):'None';
   const sumTg=[(p.tags||[]).length?(p.tags||[]).join(', '):'',p.vg?'Flavour of '+esc(p.vg):''].filter(Boolean).join(' · ')||'None';
@@ -3920,8 +3920,7 @@ function prodModal(id){const T=!id&&window.PCOPY?window.PCOPY:null;window.PCOPY=
     <label class="f" for="pbc">Barcode</label><span class="camwrap"><input id="pbc" placeholder="Scan the barcode, or type it" value="${esc((p.bc||[]).join(', '))}" onkeydown="if(event.key==='Enter'){event.preventDefault();$('#pn').focus()}">${camBtn('pbc',0,'Item barcode')}</span>
     <span class="mute" style="font-size:12px">More than one barcode? Separate them with commas. Carton and pack barcodes are under More options.</span>
     <label class="f" for="pn">Name</label><input id="pn" value="${esc(p.name)}" placeholder="e.g. Red Bull 12oz">
-    <div class="two"><div><label class="f" for="pc">Category</label><input id="pc" list="pcl" value="${esc(p.cat)}" placeholder="e.g. Energy drinks"><datalist id="pcl">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
-    <div><label class="f" for="psup">Supplier</label><input id="psup" list="sl2" value="${esc(p.sup||'')}" placeholder="Optional"><datalist id="sl2">${Object.keys(S.sup).map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div></div>
+    <div><div><label class="f" for="pc">Category</label><input id="pc" list="pcl" value="${esc(p.cat)}" placeholder="e.g. Energy drinks"><datalist id="pcl">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div></div>
     <label class="chk"><input id="par" type="checkbox" ${p.na?'':'checked'}> Age restricted: check ID at checkout (tobacco, vape, alcohol)</label>
     ${SCN().on||p.mf?sdItemBox(p):''}
     ${S.wtOn||p.wt?`<div><label class="f" for="pwt">Sold by weight</label><select id="pwt"><option value="">No, by the piece</option>${WT_U.map(([u,t])=>`<option value="${u}" ${p.wt===u?'selected':''}>Yes, price ${t}</option>`).join('')}</select><span class="mute" style="font-size:12px">The price is per unit of weight. The cashier weighs it at the register. Items sold by weight don't track stock.</span></div>`:''}
@@ -3940,11 +3939,17 @@ function prodModal(id){const T=!id&&window.PCOPY?window.PCOPY:null;window.PCOPY=
     <div style="overflow-x:auto"><table class="iprice"><thead><tr><th>Store</th><th>Price</th><th>Member price</th><th>Stock</th></tr></thead><tbody>${S.locs.map(row).join('')}</tbody></table></div>
     ${many?`<div class="isame"><button type="button" onclick="samePrice()">Same price at every store</button><button type="button" onclick="sameMp()">Same member price at every store</button></div>`:''}
     <span class="mute" style="font-size:12px">Member price: what club members pay for one. Leave empty for none.${MPS().on?'':' Member prices are turned off in Customers › Settings.'}${!MPS().ar?' Not used on age-restricted items unless allowed in Customers › Settings.':''}</span>
-    ${seeCost()?`<div class="two"><div><label class="f" for="pcst">Cost of one</label><input id="pcst" type="number" step="0.01" min="0" value="${p.cost??''}" placeholder="What you pay" oninput="buSync(0);pmProfit()"></div><div id="pprof" class="mute" style="font-size:13px;align-self:end"></div></div>`:''}
     ${lockSt?`<span class="mute" style="font-size:13px">Stock can't be changed here. Use <b>Receive stock</b> or <b>Count stock</b> on the Inventory page, and an admin approves it.</span>`:!A?`<span class="mute" style="font-size:13px">Starting stock is sent to an admin to approve before it's added.</span>`:''}
     ${S.locs.length<2?`<span class="mute" style="font-size:12px">To set a different price for another store, add the store under <b>Manage → Locations</b>.</span>`:''}
   </div>
-  <div class="panel istep"><h3>${id?'More options':'<span class="stepn">3</span>More options <span class="mute" style="font-weight:400;font-size:14px">(optional)</span>'}</h3>
+  <div class="panel istep"><h3>${id?'':'<span class="stepn">3</span>'}Supplier and cost</h3>
+    <div><label class="f" for="psup">Main supplier</label><input id="psup" list="sl2" value="${esc(p.sup||'')}" placeholder="Optional"><datalist id="sl2">${Object.keys(S.sup).map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div>
+    <div class="two"><div><label class="f" for="pbun">Comes from the supplier as</label><select id="pbun" onchange="buSync(0)"><option value="">Single item</option>${['Carton','Case','Box','Pack','Tray'].map(u=>`<option ${p.bu&&p.bu.n===u?'selected':''}>${u}</option>`).join('')}</select></div>
+     <div><label class="f" for="pbuq">How many in one</label><input id="pbuq" type="number" min="2" step="1" value="${p.bu&&p.bu.q>1?p.bu.q:''}" placeholder="e.g. 10" oninput="buSync(0)"></div></div>
+    ${seeCost()?`<div class="two"><div><label class="f" for="pcst">Cost of one</label><input id="pcst" type="number" step="0.01" min="0" value="${p.cost??''}" placeholder="What you pay" oninput="buSync(0);pmProfit()"></div><div id="pprof" class="mute" style="font-size:13px;align-self:end"></div></div>`:''}
+    ${seeCost()?`<div id="pbuw" style="display:${p.bu&&p.bu.q>1?'block':'none'}"><label class="f" for="pbuc">Cost per <span id="pbul">${esc(((p.bu&&p.bu.n)||'carton').toLowerCase())}</span></label><input id="pbuc" type="number" step="0.01" min="0" value="${p.bu&&p.bu.q>1&&p.cost!=null?(p.cost*p.bu.q).toFixed(2):''}" oninput="buSync(1);pmProfit()"><span class="mute" style="font-size:12px">Purchase orders order whole ${esc(((p.bu&&p.bu.n)||'carton').toLowerCase())}s. Stock and selling stay in single items.</span></div>`:''}
+  </div>
+  <div class="panel istep"><h3>${id?'More options':'<span class="stepn">4</span>More options <span class="mute" style="font-weight:400;font-size:14px">(optional)</span>'}</h3>
   ${sec('chk','At checkout',sumChk,`<div class="chk2">
     <label class="chk"><input id="pdc" type="checkbox" ${p.nd?'':'checked'}> Can be discounted</label>
     <label class="chk"><input id="ptx" type="checkbox" ${p.tx?'checked':''}> Tax exempt (no sales tax)</label>
@@ -3952,10 +3957,7 @@ function prodModal(id){const T=!id&&window.PCOPY?window.PCOPY:null;window.PCOPY=
     <label class="chk"><input id="ptr" type="checkbox" ${p.nt?'':'checked'}> Track stock for this item</label>
     <label class="chk"><input id="psn" type="checkbox" ${p.sn?'checked':''}> Ask for the serial number when it's sold</label>
     ${A?`<label class="chk"><input id="pqk" type="checkbox" ${id&&QK().includes(id)?'checked':''}> ★ Quick key on the Register</label>`:''}</div>`)}
-  ${sec('buy','Buying and suppliers',sumBuy,`
-    <div class="two"><div><label class="f" for="pbun">The supplier sells it by the</label><select id="pbun" onchange="buSync(0)"><option value="">Single item</option>${['Carton','Case','Box','Pack','Tray'].map(u=>`<option ${p.bu&&p.bu.n===u?'selected':''}>${u}</option>`).join('')}</select></div>
-     <div><label class="f" for="pbuq">How many in one</label><input id="pbuq" type="number" min="2" step="1" value="${p.bu&&p.bu.q>1?p.bu.q:''}" placeholder="e.g. 10" oninput="buSync(0)"></div></div>
-    ${seeCost()?`<div id="pbuw" style="display:${p.bu&&p.bu.q>1?'block':'none'}"><label class="f" for="pbuc">Cost per <span id="pbul">${esc(((p.bu&&p.bu.n)||'carton').toLowerCase())}</span></label><input id="pbuc" type="number" step="0.01" min="0" value="${p.bu&&p.bu.q>1&&p.cost!=null?(p.cost*p.bu.q).toFixed(2):''}" oninput="buSync(1);pmProfit()"><span class="mute" style="font-size:12px">Purchase orders order whole ${esc(((p.bu&&p.bu.n)||'carton').toLowerCase())}s. Stock and selling stay in single items.</span></div>`:''}
+  ${sec('buy','Other suppliers',sumBuy,`
     <label class="f">Other suppliers (their item code and price per single item)</label><datalist id="supl">${Object.keys(S.sup).map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
     <div id="vsrows" style="display:flex;flex-direction:column;gap:6px">${VS(p).map(v=>vsRow(v)).join('')}</div>
     <button type="button" class="add" onclick="$('#vsrows').insertAdjacentHTML('beforeend',vsRow({}))">+ Add a supplier</button>
